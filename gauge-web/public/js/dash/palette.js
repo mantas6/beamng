@@ -8,6 +8,12 @@
 
 /** @typedef {Record<string, string>} Palette */
 
+/**
+ * Helvetica Neue on the Mac; metric-compatible clones elsewhere. Dial
+ * numerals are laid out for these metrics (geometry.js DIGIT_WIDTH).
+ */
+export const FONT_STACK = '"Helvetica Neue", Helvetica, Arial, "Nimbus Sans", "Nimbus Sans L", "Liberation Sans", Arimo, "TeX Gyre Heros", sans-serif';
+
 /** @param {string} c @returns {[number, number, number, number]|null} r, g, b, alpha */
 export function parseColor(c) {
   const s = c.trim().toLowerCase();

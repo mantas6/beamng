@@ -28,6 +28,32 @@ function ringed(g, text, size) {
   t.textContent = text;
 }
 
+/** Bold text, centred, for the lettered lamps. @param {Element} g @param {string} text @param {number} size @param {number} y */
+function letters(g, text, size, y) {
+  const t = svgEl("text", { y, "font-size": size, "font-weight": 700, "text-anchor": "middle", "letter-spacing": "-0.02em", ...solid }, g);
+  t.textContent = text;
+}
+
+/**
+ * Oil can with a drop falling from the spout, scaled by `k` about the origin and moved down by `dy`.
+ * @param {Element} g @param {number} [k] @param {number} [dy]
+ */
+function oilCan(g, k = 1, dy = 0) {
+  const can = k === 1 && dy === 0 ? g : svgEl("g", { transform: `translate(0 ${dy}) scale(${k})` }, g);
+  svgEl("path", { d: "M-24,-6H10L38,-21L42,-16L14,6V18H-24Z", ...solid }, can);
+  svgEl("path", { d: "M-14,-6V-13H-4V-6M-18,-15H0", ...line(5) }, can);
+  svgEl("path", { d: "M-24,-1L-42,-12V4L-24,12", ...line(5.5) }, can);
+  svgEl("path", { d: "M41,-4C41,-4 35,6 35,10A6,6 0 0 0 47,10C47,6 41,-4 41,-4Z", ...solid }, can);
+}
+
+/** Fuel pump with hose, moved right by `dx`. @param {Element} g @param {number} [dx] */
+function pump(g, dx = 0) {
+  const p = dx === 0 ? g : svgEl("g", { transform: `translate(${dx} 0)` }, g);
+  svgEl("path", { d: "M-32,-38H6V38H-32ZM-25,-30H-1V-10H-25Z", "fill-rule": "evenodd", ...solid }, p);
+  svgEl("rect", { x: -38, y: 36, width: 50, height: 8, ...solid }, p);
+  svgEl("path", { d: "M6,-12H13Q20,-12 20,-5V18Q20,25 27,25Q34,25 34,18V-16L24,-28", ...line(5.5) }, p);
+}
+
 /** Glow-plug coil: three loops (a prolate cycloid, loops on top) between straight leads. */
 function coilPath() {
   const turns = 3, a = 3.4, b = 9, c = 19, y0 = 20;
@@ -68,10 +94,7 @@ export const ICONS = {
   },
   // Oil can with a drop falling from the spout
   oil(g) {
-    svgEl("path", { d: "M-24,-6H10L38,-21L42,-16L14,6V18H-24Z", ...solid }, g);
-    svgEl("path", { d: "M-14,-6V-13H-4V-6M-18,-15H0", ...line(5) }, g);
-    svgEl("path", { d: "M-24,-1L-42,-12V4L-24,12", ...line(5.5) }, g);
-    svgEl("path", { d: "M41,-4C41,-4 35,6 35,10A6,6 0 0 0 47,10C47,6 41,-4 41,-4Z", ...solid }, g);
+    oilCan(g);
   },
   battery(g) {
     svgEl("rect", { x: -40, y: -19, width: 80, height: 46, rx: 3, ...line(6.5) }, g);
@@ -89,9 +112,58 @@ export const ICONS = {
   },
   // Fuel pump with hose
   fuel(g) {
-    svgEl("path", { d: "M-32,-38H6V38H-32ZM-25,-30H-1V-10H-25Z", "fill-rule": "evenodd", ...solid }, g);
-    svgEl("rect", { x: -38, y: 36, width: 50, height: 8, ...solid }, g);
-    svgEl("path", { d: "M6,-12H13Q20,-12 20,-5V18Q20,25 27,25Q34,25 34,18V-16L24,-28", ...line(5.5) }, g);
+    pump(g);
+  },
+  // Fuel pump with the arrow pointing to the side of the filler flap
+  fuelSide(g) {
+    pump(g, 12);
+    svgEl("path", { d: "M-46,0L-30,-10V10Z", ...solid }, g);
+  },
+  // Brake system warning: an exclamation mark in the ringed drum
+  brake(g) {
+    svgEl("circle", { r: 26, ...line(6.5) }, g);
+    svgEl("path", { d: "M-31.7,-23A39,39 0 0 0 -31.7,23M31.7,-23A39,39 0 0 1 31.7,23", ...line(6), "stroke-linecap": "round" }, g);
+    svgEl("path", { d: "M-4.5,-17H4.5L3,6H-3Z", ...solid }, g);
+    svgEl("circle", { cy: 13.5, r: 4.5, ...solid }, g);
+  },
+  // Seated occupant with an inflated cushion in front: airbag (SRS)
+  airbag(g) {
+    svgEl("circle", { cx: -14, cy: -30, r: 9, ...solid }, g);
+    svgEl("path", { d: "M-24,-16Q-15,-20 -8,-14L4,6H22Q28,6 28,12V38H18V18H-6Q-16,18 -20,10L-30,-4Q-32,-12 -24,-16Z", ...solid }, g);
+    svgEl("circle", { cx: 24, cy: -20, r: 15, ...solid }, g);
+  },
+  // Seated occupant with the belt across the chest
+  seatbelt(g) {
+    svgEl("circle", { cx: 0, cy: -32, r: 10, ...solid }, g);
+    svgEl("path", { d: "M-22,24V-6Q-22,-18 -10,-18H10Q22,-18 22,-6V24", ...line(6) }, g);
+    svgEl("path", { d: "M14,-20L-16,22", ...line(8), "stroke-linecap": "round" }, g);
+    svgEl("path", { d: "M-34,38H34", ...line(6) }, g);
+  },
+  // Car from above with its doors open
+  door(g) {
+    svgEl("path", { d: "M-16,-42H16Q22,-42 22,-34V36Q22,42 16,42H-16Q-22,42 -22,36V-34Q-22,-42 -16,-42Z", ...line(5.5) }, g);
+    svgEl("path", { d: "M-15,-22Q0,-28 15,-22M-15,22Q0,26 15,22", ...line(4.5) }, g);
+    svgEl("path", { d: "M-22,-12L-42,2M22,-12L42,2", ...line(6), "stroke-linecap": "round" }, g);
+  },
+  // Engine oil level: oil can above a wavy level line
+  oilLevel(g) {
+    oilCan(g, 0.82, -10);
+    svgEl("path", { d: "M-40,32q10,-8 20,0t20,0t20,0t20,0", ...line(5) }, g);
+  },
+  // Water in the fuel filter: filter bowl with a drop below
+  fuelFilter(g) {
+    svgEl("path", { d: "M-32,-34H32", ...line(7) }, g);
+    svgEl("path", { d: "M-24,-26H24L17,6Q0,14 -17,6Z", ...line(5.5) }, g);
+    svgEl("path", { d: "M0,16C0,16 -9,29 -9,34A9,9 0 0 0 9,34C9,29 0,16 0,16Z", ...solid }, g);
+  },
+  // Vehicle stability control (lettered lamp)
+  vsc(g) {
+    letters(g, "VSC", 40, 14);
+  },
+  // Traction control switched off (lettered lamp, two lines)
+  trcOff(g) {
+    letters(g, "TRC", 35, -4);
+    letters(g, "OFF", 35, 30);
   },
   // Vehicle with skid marks: traction / stability control
   skid(g) {

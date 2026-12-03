@@ -1,4 +1,6 @@
 // @ts-check
+import { FONT_STACK } from "../../palette.js";
+
 /**
  * The Carina's colours, applied as CSS custom properties (see ../../palette.js):
  * the day look and the illuminated night look its lighting blends between.
@@ -42,8 +44,7 @@ export const DAY = Object.freeze({
   lampBlueUnlit: "#090c15",
   // Light from the bulbs behind the face, only at night
   faceGlow: "rgba(120, 255, 170, 0)",
-  // Helvetica Neue on the Mac; metric-compatible clones elsewhere. Numerals are laid out for these metrics.
-  font: '"Helvetica Neue", Helvetica, Arial, "Nimbus Sans", "Nimbus Sans L", "Liberation Sans", Arimo, "TeX Gyre Heros", sans-serif',
+  font: FONT_STACK,
 });
 
 /**
