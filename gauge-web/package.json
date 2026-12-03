@@ -1,0 +1,15 @@
+{
+  "name": "gauge-web",
+  "version": "0.1.0",
+  "description": "Web instrument cluster for BeamNG.drive, styled after a 1990s Toyota Carina E",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "demo": "node server/index.js --demo",
+    "test": "node --test"
+  }
+}

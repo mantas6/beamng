@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { LAMP_KEYS, createHub, emptyFrame, normalise } from "../server/telemetry.js";
+
+/** Deterministic clock with manually advanced timers. */
+function fakeClock() {
+  let now = 1_000_000;
+  let timers = [];
+  let nextId = 1;
+  return {
+    now: () => now,
+    setTimeout(fn, ms) {
+      const id = nextId++;
+      timers.push({ id, at: now + ms, fn });
+      return id;
+    },
+    clearTimeout(id) {
+      timers = timers.filter((t) => t.id !== id);
+    },
+    advance(ms) {
+      const end = now + ms;
+      for (;;) {
+        timers.sort((a, b) => a.at - b.at || a.id - b.id);
+        const t = timers[0];
+        if (!t || t.at > end) break;
+        timers.shift();
+        now = t.at;
+        t.fn();
+      }
+      now = end;
+    },
+  };
+}
+
+describe("normalise", () => {
+  it("returns defaults for an empty partial", () => {
+    assert.deepEqual(normalise({}), emptyFrame());
+    assert.equal(Object.keys(emptyFrame().lamps).length, LAMP_KEYS.length);
+  });
+
+  it("merges onto the base, clamps ranges and ignores bad values", () => {
+    const base = normalise({ rpm: 3000, gear: "3", lamps: { oil: true } });
+    const out = normalise(
+      { speed: -5, fuel: 1.7, throttle: -1, rpm: "fast", gear: 4, ignition: 7, junk: 1, source: "mod", lamps: { abs: false, oil: "x" } },
+      base,
+    );
+    assert.equal(out.speed, 0);
+    assert.equal(out.fuel, 1);
+    assert.equal(out.throttle, 0);
+    assert.equal(out.rpm, 3000);
+    assert.equal(out.gear, "4");
+    assert.equal(out.ignition, null);
+    assert.equal(out.source, null);
+    assert.equal(out.lamps.oil, true);
+    assert.equal(out.lamps.abs, false);
+    assert.ok(!("junk" in out));
+    assert.equal(base.gear, "3", "base is not mutated");
+  });
+
+  it("accepts explicit nulls for nullable fields", () => {
+    const out = normalise({ maxRpm: null, odometer: null, lamps: { tc: null } }, normalise({ maxRpm: 7000, odometer: 5, lamps: { tc: true } }));
+    assert.equal(out.maxRpm, null);
+    assert.equal(out.odometer, null);
+    assert.equal(out.lamps.tc, null);
+  });
+});
+
+describe("hub", () => {
+  function setup(opts = {}) {
+    const clock = fakeClock();
+    const hub = createHub({ clock, ...opts });
+    const frames = [];
+    hub.subscribe((f) => frames.push(f));
+    hub.start();
+    return { clock, hub, frames };
+  }
+
+  it("emits the pushed state with source and timestamp", () => {
+    const { clock, hub, frames } = setup();
+    frames.length = 0;
+    const pushedAt = clock.now();
+    hub.push("demo", { rpm: 1234 });
+    clock.advance(20);
+    const f = frames.at(-1);
+    assert.equal(f.source, "demo");
+    assert.equal(f.rpm, 1234);
+    assert.equal(f.v, 1);
+    assert.ok(f.t >= pushedAt && f.t <= clock.now());
+    assert.equal(hub.latest(), f);
+  });
+
+  it("prefers mod over outgauge over demo", () => {
+    const { clock, hub, frames } = setup();
+    hub.push("demo", { rpm: 1 });
+    hub.push("outgauge", { rpm: 2 });
+    clock.advance(20);
+    assert.equal(frames.at(-1).source, "outgauge");
+    hub.push("mod", { rpm: 3 });
+    hub.push("demo", { rpm: 4 });
+    clock.advance(20);
+    assert.equal(frames.at(-1).source, "mod");
+    assert.equal(frames.at(-1).rpm, 3);
+    assert.equal(hub.activeSource(), "mod");
+  });
+
+  it("falls back to a lower source when a higher one goes stale", () => {
+    const { clock, hub, frames } = setup();
+    hub.push("mod", { rpm: 3000 });
+    clock.advance(20);
+    for (let i = 0; i < 100; i++) {
+      hub.push("demo", { rpm: 900 });
+      clock.advance(20);
+    }
+    assert.equal(frames.at(-1).source, "demo");
+    assert.equal(frames.at(-1).rpm, 900);
+  });
+
+  it("emits source:null frames at about 2 Hz when nothing is alive", () => {
+    const { clock, hub, frames } = setup();
+    hub.push("demo", { rpm: 900 });
+    clock.advance(1500);
+    frames.length = 0;
+    clock.advance(5000);
+    assert.ok(frames.length >= 9 && frames.length <= 11, `got ${frames.length}`);
+    assert.ok(frames.every((f) => f.source === null && f.rpm === 0));
+    assert.equal(hub.stats().sources.demo.alive, false);
+  });
+
+  it("rate-limits to 60 frames/s and always sends the latest state", () => {
+    const { clock, hub, frames } = setup();
+    clock.advance(1000);
+    frames.length = 0;
+    // 500 pushes per second for one second
+    for (let i = 0; i < 500; i++) {
+      hub.push("outgauge", { rpm: i });
+      clock.advance(2);
+    }
+    clock.advance(50);
+    assert.ok(frames.length >= 55 && frames.length <= 61, `got ${frames.length}`);
+    assert.equal(frames.at(-1).rpm, 499);
+    for (let i = 1; i < frames.length; i++) {
+      assert.ok(frames[i].t - frames[i - 1].t >= 1000 / 60 - 1e-9);
+    }
+  });
+
+  it("reports per-source packet rates", () => {
+    const { clock, hub } = setup();
+    for (let i = 0; i < 30; i++) {
+      hub.push("outgauge", {});
+      clock.advance(1000 / 30);
+    }
+    const s = hub.stats();
+    assert.equal(s.active, "outgauge");
+    assert.ok(s.sources.outgauge.rate >= 29 && s.sources.outgauge.rate <= 30);
+    assert.equal(s.sources.outgauge.packets, 30);
+    assert.equal(s.sources.mod.lastSeen, null);
+  });
+
+  it("rejects unknown source names", () => {
+    const { hub } = setup();
+    assert.throws(() => hub.push("bogus", {}), /unknown telemetry source/);
+  });
+});

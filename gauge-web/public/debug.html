@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>gauge-web debug</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/debug.css">
+</head>
+<body>
+  <header class="bar">
+    <h1>gauge-web debug</h1>
+    <span>stream: <b id="conn">-</b></span>
+    <span>source: <b id="source">-</b></span>
+    <span>frames received: <b id="fps">0</b>/s</span>
+    <a href="./">dashboard</a>
+  </header>
+  <main class="grid">
+    <section>
+      <h2>Frame</h2>
+      <table class="kv"><tbody id="frame"></tbody></table>
+    </section>
+    <section>
+      <h2>Lamps</h2>
+      <table class="kv"><tbody id="lamps"></tbody></table>
+      <h2>Sources</h2>
+      <table class="sources">
+        <thead><tr><th>source</th><th>state</th><th>packets/s</th><th>last seen</th><th>total</th></tr></thead>
+        <tbody id="sources"></tbody>
+      </table>
+      <p class="muted" id="server"></p>
+      <h2>Open from another device</h2>
+      <ul id="urls"></ul>
+    </section>
+    <section>
+      <h2>Settings</h2>
+      <pre id="settings">-</pre>
+    </section>
+  </main>
+  <script type="module" src="js/debug.js"></script>
+</body>
+</html>

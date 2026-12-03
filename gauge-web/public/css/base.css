@@ -1,0 +1,29 @@
+:root {
+  color-scheme: dark;
+  --bg: #111315;
+  --fg: #e6e6e6;
+  --muted: #8a9096;
+  --line: #2a2e33;
+  --accent: #6cc4ff;
+  --on: #7ee081;
+  --off: #5b6168;
+  --warn: #ffb454;
+  --bad: #ff6b6b;
+  font-family: system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
