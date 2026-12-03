@@ -3,13 +3,16 @@
 # gauge-web
 
 A web dashboard that shows the current car's instrument cluster from
-BeamNG.drive, styled after a 1990s Toyota Carina E cluster (the dashboard
-style is selectable, so further cluster designs can be added). A small Node.js
+BeamNG.drive, styled after a 1990s Toyota Carina E cluster or a 2000s Toyota
+Avensis II (T25) cluster (the dashboard style is selectable in the settings,
+so further cluster designs can be added). A small Node.js
 server receives telemetry from the game over UDP and streams it to any browser
 on the local network, so the cluster can run full-screen on a second device
 such as a laptop or tablet.
 
-![The petrol (8k) cluster at night, with the low beam and a turn signal lit](docs/dashboard.png)
+![The Carina petrol (8k) cluster at night, with the low beam and a turn signal lit](docs/dashboard.png)
+
+![The Avensis petrol (8k) cluster while driving, with the low beam and a turn signal lit](docs/dashboard-avensis.png)
 
 > Status: the server, demo drive, debug page, settings dialog, OutGauge input
 > and the receiving side of the gauge-web mod work and are tested. **The mod
@@ -153,7 +156,7 @@ as most MacBooks) and is letterboxed on other screens.
 | --- | ------ |
 | `S` | open the settings dialog (also the gear button) |
 | `F` | toggle fullscreen (also the button next to the gear, or double-click the dashboard) |
-| `T` | reset the trip counter (also click or tap the trip counter) |
+| `T` | reset the trip counter (also click or tap the trip counter on the Carina) |
 | `D` | open the debug page |
 | `Esc` | close the settings dialog |
 
@@ -163,6 +166,9 @@ touched, and fade out (with the mouse cursor) after 3 s without activity.
 Browsers without the Fullscreen API (e.g. Safari on iPhone) do not show the
 fullscreen button; adding the page to the home screen opens it full-screen
 there instead.
+
+The sections from Dials to Illumination describe the Carina style (the
+default); the Avensis is described in its own section below.
 
 ### Dials
 
@@ -258,6 +264,70 @@ stay red and the counters are lit. The change fades over a few hundred
 milliseconds. The glow is drawn once into bitmaps when the page loads, so it
 costs nothing while the needles move.
 
+### Toyota Avensis II (T25) style
+
+Choose it under Display, Dashboard in the settings dialog
+(`display.style: "avensis"`). Self-lit black faces with amber-orange
+markings: the speedometer (0-240 km/h, both variants) on the left and the
+tachometer on the right, as large as the Carina's dials; the fuel and
+temperature gauges sit low in the corners, partly behind the big dials,
+with their scales round the outer side. The variants differ in the
+tachometer: `6k` (diesel) 0-6 with red ticks from 5, `8k` (petrol) 0-8 with
+red ticks from 6.5; the speedometer has red ticks at 30 and 50 km/h and the
+temperature gauge towards H.
+
+- **Lighting**: with the ignition off or no signal the cluster is dark
+  (markings, needles and LCDs practically invisible). Switched on (or with a
+  source that cannot report the ignition, such as OutGauge), the needles
+  light first and the markings and LCDs fade up a moment later, 0.7 s in
+  all; switched off, the same in reverse. The illumination (`auto` with the
+  headlamps, or `on`) only dims the lit cluster, as the real one dims with
+  the lights on; it never lights a dark one. The soft glow round the lit
+  print, needles and LCDs is drawn once into bitmaps, so it costs nothing
+  while the needles move.
+- **Needles**: stepper motors. They rest exactly at zero with no stop pin,
+  move smoothly without overshoot or bounce (the tachometer quickly, the
+  speedometer more calmly) and return to zero with the ignition off; the
+  speedometer is electronic, so it needs the ignition too. The fuel and
+  temperature needles move slowly (a few seconds across the scale) and go
+  back to their low end with the ignition off. The temperature needle
+  settles in the middle across the normal running range (about 82-104 °C)
+  and reaches the red ticks only when the engine overheats.
+- **LCDs**: amber back-lit seven-segment panels, drawn as shapes. In the
+  speedometer the outside temperature (`ambientTemp`, whole °C; dashes when
+  the source cannot report it, e.g. OutGauge) and below it the odometer
+  (ODO, whole km) or the trip counter (TRIP A, km and tenths). **Click or tap
+  the speedometer LCD** to switch between ODO and TRIP A; the choice is kept
+  in the browser (`gaugeWeb.avensis.readout`). `T` and the settings dialog
+  still reset the trip. In the tachometer a 24-hour clock with this
+  device's local time. The LCDs are off while the cluster is dark.
+
+| Lamp | Where | Colour | From |
+| ---- | ----- | ------ | ---- |
+| Turn signals / hazards | top centre, either side of the high beam | green | `signalL`, `signalR` |
+| High beam | top centre | blue | `highBeam` |
+| Low beam (lights on), front fog | top centre, below | green | `lowBeam`, `fog` |
+| Brake (parking brake) | column between the dials | red | `handbrake` |
+| ABS | column | amber | `abs` (and the bulb check) |
+| Oil pressure, charge | column, side by side | red | `oil`, `battery` |
+| Slip indicator (traction control) | column, bottom row | amber | `tc` (and the bulb check) |
+| VSC, TRC OFF | column, bottom row | amber | **synthesised** bulb check only |
+| Seat belt, door open | upper left / upper right corner | red | **synthesised** bulb check only |
+| Check engine, airbag | tachometer face, right | amber / red | `checkEngine`; airbag **synthesised** bulb check only |
+| Glow plugs (6k only) | tachometer face, upper left | amber | **synthesised** (as on the Carina) |
+| Fuel filter, oil level (6k only) | tachometer face, upper left | amber | **synthesised** bulb check only |
+| Low fuel | the pump on the fuel gauge lights up | amber | `lowFuel`, else derived from the fuel level |
+
+The lamp rules are the Carina's (unknown lamps dark, low fuel derived, the
+glow-plug lamp synthesised, only signals and headlamp indicators with the
+ignition off), plus a **synthesised bulb check** like the real cluster's:
+after the ignition is switched from off to on, the lamps the game has no
+signal for (VSC, TRC OFF, airbag, seat belt, door, and on the diesel fuel
+filter and oil level) light for 3 s (the airbag 6 s), as do ABS and the slip
+indicator when the source reports those lamps. It needs a known ignition
+change, so it never happens with OutGauge, and it ends early when the
+ignition is switched off. Unlit lamps are invisible (dead front).
+
 ### Status line
 
 When the page cannot reach the server, a dim "No connection to server" appears
@@ -265,7 +335,8 @@ below the tachometer; when the server is reachable but nothing sends
 telemetry, it reads "Waiting for game data". It shows up only after the
 problem has lasted 1.5 s and fades out as soon as data flows. While the demo
 drive is the active source, a dim "DEMO" tag sits below the speedometer, so
-simulated data is never mistaken for the game.
+simulated data is never mistaken for the game. (On the Avensis both are
+along the bottom edge, either side of the warning lamps.)
 
 ### Settings dialog
 
@@ -275,7 +346,8 @@ Press `S` or the gear button. It has five sections:
   OutGauge listeners are listening (or the error, e.g. port already in use),
   the packet rate of each source, and the addresses this dashboard can be
   opened at.
-- **Display**: dashboard (the cluster design, e.g. Toyota Carina E), dials
+- **Display**: dashboard (the cluster design: Toyota Carina E or Toyota
+  Avensis II (T25)), dials
   (Auto / Diesel 6k / Petrol 8k) and illumination (Auto / On / Off). These
   apply at once, on every open dashboard; a new dashboard fades in.
 - **Game connection**: OutGauge and the mod on/off and their UDP ports, the
@@ -316,7 +388,7 @@ change. Change them with the settings dialog or the API.
 | `mod.port` | `4445` | mod UDP port (must match the installed mod) | at once |
 | `mod.targetHost` | `127.0.0.1` | address the installed mod sends to; only used to build the install command | re-run the install script |
 | `demo` | `false` | run the demo drive | at once |
-| `display.style` | `carina` | dashboard style: `carina` (Toyota Carina E) | at once |
+| `display.style` | `carina` | dashboard style: `carina` (Toyota Carina E) or `avensis` (Toyota Avensis II (T25)) | at once |
 | `display.variant` | `auto` | `auto`, `6k` or `8k` | at once |
 | `display.illumination` | `auto` | `auto`, `on` or `off` | at once |
 
@@ -401,21 +473,26 @@ Static mode has no controls, status line or keys other than `D`.
 | Parameter | Meaning |
 | --------- | ------- |
 | `static=1` | render once from the parameters, no live data |
-| `style=<id>` | dashboard style, e.g. `carina` (unknown ids: the default; live, the setting replaces it once it arrives) |
+| `style=<id>` | dashboard style, `carina` or `avensis` (unknown ids: the default; live, the setting replaces it once it arrives) |
 | `variant=6k\|8k\|auto` | dial variant (default `auto`) |
 | `maxRpm=<n>`, `fuelType=<s>` | inputs for `auto` variant selection |
 | `rpm=<n>`, `speed=<km/h>` | needle values (clamped at the end stops) |
 | `rest=1` | needles on their stop pins, as with no signal |
 | `odometer=<km>`, `trip=<km>` | counter readings, e.g. `odometer=323166.4&trip=30.7` (fractions show drums mid-roll) |
 | `fuel=<0..1>`, `temp=<deg C>` | small gauge readings (omitted: needle on its pin) |
-| `ignition=0\|1\|2\|3` | ignition position; below 2 the tachometer and small gauges rest (default: unknown, counts as on) |
-| `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc`, `glow` (6k) |
+| `ignition=0\|1\|2\|3` | ignition position; below 2 the tachometer and small gauges rest (the Avensis also goes dark and rests its speedometer) (default: unknown, counts as on) |
+| `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc`, `glow` (6k); on the Avensis also `airbag`, `vsc`, `trcOff`, `seatbelt`, `door`, `fuelFilter` (6k), `oilLevel` (6k) |
+| `ambient=<deg C>` | outside air temperature (Avensis LCD; omitted: unknown, shown as dashes) |
+| `clock=HH:MM` | fixed time for the Avensis clock, for reproducible screenshots (omitted: this device's time) |
+| `lcd=odo\|trip` | what the Avensis speedometer LCD shows below the temperature (default `odo`) |
 | `night=1` | illumination on (night look) |
 | `slots=1` | outline the layout slots (works live too) |
 | `devstyle=1` | also load the crude test style `dev` (`style=dev`; live, key `Y` toggles it), for checking style switching |
 
 For example `/?static=1&variant=6k&rpm=2000&speed=60&fuel=0.6&temp=90&lamps=all`
-shows every lamp lit, and adding `&night=1` the night look.
+shows every lamp lit, and adding `&night=1` the night look;
+`/?static=1&style=avensis&variant=8k&rpm=2750&speed=94&fuel=0.62&temp=90&ignition=2&lamps=signalL,lowBeam&odometer=186420.6&ambient=14&clock=18:42`
+gives the Avensis screenshot above.
 
 `/?script=1` (not static) plays a looping scripted sequence of sharp steps
 instead of live data, to review the needle physics: ignition on, cranking,
@@ -457,6 +534,7 @@ sans-serif they are narrowed slightly instead of running into the ticks.
   - building blocks for styles: `dial.js` (generic dial renderer and
     variant cross-fade), `needle.js`, `counters.js` (digit drums),
     `lamp-panel.js` (lamp pictograms and bulbs), `icons.js` (pictograms),
+    `lcd.js` (seven-segment LCD maths) and `lcd-panel.js` (an LCD field as SVG shapes),
     `bake.js` (static effects pre-composed into bitmaps), `motion.js` (feeds
     frames through the needle and gauge physics with a style's tuning), `svg.js`.
 - `public/js/dash/styles/`: `contract.js` (what a style provides and what
@@ -467,6 +545,12 @@ sans-serif they are narrowed slightly instead of running into the ticks.
     `lamps.js` (lamp placement), `palette.js` (day and night colours),
     `lighting.js` (day / night blend and baked glow), `tuning.js` (needle
     and thermal gauge tuning, temperature scale);
+  - `avensis/`: `index.js` (builds the cluster), `layout.js` (dial and
+    gauge centres, lamp cells), `faces.js` (dial and small gauge faces),
+    `lamps.js` (lamp placement and the bulb check), `palette.js` (dark and
+    lit colours), `power.js` (power-on sequence and dimming, pure),
+    `lighting.js` (applies it), `lcds.js` (the LCD panels), `readouts.js`
+    (what they show, pure), `tuning.js` (needle tuning, temperature scale);
   - `dev/`: the `?devstyle=1` test style.
 
 ### Adding a dashboard style
@@ -476,8 +560,9 @@ frames, lamp states, the illumination wish and the distances from the core;
 the contract is in `public/js/dash/styles/contract.js`. To add one:
 
 1. `public/js/dash/styles/<id>/index.js`: a default export with `id`,
-   `layout` and `mount(ctx)` returning a StyleInstance (`carina/` is the
-   example). Keep data and maths in DOM-free modules next to it.
+   `layout` and `mount(ctx)` returning a StyleInstance, optionally
+   `lampRules` (e.g. a bulb check; `carina/` and `avensis/` are examples).
+   Keep data and maths in DOM-free modules next to it.
 2. `public/js/dash/styles/list.js`: add `{ id, label }`. The server then
    accepts `display.style: "<id>"` and the settings dialog offers it.
 3. `public/js/dash/styles/registry.js`: import it and add it to `BUILT_IN`
