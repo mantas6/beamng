@@ -7,6 +7,7 @@ import { parseArgs } from "node:util";
 import { createHttpServer, listenUrls } from "./http.js";
 import { createSettingsStore } from "./settings.js";
 import { createDemoSource } from "./sources/demo.js";
+import { createModSource } from "./sources/mod.js";
 import { createOutGaugeSource } from "./sources/outgauge.js";
 import { createHub } from "./telemetry.js";
 
@@ -53,7 +54,10 @@ applyDemo();
 settings.onChange(applyDemo);
 
 // UDP sources bind on start and follow their settings live.
-const listeners = { outgauge: createOutGaugeSource({ hub, settings }) };
+const listeners = {
+  mod: createModSource({ hub, settings }),
+  outgauge: createOutGaugeSource({ hub, settings }),
+};
 
 const startedAt = Date.now();
 const server = createHttpServer({

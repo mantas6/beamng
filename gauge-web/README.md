@@ -8,8 +8,9 @@ server receives telemetry from the game over UDP and streams it to any browser
 on the local network, so the cluster can run full-screen on a second device
 such as a laptop or tablet.
 
-> Status: early development. The server, demo simulator, debug page and
-> OutGauge input work; the cluster itself and the gauge-web mod are being built.
+> Status: early development. The server, demo simulator, debug page, OutGauge
+> input and the receiving side of the gauge-web mod work; the mod itself has not
+> yet been run inside the game, and the cluster is being built.
 
 ## Requirements
 
@@ -46,6 +47,52 @@ In priority order; the highest one that has sent data in the last second wins:
 1. `mod` - a BeamNG Lua mod with full data (rev limit, warning lamps, ignition)
 2. `outgauge` - BeamNG's built-in OutGauge UDP output
 3. `demo` - a built-in scripted drive, enabled by the `demo` setting or `--demo`
+
+## BeamNG mod (recommended)
+
+The gauge-web mod (in `mod/`) adds a small UDP protocol to the game that sends
+everything OutGauge lacks: the rev limit and idle rpm, the odometer, the
+ignition position, the fuel type, the vehicle name and the low beam, fog,
+hazard, check engine and low fuel lamps. Lamps a car does not have (e.g. ABS,
+traction control) are reported as unknown instead of off. The charge and oil
+lamps light, as on a real dash, when the ignition is on and the engine is not
+running.
+
+Install it with the script (Linux; needs bash):
+
+```sh
+scripts/install-mod.sh                          # find the user folder, install
+scripts/install-mod.sh --user-dir <path>        # or name it explicitly
+scripts/install-mod.sh --host 192.168.1.50 --port 4445   # gauge-web elsewhere
+scripts/install-mod.sh --dry-run                # show what would happen
+scripts/install-mod.sh --uninstall
+```
+
+It copies `mod/` to `<user folder>/mods/unpacked/gaugeweb/` and touches nothing
+else. Without `--user-dir` it looks for the native Linux build and for the
+Windows build under Steam/Proton; if it finds none or several, it asks for
+`--user-dir` (the game launcher's **Manage User Folder** shows the folder). By
+hand: copy the contents of `mod/` to that `gaugeweb` folder and edit the two
+constants at the top of `lua/vehicle/protocols/gaugeweb.lua`.
+
+- **Address and port**: the mod sends to the host and port written into
+  that file (default `127.0.0.1:4445`). The port must equal gauge-web's
+  `mod.port` setting; the host is the machine running gauge-web. Re-run the
+  script with `--host`/`--port` after changing them.
+- **Game setting**: the game only loads such protocols when the option for
+  third-party UDP protocols is on (setting `protocols_others_enabled`; the
+  menu label may differ by version). The mod switches it on when it is
+  activated and logs a line saying so; if no data arrives, check the option
+  and that the mod is active in the mod manager.
+- Restart the game (or press Ctrl+L) after installing. Drive a car and the
+  debug page should show `source: mod`. The mod outranks OutGauge, so both
+  can stay enabled.
+- **Uninstall**: `scripts/install-mod.sh --uninstall` or delete the
+  `mods/unpacked/gaugeweb` folder. The third-party protocols option is left
+  as it is.
+
+The mod has not yet been run inside the game. It was written against the
+game's Lua code and tested outside it with LuaJIT and stubbed game values.
 
 ## Using OutGauge (no mod needed)
 
@@ -94,8 +141,14 @@ Stored in `data/settings.json` (override the directory with
 npm test
 node scripts/send-outgauge.js                  # fake OutGauge to 127.0.0.1:4444
 node scripts/send-outgauge.js --host <server-ip> --port 4444 --hz 60
+node scripts/send-mod.js                       # fake mod packets to 127.0.0.1:4445
 ```
 
-`scripts/send-outgauge.js` sends synthetic OutGauge packets with slowly
-varying values (a looping drive with the engine off for the first few
-seconds), so the OutGauge path can be tested without the game.
+The sender scripts send synthetic packets with slowly varying values (a
+looping drive with the engine off for the first few seconds), so both UDP
+paths can be tested without the game.
+
+`test/mod.test.js` also runs the mod's Lua code through
+`test/lua/gaugeweb_harness.lua` and checks its packets with the Node parser.
+That needs LuaJIT (`luajit` on `PATH`, or set `LUAJIT=/path/to/luajit`); the
+check is skipped without it.
