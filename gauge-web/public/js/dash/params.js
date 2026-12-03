@@ -1,5 +1,6 @@
 // @ts-check
 import { LAMP_IDS } from "./lamps.js";
+import { DEFAULT_STYLE, DEV_STYLE_ID, STYLE_IDS } from "./styles/list.js";
 
 /**
  * URL parameters of the dashboard page. With `static=1` the page renders the
@@ -7,6 +8,8 @@ import { LAMP_IDS } from "./lamps.js";
  *
  * @typedef {object} PageParams
  * @property {boolean} static
+ * @property {string} style           dashboard style id; unknown ids give the default
+ * @property {boolean} devstyle       also offer the test style (DEV_STYLE_ID in styles/list.js)
  * @property {"auto"|"6k"|"8k"} variant
  * @property {number} rpm
  * @property {number} speed           km/h
@@ -48,11 +51,16 @@ function lampList(x, known) {
 export function parseParams(search) {
   const q = new URLSearchParams(search);
   const variant = q.get("variant");
+  const devstyle = flag(q.get("devstyle"));
+  const style = q.get("style") ?? "";
+  const styles = devstyle ? [...STYLE_IDS, DEV_STYLE_ID] : STYLE_IDS;
   const ign = num(q.get("ignition"), null);
   const fuel = num(q.get("fuel"), null);
   const lamps = lampList(q.get("lamps"), LAMP_IDS);
   return {
     static: flag(q.get("static")),
+    style: styles.includes(style) ? style : DEFAULT_STYLE,
+    devstyle,
     variant: variant === "6k" || variant === "8k" ? variant : "auto",
     rpm: num(q.get("rpm"), 0) ?? 0,
     speed: num(q.get("speed"), 0) ?? 0,

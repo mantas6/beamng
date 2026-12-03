@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { LAMP_DEFS, LAMP_IDS } from "../public/js/dash/lamps.js";
-import { DIALS, SLOTS, STAGE } from "../public/js/dash/layout.js";
+import { LAMP_IDS } from "../public/js/dash/lamps.js";
+import { STAGE } from "../public/js/dash/stage.js";
+import { LAMP_DEFS, lampPlaces, lampSlot } from "../public/js/dash/styles/carina/lamps.js";
+import { DIALS, LAYOUT, SLOTS } from "../public/js/dash/styles/carina/layout.js";
 import { parseParams } from "../public/js/dash/params.js";
+import { DEFAULT_STYLE } from "../public/js/dash/styles/list.js";
 
 const circles = [
   SLOTS.temp, SLOTS.fuel, ...Object.values(SLOTS.signals), ...Object.values(SLOTS.lamps).flat(),
@@ -16,7 +19,7 @@ function distToRect(c, r) {
   return Math.hypot(dx, dy);
 }
 
-describe("layout", () => {
+describe("Carina layout", () => {
   it("is 16:10 and fits the dials", () => {
     assert.equal(STAGE.width / STAGE.height, 1.6);
     for (const d of Object.values(DIALS)) {
@@ -48,11 +51,11 @@ describe("layout", () => {
     for (const c of circles) assert.ok(mirrored(c), JSON.stringify(c));
   });
 
-  it("gives every lamp its own slot", () => {
+  it("gives every lamp signal exactly one pictogram, each in its own slot", () => {
+    assert.deepEqual(LAMP_DEFS.map((l) => l.id).sort(), [...LAMP_IDS].sort());
     const used = new Set();
     for (const l of LAMP_DEFS) {
-      const [group, key] = l.slot;
-      const place = (SLOTS[group] ?? SLOTS.lamps[group])?.[key];
+      const place = lampSlot(l);
       assert.ok(place && Number.isFinite(place.cx), l.id);
       assert.ok(!used.has(place), `${l.id} shares a slot`);
       used.add(place);
@@ -80,6 +83,24 @@ describe("layout", () => {
   });
 });
 
+describe("Carina layout for the core", () => {
+  it("places every lamp pictogram on its slot circle", () => {
+    const places = lampPlaces();
+    assert.deepEqual(places.map((p) => p.id), LAMP_DEFS.map((l) => l.id));
+    for (const p of places) {
+      assert.equal(p.place, lampSlot(LAMP_DEFS.find((l) => l.id === p.id)));
+      assert.equal("slot" in p, false);
+    }
+  });
+
+  it("puts the status line and DEMO tag in the bottom strips and outlines every slot", () => {
+    assert.equal(LAYOUT.statusStrip, SLOTS.strips.bottomLeft);
+    assert.equal(LAYOUT.demoStrip, SLOTS.strips.bottomRight);
+    assert.deepEqual(LAYOUT.outlines.circles, [DIALS.tach, DIALS.speedo, ...circles]);
+    assert.deepEqual(LAYOUT.outlines.rects, rects);
+  });
+});
+
 describe("page params", () => {
   it("parses the static mode", () => {
     const p = parseParams("?static=1&variant=6k&rpm=3200&speed=87.5");
@@ -104,6 +125,16 @@ describe("page params", () => {
     assert.equal(d.ignition, null);
     assert.deepEqual(d.lamps, []);
     assert.equal(d.night, false);
+  });
+
+  it("parses the style, falling back to the default", () => {
+    assert.equal(parseParams("").style, DEFAULT_STYLE);
+    assert.equal(parseParams("?style=carina").style, "carina");
+    assert.equal(parseParams("?style=bogus").style, DEFAULT_STYLE);
+    assert.equal(parseParams("?style=dev").style, DEFAULT_STYLE, "the test style needs devstyle=1");
+    assert.equal(parseParams("?devstyle=1&style=dev").style, "dev");
+    assert.equal(parseParams("?devstyle=1").devstyle, true);
+    assert.equal(parseParams("").devstyle, false);
   });
 
   it("parses gauges, ignition, lamps and night", () => {

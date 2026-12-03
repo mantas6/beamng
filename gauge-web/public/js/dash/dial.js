@@ -7,10 +7,69 @@ import { useIcon } from "./icons.js";
 import { createNeedle } from "./needle.js";
 import { r3, svgEl } from "./svg.js";
 
-/** @typedef {import("./variants.js").DialConfig} DialConfig */
-/** @typedef {import("./variants.js").Variant} Variant */
+/**
+ * The generic dial renderer: one face with its print, counter windows, stop
+ * pin, needle and hub, drawn from a DialConfig. Styles describe their faces
+ * as DialConfigs (lengths are fractions of the face radius, angles degrees
+ * clockwise from 12 o'clock) and colour them through CSS variables.
+ */
+
+/** @typedef {import("./geometry.js").Scale} Scale */
+/** @typedef {import("./geometry.js").NeedleShape} NeedleShape */
+/** @typedef {import("./geometry.js").WindowDef} WindowDef */
 /** @typedef {import("./geometry.js").WindowGeometry} WindowGeometry */
-/** @typedef {import("./layout.js").Circle} Circle */
+/** @typedef {import("./styles/contract.js").Circle} Circle */
+
+/**
+ * @typedef {import("./geometry.js").TickDef & { cls?: string }} TickClass
+ *
+ * @typedef {object} NumeralDef
+ * @property {number} every
+ * @property {number} [divisor]
+ * @property {number} size         font size
+ * @property {number} rOuter       radius the outer corner of each numeral touches
+ * @property {number} [letterSpacing]  em
+ *
+ * @typedef {object} LegendDef
+ * @property {string} text
+ * @property {number} x            centre
+ * @property {number} y            baseline
+ * @property {number} size
+ * @property {number} [letterSpacing]  em
+ *
+ * @typedef {object} ZoneDef
+ * Coloured band along the outer edge of a value range.
+ * @property {number} from
+ * @property {number} to
+ * @property {string} cls          CSS class giving the colour
+ * @property {number} rOuter
+ * @property {number} width
+ * @property {number} [hook]       length of the inward hooks at both ends
+ * @property {boolean} [tintTicks] draw the ticks inside the zone in the zone colour
+ *
+ * @typedef {object} FaceIconDef
+ * A pictogram printed on the face (see icons.js).
+ * @property {string} icon
+ * @property {number} x            centre
+ * @property {number} y            centre
+ * @property {number} size         width of the 100-unit icon box
+ *
+ * @typedef {object} DialConfig
+ * @property {string} id
+ * @property {"tach"|"speedo"|"fuel"|"temp"} kind
+ * @property {Scale} scale
+ * @property {TickClass[]} ticks   longest first
+ * @property {NumeralDef|null} numerals
+ * @property {FaceIconDef[]} [icons]
+ * @property {LegendDef[]} legends
+ * @property {ZoneDef[]} zones
+ * @property {WindowDef[]} windows
+ * @property {NeedleShape} needle
+ * @property {number} hub          hub cap radius
+ * @property {number} stopPin      radius of the stop pin's position
+ *
+ * @typedef {{ name: import("./variants.js").VariantName, label: string, tach: DialConfig, speedo: DialConfig }} Variant
+ */
 
 /**
  * @typedef {object} DialWindow
@@ -275,6 +334,36 @@ export function renderVariant(parent, defs, variant, dials, light) {
     group,
     tach: renderDial(group, defs, variant.tach, dials.tach, `v${variant.name}-tach`, light),
     speedo: renderDial(group, defs, variant.speedo, dials.speedo, `v${variant.name}-speedo`, light),
+  };
+}
+
+/** A variant that was just hidden keeps being painted while it fades out (CSS `.variant`: 0.4 s). */
+const VARIANT_FADE_MS = 450;
+
+/**
+ * Cross-fades between the variant groups drawn by renderVariant (CSS
+ * transition on `.variant.active`) and tells which are still visible.
+ * @param {{ name: string, group: Element }[]} views
+ */
+export function createVariantSwitch(views) {
+  /** @type {string|null} */
+  let shown = null;
+  /** @type {Record<string, number>} */
+  const hiddenAt = {};
+  return {
+    get shown() {
+      return shown;
+    },
+    /** @param {string} name @returns {boolean} whether it changed */
+    show(name) {
+      if (name === shown) return false;
+      if (shown) hiddenAt[shown] = performance.now();
+      shown = name;
+      for (const v of views) v.group.classList.toggle("active", v.name === name);
+      return true;
+    },
+    /** Whether a variant is visible (active or still fading out) at `now`. @param {string} name @param {number} now */
+    painted: (name, now) => name === shown || now - (hiddenAt[name] ?? -Infinity) < VARIANT_FADE_MS,
   };
 }
 

@@ -1,0 +1,61 @@
+// @ts-check
+import { SLOTS } from "./layout.js";
+
+/**
+ * Where the Carina shows each lamp signal (ids from ../../lamps.js), as a
+ * pictogram in a layout slot. Pure data, no DOM.
+ */
+
+/** @typedef {import("../../variants.js").VariantName} VariantName */
+/** @typedef {import("../../lamp-panel.js").LampPlace} LampPlace */
+
+/**
+ * @typedef {object} LampDef
+ * @property {string} id
+ * @property {string} icon       pictogram name (icons.js)
+ * @property {"red"|"amber"|"green"|"blue"} color
+ * @property {[string, string|number]} slot  SLOTS group and key/index in it (layout.js)
+ * @property {boolean} [mirror]  draw the pictogram mirrored
+ * @property {VariantName} [only] the lamp exists on this variant only
+ */
+
+/**
+ * Every lamp, each in a slot.
+ * @type {readonly LampDef[]}
+ */
+export const LAMP_DEFS = Object.freeze([
+  { id: "signalL", icon: "arrow", color: "green", slot: ["signals", "left"] },
+  { id: "signalR", icon: "arrow", color: "green", slot: ["signals", "right"], mirror: true },
+  // Headlamps, top left
+  { id: "fog", icon: "fog", color: "green", slot: ["topLeft", 0] },
+  { id: "highBeam", icon: "highBeam", color: "blue", slot: ["topLeft", 1] },
+  { id: "lowBeam", icon: "lowBeam", color: "green", slot: ["topLeft", 2] },
+  // Amber system faults, top right
+  { id: "tc", icon: "skid", color: "amber", slot: ["topRight", 0] },
+  { id: "abs", icon: "abs", color: "amber", slot: ["topRight", 1] },
+  { id: "checkEngine", icon: "engine", color: "amber", slot: ["topRight", 2] },
+  // Engine start lamps, bottom left: lit with the ignition on until the engine runs
+  { id: "oil", icon: "oil", color: "red", slot: ["bottomLeft", 0] },
+  { id: "glow", icon: "glow", color: "amber", slot: ["bottomLeft", 1], only: "6k" },
+  { id: "battery", icon: "battery", color: "red", slot: ["bottomLeft", 2] },
+  // Parking brake and low fuel, bottom right
+  { id: "handbrake", icon: "parkingBrake", color: "red", slot: ["bottomRight", 0] },
+  { id: "lowFuel", icon: "fuel", color: "amber", slot: ["bottomRight", 2] },
+]);
+
+/**
+ * The slot circle of a lamp.
+ * @param {LampDef} def
+ */
+export function lampSlot(def) {
+  const [group, key] = def.slot;
+  const slots = /** @type {Record<string, any>} */ (SLOTS);
+  return (slots[group] ?? slots.lamps[group])?.[key];
+}
+
+/** @returns {LampPlace[]} */
+export const lampPlaces = () =>
+  LAMP_DEFS.map((def) => {
+    const { slot, ...rest } = def;
+    return { ...rest, place: lampSlot(def) };
+  });

@@ -4,7 +4,7 @@ import {
   bandPath, generateNumerals, generateTicks, needleAngle, needlePath, numeralCentre, polar, restAngle, valueToAngle,
   windowGeometry,
 } from "../public/js/dash/geometry.js";
-import { VARIANTS } from "../public/js/dash/variants.js";
+import { VARIANTS } from "../public/js/dash/styles/carina/faces.js";
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const scale = { min: 0, max: 6000, startAngle: -135, endAngle: 135 };

@@ -17,8 +17,9 @@ const SOURCE_NAMES = { mod: "BeamNG mod", outgauge: "OutGauge", demo: "Demo" };
  * @param {() => void} opts.resetTrip
  * @param {{ supported: boolean, active: () => boolean, toggle: () => Promise<void>, onChange: (fn: () => void) => void }} opts.fullscreen
  * @param {{ state: () => string }} opts.wakeLock
+ * @param {readonly { id: string, label: string }[]} opts.styles  the dashboard styles to offer
  */
-export function createSettingsDialog({ dialog, opener, streamState, resetTrip, fullscreen, wakeLock }) {
+export function createSettingsDialog({ dialog, opener, streamState, resetTrip, fullscreen, wakeLock, styles }) {
   const $ = (/** @type {string} */ sel) => /** @type {HTMLElement} */ (dialog.querySelector(sel));
   /** @type {any} */
   let settings = null;
@@ -145,8 +146,17 @@ export function createSettingsDialog({ dialog, opener, streamState, resetTrip, f
     return `Saved. Restart the server to listen on ${http.host}:${http.port}.${url}`;
   }
 
-  // Display: applied at once.
-  for (const name of /** @type {const} */ (["variant", "illumination"])) {
+  // Display: applied at once. The style choice is built from the style list.
+  $("#display-style .segments").replaceChildren(...styles.map(({ id, label }) => {
+    const option = document.createElement("label");
+    const radio = Object.assign(document.createElement("input"), { type: "radio", name: "style", value: id });
+    const text = document.createElement("span");
+    text.textContent = label;
+    option.append(radio, text);
+    return option;
+  }));
+  const DISPLAY = /** @type {const} */ (["style", "variant", "illumination"]);
+  for (const name of DISPLAY) {
     for (const radio of dialog.querySelectorAll(`input[name=${name}]`)) {
       radio.addEventListener("change", async () => {
         const error = $("#display-error");
@@ -165,7 +175,7 @@ export function createSettingsDialog({ dialog, opener, streamState, resetTrip, f
   }
 
   function renderDisplay() {
-    for (const name of ["variant", "illumination"]) {
+    for (const name of DISPLAY) {
       const radio = /** @type {HTMLInputElement|null} */ (dialog.querySelector(`input[name=${name}][value="${settings.display[name]}"]`));
       if (radio && !radio.checked) radio.checked = true;
     }

@@ -2,6 +2,8 @@
 import { EventEmitter } from "node:events";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
+// Pure data shared with the browser: the dashboard style ids (no build step, so one file serves both).
+import { DEFAULT_STYLE, STYLE_IDS } from "../public/js/dash/styles/list.js";
 
 /**
  * @typedef {object} Settings
@@ -10,7 +12,8 @@ import path from "node:path";
  * @property {{ enabled: boolean, port: number, targetHost: string }} mod
  *   targetHost: where the game-side mod sends its packets
  * @property {boolean} demo
- * @property {{ variant: "auto"|"6k"|"8k", illumination: "auto"|"on"|"off" }} display
+ * @property {{ style: string, variant: "auto"|"6k"|"8k", illumination: "auto"|"on"|"off" }} display
+ *   style: a dashboard style id from public/js/dash/styles/list.js
  */
 
 /** @type {Readonly<Settings>} */
@@ -19,7 +22,7 @@ export const DEFAULT_SETTINGS = deepFreeze({
   outgauge: { enabled: true, port: 4444 },
   mod: { enabled: true, port: 4445, targetHost: "127.0.0.1" },
   demo: false,
-  display: { variant: "auto", illumination: "auto" },
+  display: { style: DEFAULT_STYLE, variant: "auto", illumination: "auto" },
 });
 
 export class SettingsError extends Error {}
@@ -64,7 +67,7 @@ const SCHEMA = {
   outgauge: { enabled: bool, port },
   mod: { enabled: bool, port, targetHost: host },
   demo: bool,
-  display: { variant: oneOf(["auto", "6k", "8k"]), illumination: oneOf(["auto", "on", "off"]) },
+  display: { style: oneOf([...STYLE_IDS]), variant: oneOf(["auto", "6k", "8k"]), illumination: oneOf(["auto", "on", "off"]) },
 };
 
 /**

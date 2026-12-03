@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { AUTO_6K_MAX_RPM, VARIANTS, chooseVariant, createVariantSelector } from "../public/js/dash/variants.js";
+import { VARIANTS } from "../public/js/dash/styles/carina/faces.js";
+import { AUTO_6K_MAX_RPM, chooseVariant, createVariantSelector } from "../public/js/dash/variants.js";
 
 describe("chooseVariant", () => {
   it("honours an explicit setting", () => {

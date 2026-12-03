@@ -3,7 +3,8 @@
 # gauge-web
 
 A web dashboard that shows the current car's instrument cluster from
-BeamNG.drive, styled after a 1990s Toyota Carina E cluster. A small Node.js
+BeamNG.drive, styled after a 1990s Toyota Carina E cluster (the dashboard
+style is selectable, so further cluster designs can be added). A small Node.js
 server receives telemetry from the game over UDP and streams it to any browser
 on the local network, so the cluster can run full-screen on a second device
 such as a laptop or tablet.
@@ -206,7 +207,7 @@ on (an unknown ignition, as from OutGauge, counts as on).
 The temperature scale is deliberately not linear, like the original: the
 needle leaves the cold stop at 50 °C, sits nearly still a little below the
 middle across the normal 80-100 °C range, and reaches H at about 128 °C; the
-red band starts at about 121 °C (`TEMP_POINTS` in `needle-physics.js`).
+red band starts at about 121 °C (`TEMP_POINTS` in `styles/carina/tuning.js`).
 
 ### Warning and indicator lamps
 
@@ -274,8 +275,9 @@ Press `S` or the gear button. It has five sections:
   OutGauge listeners are listening (or the error, e.g. port already in use),
   the packet rate of each source, and the addresses this dashboard can be
   opened at.
-- **Display**: dials (Auto / Diesel 6k / Petrol 8k) and illumination (Auto /
-  On / Off). These apply at once, on every open dashboard.
+- **Display**: dashboard (the cluster design, e.g. Toyota Carina E), dials
+  (Auto / Diesel 6k / Petrol 8k) and illumination (Auto / On / Off). These
+  apply at once, on every open dashboard; a new dashboard fades in.
 - **Game connection**: OutGauge and the mod on/off and their UDP ports, the
   address the mod sends to with the matching install command, and demo mode.
 - **Server**: web listen address and port. These take effect only after a
@@ -314,6 +316,7 @@ change. Change them with the settings dialog or the API.
 | `mod.port` | `4445` | mod UDP port (must match the installed mod) | at once |
 | `mod.targetHost` | `127.0.0.1` | address the installed mod sends to; only used to build the install command | re-run the install script |
 | `demo` | `false` | run the demo drive | at once |
+| `display.style` | `carina` | dashboard style: `carina` (Toyota Carina E) | at once |
 | `display.variant` | `auto` | `auto`, `6k` or `8k` | at once |
 | `display.illumination` | `auto` | `auto`, `on` or `off` | at once |
 
@@ -398,6 +401,7 @@ Static mode has no controls, status line or keys other than `D`.
 | Parameter | Meaning |
 | --------- | ------- |
 | `static=1` | render once from the parameters, no live data |
+| `style=<id>` | dashboard style, e.g. `carina` (unknown ids: the default; live, the setting replaces it once it arrives) |
 | `variant=6k\|8k\|auto` | dial variant (default `auto`) |
 | `maxRpm=<n>`, `fuelType=<s>` | inputs for `auto` variant selection |
 | `rpm=<n>`, `speed=<km/h>` | needle values (clamped at the end stops) |
@@ -408,6 +412,7 @@ Static mode has no controls, status line or keys other than `D`.
 | `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc`, `glow` (6k) |
 | `night=1` | illumination on (night look) |
 | `slots=1` | outline the layout slots (works live too) |
+| `devstyle=1` | also load the crude test style `dev` (`style=dev`; live, key `Y` toggles it), for checking style switching |
 
 For example `/?static=1&variant=6k&rpm=2000&speed=60&fuel=0.6&temp=90&lamps=all`
 shows every lamp lit, and adding `&night=1` the night look.
@@ -432,22 +437,54 @@ sans-serif they are narrowed slightly instead of running into the ticks.
   UDP listener).
 - `mod/`: the BeamNG Lua mod; `scripts/install-mod.sh` installs it.
 - `public/`: `index.html` (dashboard and settings dialog), `debug.html`,
-  `js/stream.js` (event stream client with reconnect), `js/debug.js`, `css/`.
-- `public/js/dash/`: `layout.js` (stage geometry and reserved slots),
-  `variants.js` (dial and small gauge configurations and variant selection),
-  `geometry.js` (pure dial maths), `needle-physics.js` (pure needle and thermal
-  gauge dynamics, the temperature scale, ignition rules and the tuning
-  constants), `lamps.js` (pure lamp rules: which lamps are lit, the
-  synthesised lamps, bulb fading and illumination), `odometer.js` (pure drum
-  maths and distance bookkeeping), `script.js` (the `?script=1` sequence),
-  `dial.js`, `needle.js`, `counters.js`, `icons.js` (the pictograms) and
-  `lamp-panel.js` (SVG rendering), `bake.js` (static effects pre-composed into
-  bitmaps: the daylight and grain on the faces, the night glow), `motion.js` (feeds frames through the
-  needle and gauge physics), `palette.js` (day and night colours as CSS custom
-  properties), `status-line.js` (connection status and DEMO tag),
-  `controls.js` (auto-hiding controls, key guard), `screen.js` (fullscreen,
-  wake lock), `settings-model.js` (pure settings form logic and the install
-  command), `settings-dialog.js` and `main.js`.
+  `js/stream.js` (event stream client with reconnect), `js/debug.js`, `css/`
+  (`dash.css` for the page and the shared parts, `styles/<id>.css` per
+  dashboard style).
+- `public/js/dash/`, the core shared by every dashboard style:
+  - page: `main.js` (stage, live, static and script modes, feeding the
+    mounted style), `style-host.js` (mounting, teardown and fading between
+    styles), `params.js`, `controls.js` (auto-hiding controls, key guard),
+    `screen.js` (fullscreen, wake lock), `status-line.js` (connection status
+    and DEMO tag), `settings-model.js` (pure settings form logic and the
+    install command), `settings-dialog.js`, `script.js` (the `?script=1`
+    sequence);
+  - pure logic: `variants.js` (6k / 8k selection), `lamps.js` (lamp signals
+    and rules: which lamps are lit, the synthesised ones, bulb fading, when
+    the illumination is wanted), `odometer.js` (distance tracking, drum
+    maths), `needle-physics.js` (needle and thermal gauge dynamics, ignition
+    rules, the temperature mapping), `geometry.js` (dial maths), `palette.js`
+    (palette blending), `stage.js` (the 1600 x 1000 stage);
+  - building blocks for styles: `dial.js` (generic dial renderer and
+    variant cross-fade), `needle.js`, `counters.js` (digit drums),
+    `lamp-panel.js` (lamp pictograms and bulbs), `icons.js` (pictograms),
+    `bake.js` (static effects pre-composed into bitmaps), `motion.js` (feeds
+    frames through the needle and gauge physics with a style's tuning), `svg.js`.
+- `public/js/dash/styles/`: `contract.js` (what a style provides and what
+  the core does for it, as JSDoc types), `list.js` (style ids and labels,
+  also read by the server), `registry.js`, and one folder per style:
+  - `carina/`: `index.js` (builds the cluster), `layout.js` (dial centres
+    and slots), `faces.js` (dial and small gauge faces of both variants),
+    `lamps.js` (lamp placement), `palette.js` (day and night colours),
+    `lighting.js` (day / night blend and baked glow), `tuning.js` (needle
+    and thermal gauge tuning, temperature scale);
+  - `dev/`: the `?devstyle=1` test style.
+
+### Adding a dashboard style
+
+A style is one cluster design. It draws everything on the stage and gets
+frames, lamp states, the illumination wish and the distances from the core;
+the contract is in `public/js/dash/styles/contract.js`. To add one:
+
+1. `public/js/dash/styles/<id>/index.js`: a default export with `id`,
+   `layout` and `mount(ctx)` returning a StyleInstance (`carina/` is the
+   example). Keep data and maths in DOM-free modules next to it.
+2. `public/js/dash/styles/list.js`: add `{ id, label }`. The server then
+   accepts `display.style: "<id>"` and the settings dialog offers it.
+3. `public/js/dash/styles/registry.js`: import it and add it to `BUILT_IN`
+   (`test/dash-styles.test.js` fails until the list and the registry agree).
+4. `public/css/styles/<id>.css` with every rule scoped under `.style-<id>`,
+   linked from `public/index.html` (also checked by the test).
+5. Tests for its pure parts, and this README (settings reference).
 
 ## License
 

@@ -4,7 +4,8 @@
  * (degrees) and angular velocity (degrees/s); the spring pulls towards the
  * target angle. Integration uses semi-implicit Euler at a fixed substep, so
  * the motion does not depend on the display refresh rate or on when frames
- * arrive, only on the elapsed time.
+ * arrive, only on the elapsed time. Shared by every style; the tuning
+ * constants come from the style (e.g. styles/carina/tuning.js).
  */
 
 /**
@@ -27,14 +28,6 @@
  * @property {number} target   held target angle
  * @property {boolean} settled at rest on the target; skipped until the target moves
  */
-
-/** Per instrument, in one place. */
-export const TUNING = Object.freeze({
-  /** Electric (air-core) movement: quick, about 4% overshoot on a sharp step, within 2% in about 0.3 s. */
-  tach: Object.freeze({ freq: 3.4, zeta: 0.7, restitution: 0.4, stickSpeed: 4, preload: 6, liftDeg: 1.5, deadband: 0.06 }),
-  /** Eddy-current movement with a heavier needle: smooth, no overshoot, within 2% in about 0.7 s. */
-  speedo: Object.freeze({ freq: 1.5, zeta: 1.05, restitution: 0.25, stickSpeed: 4, preload: 4, liftDeg: 2, deadband: 0.06 }),
-});
 
 /** Integration step, s (480 Hz). */
 export const SUBSTEP = 1 / 480;
@@ -181,11 +174,6 @@ export function needleInputs(frame) {
  * @property {boolean} settled
  */
 
-/** Temperature reaches about 95 % of a step in ~7 s, fuel (slower, damped against slosh) in ~14 s. */
-export const THERMAL = Object.freeze({
-  temp: Object.freeze({ heatS: 1.0, needleS: 1.8, preload: 3 }),
-  fuel: Object.freeze({ heatS: 2.0, needleS: 3.6, preload: 3 }),
-});
 export const THERMAL_STEP = 1 / 60;
 /** Longer gaps (hidden tab) are not simulated: the gauge settles on its target. */
 export const THERMAL_MAX_GAP = 5;
@@ -234,22 +222,14 @@ export function advanceThermal(sim, elapsed, t) {
 
 /**
  * Coolant temperature (deg C) to gauge position (0 = C, 1 = H), piecewise
- * linear through these points. Like a real gauge it is deliberately not
- * linear: it leaves the cold stop at 50, sits nearly still a little below
- * the middle across the normal running range and only then rises to H.
+ * linear through a style's [deg C, position] points (e.g. TEMP_POINTS in
+ * styles/carina/tuning.js); below the first point 0, above the last 1.
+ * @param {number} celsius @param {readonly (readonly number[])[]} points
+ * @returns {number} 0..1
  */
-export const TEMP_POINTS = Object.freeze([
-  [50, 0], // cold stop
-  [80, 0.4], // warm
-  [100, 0.46], // end of the normal plateau, still below mid-scale
-  [115, 0.66],
-  [128, 1], // H
-]);
-
-/** @param {number} celsius @returns {number} 0..1 */
-export function tempGaugePosition(celsius) {
+export function tempGaugePosition(celsius, points) {
   if (!Number.isFinite(celsius)) return 0;
-  const pts = TEMP_POINTS;
+  const pts = points;
   if (celsius <= pts[0][0]) return 0;
   for (let i = 1; i < pts.length; i++) {
     const [c1, p1] = pts[i];
@@ -266,12 +246,13 @@ export function tempGaugePosition(celsius) {
  * rest pin. Both are on the ignition circuit (null ignition counts as on
  * while a source is alive).
  * @param {{ source: string|null, ignition?: number|null, fuel?: number, waterTemp?: number } | null} frame
+ * @param {readonly (readonly number[])[]} tempPoints  the style's temperature scale (tempGaugePosition)
  * @returns {{ fuel: number|null, temp: number|null }}
  */
-export function gaugeInputs(frame) {
+export function gaugeInputs(frame, tempPoints) {
   if (!frame || frame.source == null) return { fuel: null, temp: null };
   if (frame.ignition != null && frame.ignition < 2) return { fuel: null, temp: null };
   const fuel = Number.isFinite(frame.fuel) ? Math.min(1, Math.max(0, /** @type {number} */ (frame.fuel))) : null;
-  const temp = Number.isFinite(frame.waterTemp) ? tempGaugePosition(/** @type {number} */ (frame.waterTemp)) : null;
+  const temp = Number.isFinite(frame.waterTemp) ? tempGaugePosition(/** @type {number} */ (frame.waterTemp), tempPoints) : null;
   return { fuel, temp };
 }

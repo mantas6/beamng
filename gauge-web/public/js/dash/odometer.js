@@ -1,8 +1,10 @@
 // @ts-check
 /**
- * Mechanical counter maths and distance bookkeeping, no DOM. A drum position
- * is in digits: 0 shows "0", 3.5 is half way between "3" and "4", 9.5 half
- * way between "9" and "0"; positions are kept in [0, 10).
+ * Distance bookkeeping shared by every style (the total and trip from
+ * frames) and mechanical counter maths, no DOM. A drum position is in
+ * digits: 0 shows "0", 3.5 is half way between "3" and "4", 9.5 half way
+ * between "9" and "0"; positions are kept in [0, 10). A readout without
+ * drums uses the tracker's `total` and `trip` instead of `positions()`.
  */
 
 /**
@@ -211,3 +213,5 @@ export function createDistanceTracker({ total = 0, trip = 0, totalDrums = 6, tri
     },
   };
 }
+
+/** @typedef {ReturnType<typeof createDistanceTracker>} DistanceTracker */

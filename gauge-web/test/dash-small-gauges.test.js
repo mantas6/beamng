@@ -2,10 +2,16 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createGaugeMotion } from "../public/js/dash/motion.js";
 import {
-  THERMAL, TEMP_POINTS, advanceThermal, createThermalSim, gaugeInputs, setThermalTarget, tempGaugePosition,
+  advanceThermal, createThermalSim, gaugeInputs as gaugeInputsFor, setThermalTarget, tempGaugePosition as tempPositionFor,
 } from "../public/js/dash/needle-physics.js";
-import { DAY, NIGHT, mixPalette, parseColor } from "../public/js/dash/palette.js";
-import { SMALL_GAUGES } from "../public/js/dash/variants.js";
+import { mixPalette, parseColor } from "../public/js/dash/palette.js";
+import { SMALL_GAUGES } from "../public/js/dash/styles/carina/faces.js";
+import { DAY, NIGHT } from "../public/js/dash/styles/carina/palette.js";
+import { TEMP_POINTS, THERMAL } from "../public/js/dash/styles/carina/tuning.js";
+
+/** The shared mappings with the Carina's temperature scale. */
+const tempGaugePosition = (c) => tempPositionFor(c, TEMP_POINTS);
+const gaugeInputs = (frame) => gaugeInputsFor(frame, TEMP_POINTS);
 
 /** Step response 0 -> 100, sampled every 10 ms for `seconds`. */
 function response(kind, seconds = 60) {
@@ -98,7 +104,7 @@ describe("gauge inputs", () => {
 
   it("drive the needles: climb with the ignition on, sink to the pin with it off", () => {
     const needle = () => ({ restAngle: -54, maxAngle: 54, angleFor: (v) => -50 + 100 * v, setAngle() {} });
-    const motion = createGaugeMotion({ fuel: { needle: needle() }, temp: { needle: needle() } });
+    const motion = createGaugeMotion({ fuel: { needle: needle() }, temp: { needle: needle() } }, { thermal: THERMAL, tempPoints: TEMP_POINTS });
     const [fuel] = motion.items;
     let now = 0;
     const run = (frame, ms) => {

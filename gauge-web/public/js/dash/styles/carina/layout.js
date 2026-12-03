@@ -1,8 +1,10 @@
 // @ts-check
+import { STAGE } from "../../stage.js";
+
 /**
- * Stage geometry, in a fixed 1600 x 1000 (16:10) unit space that is scaled to
- * the viewport. The two main dials are as large as the stage height allows;
- * everything else lives in the reserved slots between and around them.
+ * The Carina's layout on the 1600 x 1000 stage. The two main dials are as
+ * large as the stage height allows; everything else lives in the reserved
+ * slots between and around them.
  *
  *   +-lamps.topLeft-[strip]--(sigL)--( temp )--(sigR)--[strip]-lamps.topRight-+
  *   |            ____                                    ____                 |
@@ -12,10 +14,8 @@
  *   +-lamps.bottomLeft-[strip]-------( fuel )-------[strip]-lamps.bottomRight-+
  */
 
-/** @typedef {{ cx: number, cy: number, r: number }} Circle */
-/** @typedef {{ x: number, y: number, w: number, h: number }} Rect */
-
-export const STAGE = Object.freeze({ width: 1600, height: 1000 });
+/** @typedef {import("../contract.js").Circle} Circle */
+/** @typedef {import("../contract.js").Rect} Rect */
 
 /** Face radius of both main dials; they leave a 16 unit gap where they meet. */
 export const DIAL_RADIUS = 392;
@@ -64,5 +64,19 @@ export const SLOTS = Object.freeze({
     topRight: Object.freeze({ x: 1008, y: 10, w: 376, h: 58 }),
     bottomLeft: Object.freeze({ x: 216, y: 932, w: 376, h: 58 }),
     bottomRight: Object.freeze({ x: 1008, y: 932, w: 376, h: 58 }),
+  }),
+});
+
+/**
+ * What the core draws into: the status line under the tachometer hub, the
+ * DEMO tag under the speedometer hub, and the `?slots=1` outlines.
+ * @type {import("../contract.js").StyleLayout}
+ */
+export const LAYOUT = Object.freeze({
+  statusStrip: SLOTS.strips.bottomLeft,
+  demoStrip: SLOTS.strips.bottomRight,
+  outlines: Object.freeze({
+    circles: [DIALS.tach, DIALS.speedo, SLOTS.temp, SLOTS.fuel, ...Object.values(SLOTS.signals), ...Object.values(SLOTS.lamps).flat()],
+    rects: Object.values(SLOTS.strips),
   }),
 });

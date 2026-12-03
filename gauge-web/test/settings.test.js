@@ -30,6 +30,7 @@ describe("validateSettings", () => {
     [{ mod: { targetHost: "a b" } }, /mod.targetHost/],
     [{ demo: 1 }, /demo/],
     [{ display: { variant: "9k" } }, /display.variant/],
+    [{ display: { style: "avensis-t99" } }, /display.style/],
     [{ display: { illumination: "dim" } }, /display.illumination/],
     [{ display: null }, /display must be an object/],
     [{ extra: true }, /unknown setting "extra"/],
@@ -105,6 +106,17 @@ describe("settings store", () => {
     const store = createSettingsStore({ dataDir, log: silent });
     assert.equal(store.get().demo, true);
     assert.equal(store.get().http.port, 8500);
+  });
+
+  it("loads a file saved before display.style existed, with the default style", () => {
+    const dataDir = tempDir();
+    const old = { ...defaultSettings(), display: { variant: "8k", illumination: "on" } };
+    writeFileSync(path.join(dataDir, "settings.json"), JSON.stringify(old));
+    const log = { warnings: [], warn: silent.warn };
+    const store = createSettingsStore({ dataDir, log });
+    assert.deepEqual(store.get().display, { style: "carina", variant: "8k", illumination: "on" });
+    assert.deepEqual(log.warnings, []);
+    assert.equal(store.update({ display: { style: "carina" } }).settings.display.variant, "8k");
   });
 
   for (const [name, content] of [

@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createNeedleMotion } from "../public/js/dash/motion.js";
 import {
-  MAX_GAP, TUNING, advance, createSim, driveAngle, needleInputs, setTarget, step, withStops,
+  MAX_GAP, advance, createSim, driveAngle, needleInputs, setTarget, step, withStops,
 } from "../public/js/dash/needle-physics.js";
+import { TUNING } from "../public/js/dash/styles/carina/tuning.js";
 
 const MIN = -140, MAX = 141;
 const params = (kind) => withStops(TUNING[kind], MIN, MAX);
@@ -73,7 +74,7 @@ describe("timing", () => {
 
   /** Frames with jittered arrival, rendered at `hz`; returns tach angle at every 1/60 s. */
   function run(hz) {
-    const motion = createNeedleMotion(views());
+    const motion = createNeedleMotion(views(), TUNING);
     let seed = 7;
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const arrivals = [];
@@ -216,7 +217,7 @@ describe("power and readings", () => {
 
   it("moves the tach onto the pin when the ignition goes off and back up when it comes on", () => {
     const fake = () => ({ restAngle: MIN, maxAngle: MAX, angleFor: (v) => -135 + v * 0.045, setAngle() {} });
-    const motion = createNeedleMotion([{ name: "6k", tach: { needle: fake() }, speedo: { needle: fake() } }]);
+    const motion = createNeedleMotion([{ name: "6k", tach: { needle: fake() }, speedo: { needle: fake() } }], TUNING);
     const [tach, speedo] = motion.items;
     let now = 0;
     const run = (frame, ms) => {

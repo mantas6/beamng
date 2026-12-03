@@ -1,10 +1,19 @@
 // @ts-check
 import { setLevel } from "./dial.js";
 import { useIcon } from "./icons.js";
-import { BULB, LAMP_DEFS, bulbStep } from "./lamps.js";
+import { BULB, bulbStep } from "./lamps.js";
 import { svgEl } from "./svg.js";
 
-/** @typedef {import("./layout.js").Circle} Circle */
+/**
+ * A lamp pictogram placed on the stage.
+ * @typedef {object} LampPlace
+ * @property {string} id         lamp signal (LAMP_IDS in lamps.js)
+ * @property {string} icon       pictogram name (icons.js)
+ * @property {"red"|"amber"|"green"|"blue"} color  CSS class `lamp-<color>`
+ * @property {import("./styles/contract.js").Circle} place  the lamp cell, stage units
+ * @property {boolean} [mirror]  draw the pictogram mirrored
+ * @property {import("./variants.js").VariantName} [only]  the lamp exists on this variant only
+ */
 
 /** Pictogram width as a share of the lamp cell's diameter. */
 const ICON_FILL = 0.84;
@@ -25,19 +34,16 @@ export function createLampDefs(defs) {
 }
 
 /**
- * Draw every lamp of LAMP_DEFS into its slot: a nearly invisible unlit
- * pictogram (dead-front panel) and a lit layer with glow, faded by opacity.
+ * Draw lamps into their cells: a nearly invisible unlit pictogram
+ * (dead-front panel) and a lit layer with glow, faded by opacity.
  * @param {Element} parent
- * @param {Record<string, any>} slots  SLOTS from layout.js
+ * @param {readonly LampPlace[]} places
  */
-export function createLampPanel(parent, slots) {
+export function createLampPanel(parent, places) {
   /** @type {Record<string, { group: Element, lit: Element, only?: string }>} */
   const lamps = {};
-  for (const def of LAMP_DEFS) {
-    const [groupName, key] = def.slot;
-    const group = slots[groupName] ?? slots.lamps[groupName];
-    /** @type {Circle} */
-    const place = group[key];
+  for (const def of places) {
+    const { place } = def;
     const size = place.r * 2 * ICON_FILL;
     const g = svgEl("g", {
       class: `warn-lamp lamp-${def.color}`,

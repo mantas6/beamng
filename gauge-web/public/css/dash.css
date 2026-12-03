@@ -1,4 +1,9 @@
-/* Dashboard page. Colours come from CSS custom properties set on the root by js/dash/palette.js. */
+/*
+ * Dashboard page and the parts the styles share (dial renderer, counters,
+ * lamps). Colours come from CSS custom properties the mounted style sets on
+ * the root; style-specific rules live in css/styles/<id>.css, scoped under
+ * `.style-<id>`.
+ */
 
 html,
 body {
@@ -26,6 +31,15 @@ body {
 
 .panel {
   fill: var(--panel);
+}
+
+/* Switching styles: the root group of a style fades out before it is torn down, and the next one fades in. */
+.style {
+  transition: opacity 0.25s ease;
+}
+
+.style.faded {
+  opacity: 0;
 }
 
 /* Variant cross-fade; the hidden one stops painting once faded out. */
@@ -58,35 +72,15 @@ body {
 }
 
 /*
- * Pre-composed layers (bake.js), switched with the illumination (--illum 0..1,
- * set with the palette): daylight and grain on the faces while not fully lit,
- * the night glow of the print and the needles while lit at all. Hidden layers
- * are not painted.
+ * Pre-composed layers of the dial renderer (bake.js): daylight on the faces,
+ * the night glow of the print and the needles. Hidden (and not painted)
+ * unless a style's lighting shows them (e.g. css/styles/carina.css).
  */
 .face-light,
 .face-glow,
 .mark-glow,
 .needle-glow {
   visibility: hidden;
-}
-
-.dark .face-light,
-.lit .face-glow,
-.lit .mark-glow,
-.lit .needle-glow {
-  visibility: visible;
-}
-
-.face-light {
-  opacity: calc(1 - var(--illum, 0));
-}
-
-.mark-glow {
-  opacity: calc(var(--illum, 0) * 0.55);
-}
-
-.needle-glow {
-  opacity: calc(var(--illum, 0) * 0.7);
 }
 
 .face-icon {
