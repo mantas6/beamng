@@ -6,7 +6,6 @@ import { SLOTS } from "./layout.js";
  * pictogram in a layout slot. Pure data, no DOM.
  */
 
-/** @typedef {import("../../variants.js").VariantName} VariantName */
 /** @typedef {import("../../lamp-panel.js").LampPlace} LampPlace */
 
 /**
@@ -16,7 +15,6 @@ import { SLOTS } from "./layout.js";
  * @property {"red"|"amber"|"green"|"blue"} color
  * @property {[string, string|number]} slot  SLOTS group and key/index in it (layout.js)
  * @property {boolean} [mirror]  draw the pictogram mirrored
- * @property {VariantName} [only] the lamp exists on this variant only
  */
 
 /**
@@ -36,7 +34,6 @@ export const LAMP_DEFS = Object.freeze([
   { id: "checkEngine", icon: "engine", color: "amber", slot: ["topRight", 2] },
   // Engine start lamps, bottom left: lit with the ignition on until the engine runs
   { id: "oil", icon: "oil", color: "red", slot: ["bottomLeft", 0] },
-  { id: "glow", icon: "glow", color: "amber", slot: ["bottomLeft", 1], only: "6k" },
   { id: "battery", icon: "battery", color: "red", slot: ["bottomLeft", 2] },
   // Brake warning (parking brake) and low fuel, bottom right
   { id: "handbrake", icon: "brake", color: "red", slot: ["bottomRight", 0] },

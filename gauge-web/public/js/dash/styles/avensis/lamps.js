@@ -54,7 +54,6 @@ export const LAMP_DEFS = Object.freeze([
   // On the tachometer face
   { id: "checkEngine", icon: "engine", color: "amber", place: faceCell(FACE_SLOTS.checkEngine), on: "tach" },
   { id: "airbag", icon: "airbag", color: "red", place: faceCell(FACE_SLOTS.airbag), on: "tach" },
-  { id: "glow", icon: "glow", color: "amber", place: faceCell(FACE_SLOTS.glow), on: "tach", only: "6k" },
   { id: "fuelFilter", icon: "fuelFilter", color: "amber", place: faceCell(FACE_SLOTS.fuelFilter), on: "tach", only: "6k" },
   { id: "oilLevel", icon: "oilLevel", color: "amber", place: faceCell(FACE_SLOTS.oilLevel), on: "tach", only: "6k" },
   // On the fuel gauge

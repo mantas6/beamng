@@ -64,17 +64,17 @@ describe("Carina layout", () => {
   });
 
   it("balances the corner lamps and keeps them symmetric", () => {
-    for (const variant of ["6k", "8k"]) {
-      const lamps = LAMP_DEFS.filter((l) => (!l.only || l.only === variant) && l.slot[0] in SLOTS.lamps);
-      const count = (corner) => lamps.filter((l) => l.slot[0] === corner).length;
-      const counts = Object.fromEntries(Object.keys(SLOTS.lamps).map((c) => [c, count(c)]));
-      for (const [corner, n] of Object.entries(counts)) assert.ok(n >= 2 && n <= 3, `${variant} ${corner}: ${n}`);
-      assert.ok(Math.abs(counts.topLeft - counts.topRight) <= (variant === "8k" ? 0 : 1), `${variant} top ${JSON.stringify(counts)}`);
-      assert.ok(Math.abs(counts.bottomLeft - counts.bottomRight) <= (variant === "8k" ? 0 : 1), `${variant} bottom ${JSON.stringify(counts)}`);
-      // A corner with two lamps uses its outer cells, so mirrored corners line up.
-      for (const [corner, n] of Object.entries(counts)) {
-        if (n === 2) assert.deepEqual(lamps.filter((l) => l.slot[0] === corner).map((l) => l.slot[1]).sort(), [0, 2], `${variant} ${corner}`);
-      }
+    // The same lamps on both variants.
+    for (const l of LAMP_DEFS) assert.equal("only" in l, false, l.id);
+    const lamps = LAMP_DEFS.filter((l) => l.slot[0] in SLOTS.lamps);
+    const count = (corner) => lamps.filter((l) => l.slot[0] === corner).length;
+    const counts = Object.fromEntries(Object.keys(SLOTS.lamps).map((c) => [c, count(c)]));
+    for (const [corner, n] of Object.entries(counts)) assert.ok(n >= 2 && n <= 3, `${corner}: ${n}`);
+    assert.equal(counts.topLeft, counts.topRight, `top ${JSON.stringify(counts)}`);
+    assert.equal(counts.bottomLeft, counts.bottomRight, `bottom ${JSON.stringify(counts)}`);
+    // A corner with two lamps uses its outer cells, so mirrored corners line up.
+    for (const [corner, n] of Object.entries(counts)) {
+      if (n === 2) assert.deepEqual(lamps.filter((l) => l.slot[0] === corner).map((l) => l.slot[1]).sort(), [0, 2], corner);
     }
   });
 

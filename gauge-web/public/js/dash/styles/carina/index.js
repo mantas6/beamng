@@ -78,7 +78,7 @@ export default {
 
     return {
       showVariant(name) {
-        if (variants.show(name)) panel.setVariant(name);
+        variants.show(name);
       },
       setFrame(frame, now) {
         motion.setFrame(/** @type {any} */ (frame), now);

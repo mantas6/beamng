@@ -193,7 +193,7 @@ function runLive() {
     view.setFrame(f, now);
     tracker.update(f, now);
     if (f) view.showVariant(selector.update(f));
-    const resolved = resolveLamps(f, selector.current, now, lampMemory, switcher.mounted?.style.lampRules);
+    const resolved = resolveLamps(f, now, lampMemory, switcher.mounted?.style.lampRules);
     lampMemory = resolved.memory;
     lamps = resolved.lamps;
     view.setLamps(lamps);

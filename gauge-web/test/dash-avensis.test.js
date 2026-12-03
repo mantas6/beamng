@@ -473,7 +473,6 @@ describe("Avensis layout", () => {
     for (const id of LAMP_RULES.bulbCheck) assert.ok(LAMP_IDS.includes(id), id);
     for (const id of CHECK_ONLY_IDS) assert.ok(LAMP_RULES.bulbCheck.includes(id) || LAMP_DEFS.find((d) => d.id === id)?.only === undefined, id);
     assert.equal(avensis.lampRules, LAMP_RULES);
-    assert.ok(!LAMP_RULES.bulbCheck.includes("glow"), "the glow plug lamp has its own rule");
     for (const d of LAMP_DEFS.filter((l) => l.only)) assert.equal(d.only, "6k", d.id);
   });
 });

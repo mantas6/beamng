@@ -242,7 +242,6 @@ passes the red mark at about 125 °C and reaches H at about 128 °C
 | Charge (battery) | bottom-left corner | red | `battery` | yes |
 | Brake (parking brake) | bottom-right corner | red | `handbrake` | yes |
 | Low fuel | bottom-right corner | amber | `lowFuel`, else derived from the fuel level | derived |
-| Glow plugs (6k only) | bottom-left corner, between oil and charge | amber | **synthesised** | synthesised only with a known ignition, so not with OutGauge |
 
 The lamps are grouped by what they mean: headlamps top left, system faults
 top right, the lamps that light from ignition-on until the engine runs bottom
@@ -251,11 +250,7 @@ in the two bottom corners.
 
 The mod and the demo report every lamp bit; lamps a car does not have arrive
 as unknown. Unknown lamps stay dark, except that an unknown low-fuel lamp is
-derived from the fuel level (on below 10 %, off again above 13 %). The game has
-no glow-plug signal, so that lamp (diesel cluster) is synthesised in the
-browser: lit when the ignition is switched on with the engine stopped, for 8 s
-at -10 °C coolant down to 0.8 s at 70 °C and above, and out as soon as the
-engine runs or the ignition is switched off.
+derived from the fuel level (on below 10 %, off again above 13 %).
 
 With the ignition off or at accessory only the turn signals / hazards and the
 headlamp indicators can light, as on the real car; with no signal nothing
@@ -341,13 +336,11 @@ red ticks at 30 and 50 km/h and the temperature gauge three at H.
 | VSC, TRC OFF | column, bottom row | amber | **synthesised** bulb check only |
 | Seat belt, door open | above the fuel / temperature gauge | red | **synthesised** bulb check only |
 | Check engine, airbag | tachometer face, right | amber / red | `checkEngine`; airbag **synthesised** bulb check only |
-| Glow plugs (6k only) | tachometer face, upper left | amber | **synthesised** (as on the Carina) |
 | Fuel filter, oil level (6k only) | tachometer face, upper left | amber | **synthesised** bulb check only |
 | Low fuel | the pump on the fuel gauge lights up | amber | `lowFuel`, else derived from the fuel level |
 
-The lamp rules are the Carina's (unknown lamps dark, low fuel derived, the
-glow-plug lamp synthesised, only signals and headlamp indicators with the
-ignition off), plus a **synthesised bulb check** like the real cluster's:
+The lamp rules are the Carina's (unknown lamps dark, low fuel derived, only
+signals and headlamp indicators with the ignition off), plus a **synthesised bulb check** like the real cluster's:
 after the ignition is switched from off to on, the lamps the game has no
 signal for (VSC, TRC OFF, airbag, seat belt, door, and on the diesel fuel
 filter and oil level) light for 3 s (the airbag 6 s), as do ABS and the slip
@@ -509,7 +502,7 @@ Static mode has no controls, status line or keys other than `D`.
 | `odometer=<km>`, `trip=<km>` | counter readings, e.g. `odometer=323166.4&trip=30.7` (fractions show drums mid-roll) |
 | `fuel=<0..1>`, `temp=<deg C>` | small gauge readings (omitted: needle at rest) |
 | `ignition=0\|1\|2\|3` | ignition position; below 2 the tachometer and small gauges rest (the Avensis also goes dark and rests its speedometer) (default: unknown, counts as on) |
-| `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc`, `glow` (6k); on the Avensis also `airbag`, `vsc`, `trcOff`, `seatbelt`, `door`, `fuelFilter` (6k), `oilLevel` (6k) |
+| `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc`; on the Avensis also `airbag`, `vsc`, `trcOff`, `seatbelt`, `door`, `fuelFilter` (6k), `oilLevel` (6k) |
 | `ambient=<deg C>` | outside air temperature (Avensis LCD; omitted: unknown, shown as dashes) |
 | `clock=HH:MM` | fixed time for the Avensis clock, for reproducible screenshots (omitted: this device's time) |
 | `lcd=odo\|trip` | what the Avensis speedometer LCD shows below the temperature (default `odo`) |

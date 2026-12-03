@@ -113,13 +113,12 @@ export const SLOTS = Object.freeze({
 
 /**
  * Cells on the tachometer face, relative to its centre, in face radii: the
- * engine and airbag warnings on the right, and on the diesel the glow plug,
- * fuel filter and oil level lamps in an arc at the upper left.
+ * engine and airbag warnings on the right, and on the diesel the fuel filter
+ * and oil level lamps in an arc at the upper left.
  */
 export const FACE_SLOTS = Object.freeze({
   checkEngine: Object.freeze({ x: 0.47, y: -0.14 }),
   airbag: Object.freeze({ x: 0.47, y: 0.1 }),
-  glow: Object.freeze({ x: -0.48, y: -0.19 }),
   fuelFilter: Object.freeze({ x: -0.37, y: -0.35 }),
   oilLevel: Object.freeze({ x: -0.17, y: -0.47 }),
 });

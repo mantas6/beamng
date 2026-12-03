@@ -5,8 +5,6 @@
  * switches, and whether the dash illumination is wanted.
  */
 
-/** @typedef {import("./variants.js").VariantName} VariantName */
-
 /**
  * Lamps the game has no signal for at all. They light only during a style's
  * synthesised bulb check (`LampRules.bulbCheck`), or in static mode.
@@ -16,11 +14,11 @@ export const CHECK_ONLY_IDS = Object.freeze(["airbag", "vsc", "trcOff", "seatbel
 /**
  * Every lamp signal `resolveLamps` reports. Styles place pictograms for
  * these ids (e.g. styles/carina/lamps.js); a lamp with a new signal needs a
- * rule here first. `glow` is synthesised (the game has no such signal), and
- * so are the CHECK_ONLY_IDS.
+ * rule here first. The CHECK_ONLY_IDS are synthesised (the game has no such
+ * signals).
  */
 export const LAMP_IDS = Object.freeze([
-  "signalL", "signalR", "fog", "highBeam", "lowBeam", "tc", "abs", "checkEngine", "oil", "glow", "battery", "handbrake", "lowFuel",
+  "signalL", "signalR", "fog", "highBeam", "lowBeam", "tc", "abs", "checkEngine", "oil", "battery", "handbrake", "lowFuel",
   ...CHECK_ONLY_IDS,
 ]);
 
@@ -33,22 +31,11 @@ const FROM_FRAME = ["signalL", "signalR", "lowBeam", "highBeam", "fog", "handbra
 export const LOW_FUEL = Object.freeze({ on: 0.1, off: 0.13 });
 
 /**
- * Synthesised glow-plug lamp (6k only): after the ignition is switched on with
- * the engine stopped it stays lit for a time that depends on the coolant
- * temperature, interpolated between these points; it goes out as soon as the
- * engine runs or the ignition is switched off.
- */
-export const GLOW = Object.freeze({ coldC: -10, coldS: 8, hotC: 70, hotS: 0.8 });
-
-/**
  * Synthesised bulb check (only for styles that ask for it, see LampRules):
  * after a known off -> on edge of the ignition the listed lamps light for
  * this long, ms, as a real cluster tests its bulbs; the airbag lamp longer.
  */
 export const BULB_CHECK = Object.freeze({ ms: 3000, longMs: 6000, long: Object.freeze(["airbag"]) });
-
-/** Engine counts as running above this when the source cannot say. */
-const RUNNING_RPM = 300;
 
 /**
  * @typedef {object} LampRules
@@ -62,30 +49,20 @@ const RUNNING_RPM = 300;
  * @typedef {object} LampMemory
  * State the synthesised lamps carry between frames.
  * @property {boolean|null} ignitionOn  null: unknown (no frame yet, or no signal)
- * @property {number} glowUntil         ms
  * @property {number} checkFrom         ms, start of the last bulb check
  * @property {boolean} lowFuel
  */
 
 /** @returns {LampMemory} */
 export function initialLampMemory() {
-  return { ignitionOn: null, glowUntil: -Infinity, checkFrom: -Infinity, lowFuel: false };
-}
-
-/** @param {number} c deg C @returns {number} s */
-export function glowSeconds(c) {
-  const t = Math.min(1, Math.max(0, ((Number.isFinite(c) ? c : 20) - GLOW.coldC) / (GLOW.hotC - GLOW.coldC)));
-  return GLOW.coldS * (1 - t) + GLOW.hotS * t;
+  return { ignitionOn: null, checkFrom: -Infinity, lowFuel: false };
 }
 
 /**
  * @typedef {object} LampFrame
  * @property {string|null} source
  * @property {number|null} [ignition]
- * @property {boolean|null} [engineRunning]
- * @property {number} [rpm]
  * @property {number} [fuel]
- * @property {number} [waterTemp]
  * @property {Record<string, boolean|null>} [lamps]
  */
 
@@ -106,13 +83,12 @@ export function glowSeconds(c) {
  *   ignition (OutGauge).
  *
  * @param {LampFrame|null} frame
- * @param {VariantName} variant
  * @param {number} now ms
  * @param {LampMemory} memory
  * @param {LampRules} [rules]  the mounted style's
  * @returns {{ lamps: Record<string, boolean>, memory: LampMemory }}
  */
-export function resolveLamps(frame, variant, now, memory, rules = {}) {
+export function resolveLamps(frame, now, memory, rules = {}) {
   /** @type {Record<string, boolean>} */
   const lamps = {};
   for (const id of LAMP_IDS) lamps[id] = false;
@@ -121,7 +97,6 @@ export function resolveLamps(frame, variant, now, memory, rules = {}) {
   const bits = frame.lamps ?? {};
   const ign = frame.ignition ?? null;
   const powered = ign === null || ign >= 2;
-  const running = frame.engineRunning ?? (frame.rpm ?? 0) > RUNNING_RPM;
   for (const id of FROM_FRAME) lamps[id] = bits[id] === true && (powered || UNSWITCHED.has(id));
 
   const next = { ...memory };
@@ -130,13 +105,8 @@ export function resolveLamps(frame, variant, now, memory, rules = {}) {
   next.lowFuel = memory.lowFuel ? fuel < LOW_FUEL.off : fuel < LOW_FUEL.on;
   lamps.lowFuel = powered && (bits.lowFuel == null ? next.lowFuel : bits.lowFuel === true);
 
-  // Glow plugs: start a pre-heat on the off -> on edge of a known ignition.
+  // Bulb check: on the off -> on edge of a known ignition; engine state does not matter.
   const ignitionOn = ign === null ? null : ign >= 2;
-  if (ignitionOn && memory.ignitionOn === false && !running) next.glowUntil = now + glowSeconds(frame.waterTemp ?? NaN) * 1000;
-  if (!ignitionOn || running) next.glowUntil = -Infinity;
-  lamps.glow = variant === "6k" && now < next.glowUntil;
-
-  // Bulb check: same edge, engine state does not matter.
   if (ignitionOn && memory.ignitionOn === false) next.checkFrom = now;
   if (!ignitionOn) next.checkFrom = -Infinity;
   next.ignitionOn = ignitionOn;

@@ -56,18 +56,6 @@ function pump(g, dx = 0) {
   svgEl("path", { d: "M6,-12H13Q20,-12 20,-5V18Q20,25 27,25Q34,25 34,18V-16L24,-28", ...line(5.5) }, p);
 }
 
-/** Glow-plug coil: three loops (a prolate cycloid, loops on top) between straight leads. */
-function coilPath() {
-  const turns = 3, a = 3.4, b = 9, c = 19, y0 = 20;
-  const span = a * turns * 2 * Math.PI;
-  const pts = [];
-  for (let i = 0; i <= 180; i++) {
-    const t = (i / 180) * turns * 2 * Math.PI;
-    pts.push(`${(a * t + b * Math.sin(t) - span / 2).toFixed(2)},${(y0 - c * (1 - Math.cos(t))).toFixed(2)}`);
-  }
-  return `M-46,${y0}L${pts.join("L")}L46,${y0}`;
-}
-
 /** @type {Record<string, IconDraw>} */
 export const ICONS = {
   // Turn signal, pointing left (mirror for right)
@@ -173,9 +161,6 @@ export const ICONS = {
     }, g);
     svgEl("path", { d: "M-32,4H-19V12H-32ZM19,4H32V12H19Z", ...solid }, g);
     svgEl("path", { d: "M-24,19C-36,27 -12,35 -24,46M24,19C12,27 36,35 24,46", ...line(6.5), "stroke-linecap": "round" }, g);
-  },
-  glow(g) {
-    svgEl("path", { d: coilPath(), ...line(5.5), "stroke-linecap": "round" }, g);
   },
   // Coolant temperature: thermometer standing in waves
   temp(g) {
