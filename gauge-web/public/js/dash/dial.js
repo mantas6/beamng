@@ -13,9 +13,8 @@ import { r3, svgEl } from "./svg.js";
 /**
  * @typedef {object} DialWindow
  * @property {WindowGeometry} rect   stage units
- * @property {SVGElement} layer      empty group above the recess, for the digit drums
- * @property {SVGElement} placeholder static placeholder digits; remove when drums exist
- * @property {string} clipId         clipPath id of the window opening (stage units)
+ * @property {SVGElement} layer      group for the digit drums, in stage units, clipped to the opening
+ * @property {SVGElement} element    the whole counter (target for clicks)
  *
  * @typedef {object} Dial
  * @property {DialConfig} config
@@ -66,8 +65,10 @@ export function createDefs(defs) {
   gradient(defs, "gw-window-lip", "linearGradient", { x1: 0, y1: 0, x2: 0, y2: 1 }, [
     [0, "var(--rim-dark)"], [1, "var(--window-lip)"],
   ]);
+  // Drum cylinders turning away from the viewer at the top and bottom of the window.
   gradient(defs, "gw-window-shade", "linearGradient", { x1: 0, y1: 0, x2: 0, y2: 1 }, [
-    [0, "rgba(0,0,0,0.9)"], [0.3, "rgba(0,0,0,0)"], [0.8, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0.7)"],
+    [0, "rgba(0,0,0,0.92)"], [0.14, "rgba(0,0,0,0.55)"], [0.32, "rgba(0,0,0,0.14)"], [0.5, "rgba(0,0,0,0)"],
+    [0.68, "rgba(0,0,0,0.1)"], [0.86, "rgba(0,0,0,0.45)"], [1, "rgba(0,0,0,0.85)"],
   ]);
   gradient(defs, "gw-lamp-glow", "radialGradient", {}, [[0, "var(--lamp-glow)"], [1, "transparent"]]);
 }
@@ -141,7 +142,7 @@ export function renderDial(parent, defs, config, place, idPrefix) {
     t.textContent = l.text;
   }
 
-  // Counter windows: recess, empty drum layer, placeholder digits
+  // Counter windows: recess, drum layer (filled by counters.js), dividers, cylinder shading
   /** @type {Record<string, DialWindow>} */
   const windows = {};
   for (const win of config.windows) {
@@ -153,23 +154,15 @@ export function renderDial(parent, defs, config, place, idPrefix) {
     for (const cell of rect.cells) {
       if (cell.tenths) svgEl("rect", { class: "counter-tenths", x: r3(cell.x - place.cx + 1.5), y: r3(y + 1.5), width: r3(cell.w - 3), height: r3(rect.h - 3) }, wg);
     }
-    const layer = svgEl("g", { class: "counter-drums" }, wg);
-    // PLACEHOLDER digits until the rolling drums exist; drawn in their own group so they can be removed.
-    const placeholder = svgEl("g", { class: "counter-placeholder" }, wg);
-    for (const cell of rect.cells) {
-      const t = svgEl("text", {
-        class: cell.tenths ? "drum-digit tenths" : "drum-digit",
-        x: r3(cell.x - place.cx + cell.w / 2), y: r3(y + rect.h / 2 + rect.h * 0.27), "font-size": r3(rect.h * 0.8),
-      }, placeholder);
-      t.textContent = "0";
-    }
-    const dividers = rect.cells.slice(1).map((c) => `M${r3(c.x - place.cx)},${r3(y)}v${r3(rect.h)}`).join("");
-    svgEl("path", { class: "counter-divider", d: dividers }, wg);
-    svgEl("rect", { x: r3(x), y: r3(y), width: r3(rect.w), height: r3(rect.h), rx: 2, fill: "url(#gw-window-shade)" }, wg);
+    // The clip path is in stage units; the layer undoes the dial translation so it applies as is.
     const clipId = `${idPrefix}-${win.id}-clip`;
     const clip = svgEl("clipPath", { id: clipId }, defs);
     svgEl("rect", { x: r3(rect.x), y: r3(rect.y), width: r3(rect.w), height: r3(rect.h) }, clip);
-    windows[win.id] = { rect, layer, placeholder, clipId };
+    const layer = svgEl("g", { class: "counter-drums", transform: `translate(${-place.cx} ${-place.cy})`, "clip-path": `url(#${clipId})` }, wg);
+    const dividers = rect.cells.slice(1).map((c) => `M${r3(c.x - place.cx)},${r3(y)}v${r3(rect.h)}`).join("");
+    svgEl("path", { class: "counter-divider", d: dividers }, wg);
+    svgEl("rect", { x: r3(x), y: r3(y), width: r3(rect.w), height: r3(rect.h), rx: 2, fill: "url(#gw-window-shade)" }, wg);
+    windows[win.id] = { rect, layer, element: wg };
   }
 
   /** @type {Record<string, SVGElement>} */

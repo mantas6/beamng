@@ -11,7 +11,8 @@ such as a laptop or tablet.
 > Status: early development. The server, demo simulator, debug page, OutGauge
 > input and the receiving side of the gauge-web mod work; the mod itself has not
 > yet been run inside the game. The dashboard shows the tachometer and
-> speedometer; the small gauges, warning lamps and counters are being built.
+> speedometer with the odometer and trip counter; the small gauges and warning
+> lamps are being built.
 
 ## Requirements
 
@@ -39,6 +40,27 @@ letterboxed on other screens. It has two variants: `6k` (diesel / low range:
 0-6000 r/min, 0-220 km/h) and `8k` (petrol: 0-8000 r/min, 0-240 km/h). With
 `display.variant` set to `auto` it picks `6k` for cars with a rev limit up to
 5500 r/min (or, when the rev limit is unknown, for diesels) and `8k` otherwise.
+
+### Needles and counters
+
+The needles move like real ones rather than jumping to each reading: each is a
+damped spring-mass system with hard end stops, pulled towards the current
+reading. The tachometer is quick with a slight overshoot on a sharp change; the
+speedometer is heavier and does not overshoot. Like on the real car the
+tachometer is electric: it drops onto its pin when the ignition is off and
+rises when it comes on (sources that cannot report the ignition, such as
+OutGauge, count as on). The speedometer shows wheel speed regardless of the
+ignition. With no signal both fall to rest.
+
+The odometer (whole km) and trip counter (km and tenths) are rolling drums
+with mechanical carry. The total follows the car's odometer when the source
+has one (the mod); otherwise (OutGauge) the browser adds up the distance from
+the speed, starting from the last value it showed. The trip counts the
+distance driven and wraps after 999.9. **Click or tap the trip counter, or
+press `T`, to reset it.** Both values are kept in the browser's local storage
+(`gaugeWeb.odometer`, `gaugeWeb.trip`), so each device has its own trip. When a
+different car is spawned the total rolls quickly to that car's reading and the
+trip is not affected.
 
 ## Ports
 
@@ -168,13 +190,24 @@ screenshots and layout work, e.g. `/?static=1&variant=6k&rpm=3200&speed=87`:
 | `maxRpm=<n>`, `fuelType=<s>` | inputs for `auto` variant selection |
 | `rpm=<n>`, `speed=<km/h>` | needle values (clamped at the end stops) |
 | `rest=1` | needles on their stop pins, as with no signal |
+| `odometer=<km>`, `trip=<km>` | counter readings, e.g. `odometer=323166.4&trip=30.7` (fractions show drums mid-roll) |
 | `economy=1` | light the ECONOMY lamp (8k) |
 | `slots=1` | outline the layout slots reserved for later gauges and lamps (works live too) |
 
+`/?script=1` (not static) plays a looping scripted sequence of sharp steps
+instead of live data, to review the needle physics: ignition on, cranking,
+start, a blip, a speed step, an upshift, ignition off while rolling, the stop
+and an ignition-unknown (OutGauge-like) stretch. Add `variant=6k` or `8k` to
+pick the dial. It does not change the stored distances.
+
 The dashboard code lives in `public/js/dash/`: `layout.js` (stage geometry and
 reserved slots), `variants.js` (dial configurations and variant selection),
-`geometry.js` (pure dial maths), `dial.js` and `needle.js` (SVG rendering),
-`palette.js` (colours as CSS custom properties) and `main.js`.
+`geometry.js` (pure dial maths), `needle-physics.js` (pure needle dynamics,
+ignition rules and the tuning constants), `odometer.js` (pure drum maths and
+distance bookkeeping), `script.js` (the `?script=1` sequence), `dial.js`,
+`needle.js` and `counters.js` (SVG rendering), `motion.js` (feeds frames
+through the needle physics), `palette.js` (colours as CSS custom properties)
+and `main.js`.
 
 `test/mod.test.js` also runs the mod's Lua code through
 `test/lua/gaugeweb_harness.lua` and checks its packets with the Node parser.

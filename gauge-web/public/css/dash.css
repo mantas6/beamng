@@ -105,6 +105,10 @@ body {
 }
 
 /* Counter windows */
+.counter-trip {
+  cursor: pointer; /* click or tap resets the trip, like the reset knob */
+}
+
 .counter-well {
   fill: var(--window);
 }

@@ -13,6 +13,9 @@ import { svgEl } from "./svg.js";
  * @property {() => number} angle                 last angle set
  */
 
+/** Smallest angle change written to the DOM, deg (about 0.1 stage units at the tip). */
+const MIN_STEP = 0.02;
+
 /** Fixed light direction: the shadow falls down and slightly right. */
 const SHADOWS = [
   { dx: 3, dy: 6, widen: 2, opacity: 0.45 },
@@ -49,7 +52,7 @@ export function createNeedle(parent, scale, shape, R) {
   let current = NaN;
   /** @param {number} angle */
   function setAngle(angle) {
-    if (Math.abs(angle - current) < 0.005) return;
+    if (Math.abs(angle - current) < MIN_STEP) return;
     current = angle;
     const t = `rotate(${angle.toFixed(3)})`;
     for (const el of rotors) el.setAttribute("transform", t);

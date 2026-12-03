@@ -13,6 +13,9 @@
  * @property {boolean} economy        light the ECONOMY lamp (8k)
  * @property {boolean} rest           needles on their stop pins (no signal)
  * @property {boolean} slots          outline the reserved layout slots
+ * @property {number} odometer        km, total counter
+ * @property {number} trip            km, trip counter
+ * @property {boolean} script         play the scripted needle test sequence instead of live data
  */
 
 /** @param {string|null} x */
@@ -42,5 +45,8 @@ export function parseParams(search) {
     economy: flag(q.get("economy")),
     rest: flag(q.get("rest")),
     slots: flag(q.get("slots")),
+    odometer: Math.max(0, num(q.get("odometer"), 0) ?? 0),
+    trip: Math.max(0, num(q.get("trip"), 0) ?? 0),
+    script: flag(q.get("script")),
   };
 }
