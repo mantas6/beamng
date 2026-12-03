@@ -3,7 +3,7 @@ import { bakeGlow } from "../../bake.js";
 import { createLcdField } from "../../lcd-panel.js";
 import { r3, svgEl } from "../../svg.js";
 import { LCD_BOXES } from "./faces.js";
-import { LIT } from "./palette.js";
+import { LIT, LIT_NIGHT } from "./palette.js";
 import { formatAmbient, formatOdometer, formatTrip } from "./readouts.js";
 
 /**
@@ -37,7 +37,8 @@ export function createLcdDefs(defs) {
 }
 
 /**
- * The panel's bezel and lit window, and a halo image (baked later). Returns
+ * The panel's bezel and lit window, and its halo images, plain and
+ * headlamps-on (baked later). Returns
  * the window's box in the dial's units and the group to draw into.
  * @param {Dial} dial @param {{ x: number, y: number, w: number, h: number }} frac  LCD_BOXES entry
  * @param {string} cls
@@ -49,10 +50,12 @@ function panel(dial, frac, cls) {
   const g = svgEl("g", { class: `lcd ${cls}` }, dial.element);
   dial.element.insertBefore(g, layer);
   const m = PANEL.halo * R, bezel = PANEL.bezel * R, rx = PANEL.radius * R;
-  const halo = svgEl("image", { class: "lcd-halo", x: r3(box.x - m), y: r3(box.y - m), width: r3(box.w + 2 * m), height: r3(box.h + 2 * m), preserveAspectRatio: "none" }, g);
+  const at = { x: r3(box.x - m), y: r3(box.y - m), width: r3(box.w + 2 * m), height: r3(box.h + 2 * m), preserveAspectRatio: "none" };
+  const halo = svgEl("image", { class: "lcd-halo", ...at }, g);
+  const haloNight = svgEl("image", { class: "lcd-halo lcd-halo-night", ...at }, g);
   svgEl("rect", { class: "lcd-bezel", x: r3(box.x - bezel), y: r3(box.y - bezel), width: r3(box.w + 2 * bezel), height: r3(box.h + 2 * bezel), rx: r3(2 * rx) }, g);
   svgEl("rect", { x: r3(box.x), y: r3(box.y), width: r3(box.w), height: r3(box.h), rx: r3(rx), fill: "url(#av-lcd)" }, g);
-  return { g, box, halo, margin: m, R };
+  return { g, box, halo, haloNight, margin: m, R };
 }
 
 /** @param {Element} parent @param {string} text @param {number} x @param {number} y @param {number} size @param {string} [anchor] */
@@ -67,7 +70,7 @@ function label(parent, text, x, y, size, anchor = "start") {
  * @param {Dial} speedo
  */
 export function createSpeedoLcd(speedo) {
-  const { g, box, halo, margin, R } = panel(speedo, LCD_BOXES.speedo, "lcd-speedo");
+  const { g, box, halo, haloNight, margin, R } = panel(speedo, LCD_BOXES.speedo, "lcd-speedo");
   const { x, y, w, h } = box;
   const inset = PANEL.inset * R;
   // Top line: "OUT / SIDE" stacked at the left, the temperature and deg C at the right
@@ -84,7 +87,7 @@ export function createSpeedoLcd(speedo) {
   const pitch2 = big.w + h * 0.075;
   const left = x + (w - (5 * pitch2 + big.w)) / 2;
   const distance = createLcdField(g, { x: left, y: y + h * 0.54, cells: 6, pitch: pitch2, cell: big, points: [4] });
-  return { g, box, halo, margin, R, ambient, distance, which };
+  return { g, box, halo, haloNight, margin, R, ambient, distance, which };
 }
 
 /**
@@ -92,30 +95,33 @@ export function createSpeedoLcd(speedo) {
  * @param {Dial} tach
  */
 export function createTachLcd(tach) {
-  const { g, box, halo, margin, R } = panel(tach, LCD_BOXES.tach, "lcd-tach");
+  const { g, box, halo, haloNight, margin, R } = panel(tach, LCD_BOXES.tach, "lcd-tach");
   const cell = { w: box.h * 0.36, h: box.h * 0.62, t: box.h * 0.075, slant: 0.08 };
   const pitch = cell.w + box.h * 0.17;
   const width = 3 * pitch + cell.w;
   const clock = createLcdField(g, { x: box.x + (box.w - width) / 2, y: box.y + box.h * 0.19, cells: 4, pitch, cell, colonAfter: 1 });
-  return { g, box, halo, margin, R, clock };
+  return { g, box, halo, haloNight, margin, R, clock };
 }
 
 /**
- * Bake the halo of lit panels once (one bitmap per panel size) and show it on every copy.
- * @param {{ box: { w: number, h: number }, halo: Element, margin: number, R: number }[]} panels
+ * Bake the halo of lit panels once (one bitmap per panel size and tint: the
+ * plain back-light and the headlamps-on one) and show them on every copy.
+ * @param {{ box: { w: number, h: number }, halo: Element, haloNight: Element, margin: number, R: number }[]} panels
  */
 export async function bakeHalos(panels) {
   /** @type {Map<string, Promise<string>>} */
   const baked = new Map();
   for (const p of panels) {
-    const key = `${p.box.w}x${p.box.h}`;
-    if (!baked.has(key)) {
-      const m = p.margin;
-      const markup = `<rect x="0" y="0" width="${r3(p.box.w)}" height="${r3(p.box.h)}" rx="${r3(PANEL.radius * p.R)}" fill="${LIT.lcdBg}"/>`;
-      const blur = HALO_BLUR.map((b) => b * p.R);
-      baked.set(key, bakeGlow({ x: -m, y: -m, w: p.box.w + 2 * m, h: p.box.h + 2 * m }, markup, { scale: 0.6, blur }));
+    for (const [img, colour] of /** @type {const} */ ([[p.halo, LIT.lcdBg], [p.haloNight, LIT_NIGHT.lcdBg]])) {
+      const key = `${p.box.w}x${p.box.h}${colour}`;
+      if (!baked.has(key)) {
+        const m = p.margin;
+        const markup = `<rect x="0" y="0" width="${r3(p.box.w)}" height="${r3(p.box.h)}" rx="${r3(PANEL.radius * p.R)}" fill="${colour}"/>`;
+        const blur = HALO_BLUR.map((b) => b * p.R);
+        baked.set(key, bakeGlow({ x: -m, y: -m, w: p.box.w + 2 * m, h: p.box.h + 2 * m }, markup, { scale: 0.6, blur }));
+      }
+      img.setAttribute("href", await /** @type {Promise<string>} */ (baked.get(key)));
     }
-    p.halo.setAttribute("href", await /** @type {Promise<string>} */ (baked.get(key)));
   }
 }
 

@@ -1,7 +1,6 @@
 // @ts-check
 /**
- * The dashboard styles a user can choose: ids, labels and what the settings
- * dialog needs to know about them, no DOM. The
+ * The dashboard styles a user can choose: ids and labels only, no DOM. The
  * server imports this file to validate `display.style` and the settings
  * dialog uses it for its choice, so there is one list and no build step.
  *
@@ -10,16 +9,12 @@
  * index.html. See "Adding a dashboard style" in the README.
  */
 
-/**
- * `illumination: false`: the style ignores `display.illumination` (the
- * settings dialog says so next to the choice).
- * @typedef {{ id: string, label: string, illumination?: false }} StyleInfo
- */
+/** @typedef {{ id: string, label: string }} StyleInfo */
 
 /** @type {readonly StyleInfo[]} */
 export const STYLES = Object.freeze([
   Object.freeze({ id: "carina", label: "Toyota Carina E" }),
-  Object.freeze({ id: "avensis", label: "Toyota Avensis II (T25)", illumination: false }),
+  Object.freeze({ id: "avensis", label: "Toyota Avensis II (T25)" }),
 ]);
 
 export const STYLE_IDS = Object.freeze(STYLES.map((s) => s.id));

@@ -5,7 +5,9 @@ import { FONT_STACK } from "../../palette.js";
  * The Avensis's colours, applied as CSS custom properties (see
  * ../../palette.js). The cluster is self-lit: DARK is the look without
  * power, LIT the look with it; the lighting (lighting.js) blends groups of
- * entries between them at their own levels.
+ * entries between them at their own levels. With the headlamps on (the
+ * illumination wish) the lit print and LCDs take on LIT_NIGHT's slightly
+ * more amber tint instead, at the same brightness.
  */
 
 /** @typedef {import("../../palette.js").Palette} Palette */
@@ -62,8 +64,29 @@ export const LIT = Object.freeze({
   lcdGhost: "rgba(36, 18, 5, 0.045)",
 });
 
+/**
+ * Lit, with the headlamps on: the print (numerals, ticks, legends, printed
+ * pictograms) and the LCD back-light shift slightly from orange towards
+ * yellow-amber, as the real cluster does. Same OKLCH lightness and chroma as
+ * LIT, hue turned by NIGHT_HUE_SHIFT; the red ticks, needles and warning
+ * lamps keep their colours. To tune, change NIGHT_HUE_SHIFT and recompute
+ * the colours at the same OKLCH lightness and chroma (test/dash-avensis.test.js
+ * checks them against it).
+ */
+export const NIGHT_HUE_SHIFT = 7; // degrees of OKLCH hue
+/** @type {Readonly<Palette>} */
+export const LIT_NIGHT = Object.freeze({
+  ...LIT,
+  mark: "#f89f00", // LIT.mark #ff9a1f
+  lcdBg: "#f8a922", // LIT.lcdBg #ffa431
+  lcdBgEdge: "#e38f00", // LIT.lcdBgEdge #e98a1c
+});
+
 /** Which entries follow which light level (the rest stay fixed). */
 export const GROUPS = Object.freeze({
   needles: Object.freeze(["needle", "needleRoot"]),
   marks: Object.freeze(["mark", "red", "lcdBg", "lcdBgEdge", "lcdSeg", "lcdGhost"]),
 });
+
+/** The entries LIT_NIGHT changes (all of them in the marks group). */
+export const NIGHT_TINTED = Object.freeze(["mark", "lcdBg", "lcdBgEdge"]);

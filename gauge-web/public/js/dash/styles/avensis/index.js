@@ -11,7 +11,7 @@ import { LAMP_RULES, lampPlaces } from "./lamps.js";
 import { DIALS, GAUGES, LAYOUT } from "./layout.js";
 import { bakeHalos, createLcdDefs, createLcdReadouts, createSpeedoLcd, createTachLcd } from "./lcds.js";
 import { GLOW, createLighting } from "./lighting.js";
-import { LIT } from "./palette.js";
+import { LIT, LIT_NIGHT } from "./palette.js";
 import { powered } from "./power.js";
 import { READOUTS, clockTime, formatClock, msToNextMinute, nextReadout } from "./readouts.js";
 import { FUEL_POINTS, SPEED_NEEDS_POWER, TEMP_POINTS, THERMAL, TUNING } from "./tuning.js";
@@ -45,7 +45,8 @@ function storeReadout(value) {
  * them, warning lamps between the dials, above the small gauges and on the
  * tachometer face.
  * Self-lit: dark without power, lit with a short power-on sequence, always at
- * full brightness; a synthesised bulb check at ignition-on.
+ * full brightness, the print and LCDs slightly more amber with the headlamps
+ * on; a synthesised bulb check at ignition-on.
  * @type {import("../contract.js").DashStyle}
  */
 export default {
@@ -130,8 +131,8 @@ export default {
     /** @type {number|null|undefined} */
     let ambient = null;
 
-    /** Glow of the lit print and needles and the LCD halos, baked once in the lit colours. */
-    const glow = { mark: LIT.mark, red: LIT.red, needle: LIT.needle, font: LIT.font };
+    /** Glow of the lit print and needles and the LCD halos, baked once in the lit colours (the print's and the halos' in both tints). */
+    const glow = { mark: LIT.mark, red: LIT.red, needle: LIT.needle, font: LIT.font, night: { mark: LIT_NIGHT.mark, red: LIT_NIGHT.red } };
     const bakeStart = performance.now();
     const ready = Promise.allSettled([
       ...[...allViews.flatMap((v) => [v.tach, v.speedo]), gauges.fuel, gauges.temp]
@@ -160,8 +161,9 @@ export default {
       setLamps(lamps) {
         bulbs.setStates(lamps);
       },
-      // The contract requires it; the lit cluster does not change with the illumination.
-      setNight() {},
+      setNight(on) {
+        lighting.setNight(on);
+      },
       render(now, distance) {
         motion.render(now, (name) => variants.painted(name, now));
         gaugeMotion.render(now);
@@ -170,7 +172,7 @@ export default {
         lcds.setDistance(distance.total, distance.trip);
         if (now >= nextClockAt) updateClock(now);
       },
-      snap(frame, { lamps, clock, readout }, distance) {
+      snap(frame, { lamps, night, clock, readout }, distance) {
         const needles = needleInputs(/** @type {any} */ (frame), { speedNeedsPower: SPEED_NEEDS_POWER });
         for (const v of allViews) {
           if (needles.rpm === null) v.tach.needle.rest();
@@ -185,7 +187,7 @@ export default {
           else gauges[kind].needle.setValue(value);
         }
         bulbs.snap(lamps);
-        lighting.snap(powered(frame));
+        lighting.snap(powered(frame), night);
         lcds.setReadout(readout ?? "odo");
         lcds.setAmbient(frame?.ambientTemp);
         lcds.setDistance(distance.total, distance.trip);

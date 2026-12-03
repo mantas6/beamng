@@ -8,9 +8,8 @@ import { LCD_BOXES, SMALL_GAUGES, SMALL_REST_BELOW, VARIANTS } from "../public/j
 import { LAMP_DEFS, LAMP_RULES, PUMP_CELL } from "../public/js/dash/styles/avensis/lamps.js";
 import { DIALS, GAUGES, LAYOUT, PROPORTIONS, RIM, SLOTS } from "../public/js/dash/styles/avensis/layout.js";
 import { GLOW } from "../public/js/dash/styles/avensis/lighting.js";
-import { DARK, GROUPS, LIT } from "../public/js/dash/styles/avensis/palette.js";
-import { STYLES } from "../public/js/dash/styles/list.js";
-import { POWER, powerLevels, powered, stepPower } from "../public/js/dash/styles/avensis/power.js";
+import { DARK, GROUPS, LIT, LIT_NIGHT, NIGHT_HUE_SHIFT, NIGHT_TINTED } from "../public/js/dash/styles/avensis/palette.js";
+import { POWER, TINT_MS, powerLevels, powered, stepPower, stepTint, tintLevel } from "../public/js/dash/styles/avensis/power.js";
 import {
   clockTime, formatAmbient, formatClock, formatOdometer, formatTrip, msToNextMinute, nextReadout,
 } from "../public/js/dash/styles/avensis/readouts.js";
@@ -135,13 +134,37 @@ describe("Avensis lighting", () => {
     for (const k of ["panel", "mark", "font"]) assert.ok(k in LIT, k);
   });
 
-  it("is fully lit with power whatever the illumination: lamps fixed, the setting marked unused", () => {
+  it("is fully lit with power whatever the illumination: lamps fixed, nothing dims", () => {
     for (const k of ["lampRed", "lampAmber", "lampGreen", "lampBlue"]) {
       assert.equal(DARK[k], LIT[k], k);
+      assert.equal(LIT_NIGHT[k], LIT[k], k);
       for (const keys of Object.values(GROUPS)) assert.ok(!keys.includes(k), k);
     }
-    assert.equal(STYLES.find((s) => s.id === "avensis")?.illumination, false);
-    assert.equal(STYLES.find((s) => s.id === "carina")?.illumination, undefined);
+  });
+
+  it("tints only the print and the LCD back-light with the headlamps, slightly more amber at the same lightness", () => {
+    assert.deepEqual(Object.keys(LIT_NIGHT).sort(), Object.keys(LIT).sort());
+    for (const k of Object.keys(LIT)) assert.equal(LIT_NIGHT[k] !== LIT[k], NIGHT_TINTED.includes(k), k);
+    for (const k of NIGHT_TINTED) assert.ok(GROUPS.marks.includes(k), k);
+    assert.ok(NIGHT_HUE_SHIFT >= 4 && NIGHT_HUE_SHIFT <= 10, "slight");
+    for (const k of NIGHT_TINTED) {
+      const a = oklch(LIT[k]), b = oklch(LIT_NIGHT[k]);
+      assert.ok(Math.abs(b.L - a.L) < 0.003, `${k}: same lightness`);
+      assert.ok(Math.abs(b.C - a.C) < 0.004, `${k}: same chroma`);
+      assert.ok(Math.abs(b.h - a.h - NIGHT_HUE_SHIFT) < 0.6, `${k}: hue turned by NIGHT_HUE_SHIFT towards yellow`);
+      assert.ok(b.h < 80, `${k}: still amber, not yellow`);
+    }
+  });
+
+  it("fades the tint both ways in a few hundred ms, eased, reversible", () => {
+    assert.ok(TINT_MS >= 200 && TINT_MS <= 600);
+    assert.equal(stepTint(0, true, TINT_MS / 2), 0.5);
+    assert.equal(stepTint(0.5, false, TINT_MS), 0);
+    assert.equal(stepTint(0.3, true, 0), 0.3);
+    assert.equal(tintLevel(0), 0);
+    assert.equal(tintLevel(1), 1);
+    assert.equal(tintLevel(0.5), 0.5);
+    assert.ok(tintLevel(0.02) < 0.01, "eased start: no step");
   });
 });
 
@@ -509,3 +532,16 @@ describe("Avensis layout", () => {
     for (const d of LAMP_DEFS.filter((l) => l.only)) assert.equal(d.only, "6k", d.id);
   });
 });
+
+/** OKLCH of a #rrggbb colour (L 0..1, C, h degrees). @param {string} hex */
+function oklch(hex) {
+  const lin = (/** @type {number} */ c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return { L, C: Math.hypot(A, B), h: (Math.atan2(B, A) * 180) / Math.PI };
+}

@@ -95,8 +95,14 @@ import { r3, svgEl } from "./svg.js";
  * @property {SVGElement} element
  * @property {import("./needle.js").Needle} needle
  * @property {Record<string, DialWindow>} windows
- * @property {(glow: { mark: string, red: string, needle: string, font: string }, spread?: GlowSpread) => Promise<void>} bakeGlow
+ * @property {(glow: GlowColours, spread?: GlowSpread) => Promise<void>} bakeGlow
  *   pre-compose the night glow of the print and the needle (colours of the lit look)
+ *
+ * Colours of the baked glow. With `night`, the print's glow is baked a second
+ * time in those colours into its own layer (`.mark-glow.mark-glow-night`
+ * above the plain `.mark-glow`), for a style that tints the print with the
+ * headlamps and cross-fades the two.
+ * @typedef {{ mark: string, red: string, needle: string, font: string, night?: { mark: string, red: string } }} GlowColours
  *
  * Gaussian blurs of the baked glow, merged together, as fractions of the face
  * radius. A tight blur hugs the print (a soft, heavy halo), a wide one only
@@ -332,9 +338,15 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
     windows,
     async bakeGlow(glow, spread = {}) {
       const marks = spread.marks ?? MARK_GLOW_SPREAD;
-      const markup = glowMarkup(printed, defs, glow);
-      const url = await bakeGlow({ x: -R, y: -R, w: 2 * R, h: 2 * R }, markup, { scale: R > 200 ? 0.7 : 1.2, blur: marks.map((b) => R * b), clipR: R });
-      markGlow.setAttribute("href", url);
+      /** @param {{ mark: string, red: string, font: string }} colours */
+      const bake = (colours) => bakeGlow({ x: -R, y: -R, w: 2 * R, h: 2 * R }, glowMarkup(printed, defs, colours), { scale: R > 200 ? 0.7 : 1.2, blur: marks.map((b) => R * b), clipR: R });
+      markGlow.setAttribute("href", await bake(glow));
+      if (glow.night) {
+        const night = /** @type {Element} */ (markGlow.cloneNode(false));
+        night.classList.add("mark-glow-night");
+        night.setAttribute("href", await bake({ ...glow, ...glow.night }));
+        markGlow.after(night);
+      }
       await needle.bakeGlow(glow.needle, spread.needle?.map((b) => R * b));
     },
   };

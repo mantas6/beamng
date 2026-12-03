@@ -179,7 +179,6 @@ export function createSettingsDialog({ dialog, opener, streamState, resetTrip, f
       const radio = /** @type {HTMLInputElement|null} */ (dialog.querySelector(`input[name=${name}][value="${settings.display[name]}"]`));
       if (radio && !radio.checked) radio.checked = true;
     }
-    $("#illumination-unused").hidden = styles.find((s) => s.id === settings.display.style)?.illumination !== false;
   }
 
   /** New settings from the server (event stream or a save). @param {any} next */
