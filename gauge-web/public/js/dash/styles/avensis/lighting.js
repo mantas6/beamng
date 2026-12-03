@@ -5,9 +5,24 @@ import { DARK, GROUPS, LIT } from "./palette.js";
 import { LAMPS_DIMMED, brightness, powerLevels, stepPower } from "./power.js";
 
 /**
+ * Strength of the baked glow (index.js bakes it, css/styles/avensis.css shows
+ * it): `opacity` at full light, `blur` the merged Gaussian blurs as fractions
+ * of the face radius. The print is crisp vector work above its glow; the glow
+ * only lifts the black face around it, so faint you have to look for it, and
+ * the same for numerals, ticks, legends and pictograms. The lit plastic needles
+ * glow a little more. Warning lamps have their own glow (lamp-panel.js).
+ */
+export const GLOW = Object.freeze({
+  marks: Object.freeze({ opacity: 0.16, blur: Object.freeze([0.03]) }),
+  needles: Object.freeze({ opacity: 0.45, blur: Object.freeze([0.007, 0.021]) }),
+  lcdHalo: Object.freeze({ opacity: 0.32 }),
+});
+
+/**
  * Drives the Avensis's lighting model (power.js) into the page: the palette
  * groups as CSS variables, and on the style's root `--needle-light` and
- * `--mark-light` (0..1, for the baked glow layers) with the classes
+ * `--mark-light` (0..1, for the baked glow layers, whose strengths GLOW sets
+ * as `--mark-glow`, `--needle-glow` and `--lcd-halo`) with the classes
  * `needles-lit` / `marks-lit` while they are above zero (css/styles/avensis.css).
  * Idle once settled.
  * @param {SVGElement} root  the style's root group
@@ -46,6 +61,9 @@ export function createLighting(root, setVars) {
     root.classList.toggle("marks-lit", marks > 0);
   }
 
+  root.style.setProperty("--mark-glow", String(GLOW.marks.opacity));
+  root.style.setProperty("--needle-glow", String(GLOW.needles.opacity));
+  root.style.setProperty("--lcd-halo", String(GLOW.lcdHalo.opacity));
   setVars(DARK);
   apply();
 

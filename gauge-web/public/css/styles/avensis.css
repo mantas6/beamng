@@ -2,7 +2,8 @@
  * Toyota Avensis II (T25) style: its lighting model
  * (js/dash/styles/avensis/lighting.js sets `needles-lit` / `marks-lit` and
  * --needle-light / --mark-light 0..1 on the style's root): the baked glow of
- * the lit print, needles and LCDs, and the LCD panels.
+ * the lit print, needles and LCDs (strengths --mark-glow, --needle-glow,
+ * --lcd-halo from GLOW in lighting.js), and the LCD panels.
  */
 .style-avensis.marks-lit .mark-glow,
 .style-avensis.marks-lit .lcd-halo,
@@ -11,15 +12,15 @@
 }
 
 .style-avensis .mark-glow {
-  opacity: calc(var(--mark-light, 0) * 0.62);
+  opacity: calc(var(--mark-light, 0) * var(--mark-glow, 0));
 }
 
 .style-avensis .lcd-halo {
-  opacity: calc(var(--mark-light, 0) * 0.32);
+  opacity: calc(var(--mark-light, 0) * var(--lcd-halo, 0));
 }
 
 .style-avensis .needle-glow {
-  opacity: calc(var(--needle-light, 0) * 0.85);
+  opacity: calc(var(--needle-light, 0) * var(--needle-glow, 0));
 }
 
 .style-avensis .lcd-halo {

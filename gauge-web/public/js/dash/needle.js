@@ -12,7 +12,9 @@ import { svgEl } from "./svg.js";
  * @property {number} restAngle
  * @property {number} maxAngle                    the end stop (below restAngle on an anticlockwise scale)
  * @property {() => number} angle                 last angle set
- * @property {(colour: string) => Promise<void>} bakeGlow  pre-compose the night glow around the needle
+ * @property {(colour: string, blur?: number[]) => Promise<void>} bakeGlow
+ *   pre-compose the night glow around the needle (Gaussian blurs in user units, merged;
+ *   default R * 0.007 and R * 0.021, the bitmap leaves R * 0.049 round the needle)
  */
 
 /** Smallest angle change written to the DOM, deg (about 0.1 stage units at the tip). */
@@ -74,8 +76,8 @@ export function createNeedle(parent, scale, shape, R) {
     restAngle: rest,
     maxAngle: endStopAngle(scale, shape),
     angle: () => current,
-    async bakeGlow(colour) {
-      glow.setAttribute("href", await bakeGlow(box, `<path d="${d}" fill="${colour}"/>`, { scale: R > 200 ? 1 : 2, blur: [blur * 0.5, blur * 1.5] }));
+    async bakeGlow(colour, blurs = [blur * 0.5, blur * 1.5]) {
+      glow.setAttribute("href", await bakeGlow(box, `<path d="${d}" fill="${colour}"/>`, { scale: R > 200 ? 1 : 2, blur: blurs }));
     },
   };
 }

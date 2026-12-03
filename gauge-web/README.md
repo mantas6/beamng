@@ -282,9 +282,10 @@ temperature gauge towards H.
   light first and the markings and LCDs fade up a moment later, 0.7 s in
   all; switched off, the same in reverse. The illumination (`auto` with the
   headlamps, or `on`) only dims the lit cluster, as the real one dims with
-  the lights on; it never lights a dark one. The soft glow round the lit
-  print, needles and LCDs is drawn once into bitmaps, so it costs nothing
-  while the needles move.
+  the lights on; it never lights a dark one. The lit print stays sharp
+  with only a faint glow under it (a little more round the needles, a soft
+  halo round the LCDs), drawn once into bitmaps, so it costs nothing while
+  the needles move; its strength is `GLOW` in `lighting.js`.
 - **Needles**: stepper motors. They rest exactly at zero with no stop pin,
   move smoothly without overshoot or bounce (the tachometer quickly, the
   speedometer more calmly) and return to zero with the ignition off; the
@@ -549,8 +550,9 @@ sans-serif they are narrowed slightly instead of running into the ticks.
     gauge centres, lamp cells), `faces.js` (dial and small gauge faces),
     `lamps.js` (lamp placement and the bulb check), `palette.js` (dark and
     lit colours), `power.js` (power-on sequence and dimming, pure),
-    `lighting.js` (applies it), `lcds.js` (the LCD panels), `readouts.js`
-    (what they show, pure), `tuning.js` (needle tuning, temperature scale);
+    `lighting.js` (applies it; glow strength), `lcds.js` (the LCD panels),
+    `readouts.js` (what they show, pure), `tuning.js` (needle tuning,
+    temperature scale);
   - `dev/`: the `?devstyle=1` test style.
 
 ### Adding a dashboard style

@@ -7,6 +7,7 @@ import { STAGE } from "../public/js/dash/stage.js";
 import { LCD_BOXES, SMALL_GAUGES, VARIANTS } from "../public/js/dash/styles/avensis/faces.js";
 import { LAMP_DEFS, LAMP_RULES, PUMP_CELL } from "../public/js/dash/styles/avensis/lamps.js";
 import { DIALS, GAUGES, LAYOUT, RIM, SLOTS } from "../public/js/dash/styles/avensis/layout.js";
+import { GLOW } from "../public/js/dash/styles/avensis/lighting.js";
 import { DARK, GROUPS, LIT } from "../public/js/dash/styles/avensis/palette.js";
 import { DIMMED, POWER, brightness, powerLevels, powered, stepPower } from "../public/js/dash/styles/avensis/power.js";
 import {
@@ -120,6 +121,14 @@ describe("Avensis lighting", () => {
     assert.equal(brightness(0), 1);
     assert.equal(brightness(1), DIMMED);
     assert.ok(DIMMED > 0.3 && DIMMED < 0.8);
+  });
+
+  it("keeps the print crisp: a faint, wide glow under it, a little more round the needles", () => {
+    assert.ok(GLOW.marks.opacity > 0 && GLOW.marks.opacity <= 0.2, "barely visible");
+    for (const b of GLOW.marks.blur) assert.ok(b >= 0.02, "no tight blur hugging the print");
+    assert.ok(GLOW.needles.opacity > GLOW.marks.opacity && GLOW.needles.opacity <= 0.5);
+    // The needle bitmap leaves R * 0.049 round the needle (needle.js).
+    for (const b of GLOW.needles.blur) assert.ok(b > 0 && b <= 0.021);
   });
 
   it("has every palette group in both looks", () => {

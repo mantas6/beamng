@@ -10,7 +10,7 @@ import { SMALL_GAUGES, VARIANTS } from "./faces.js";
 import { LAMP_RULES, lampPlaces } from "./lamps.js";
 import { DIALS, GAUGES, LAYOUT } from "./layout.js";
 import { bakeHalos, createLcdDefs, createLcdReadouts, createSpeedoLcd, createTachLcd } from "./lcds.js";
-import { createLighting } from "./lighting.js";
+import { GLOW, createLighting } from "./lighting.js";
 import { LIT } from "./palette.js";
 import { powered } from "./power.js";
 import { READOUTS, clockTime, formatClock, msToNextMinute, nextReadout } from "./readouts.js";
@@ -133,7 +133,8 @@ export default {
     const glow = { mark: LIT.mark, red: LIT.red, needle: LIT.needle, font: LIT.font };
     const bakeStart = performance.now();
     const ready = Promise.allSettled([
-      ...[...allViews.flatMap((v) => [v.tach, v.speedo]), gauges.fuel, gauges.temp].map((d) => d.bakeGlow(glow)),
+      ...[...allViews.flatMap((v) => [v.tach, v.speedo]), gauges.fuel, gauges.temp]
+        .map((d) => d.bakeGlow(glow, { marks: GLOW.marks.blur, needle: GLOW.needles.blur })),
       bakeHalos([...speedoLcds, ...tachLcds]),
     ]).then((results) => {
       const failed = results.find((r) => r.status === "rejected");

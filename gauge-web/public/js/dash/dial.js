@@ -90,9 +90,17 @@ import { r3, svgEl } from "./svg.js";
  * @property {SVGElement} element
  * @property {import("./needle.js").Needle} needle
  * @property {Record<string, DialWindow>} windows
- * @property {(glow: { mark: string, red: string, needle: string, font: string }) => Promise<void>} bakeGlow
+ * @property {(glow: { mark: string, red: string, needle: string, font: string }, spread?: GlowSpread) => Promise<void>} bakeGlow
  *   pre-compose the night glow of the print and the needle (colours of the lit look)
+ *
+ * Gaussian blurs of the baked glow, merged together, as fractions of the face
+ * radius. A tight blur hugs the print (a soft, heavy halo), a wide one only
+ * lifts the face around it.
+ * @typedef {{ marks?: readonly number[], needle?: readonly number[] }} GlowSpread
  */
+
+/** Default spread of the print's glow (the needle's default is in needle.js). */
+const MARK_GLOW_SPREAD = Object.freeze([0.011, 0.035]);
 
 /**
  * @param {Element} defs
@@ -289,11 +297,12 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
     element: g,
     needle,
     windows,
-    async bakeGlow(glow) {
+    async bakeGlow(glow, spread = {}) {
+      const marks = spread.marks ?? MARK_GLOW_SPREAD;
       const markup = glowMarkup(printed, defs, glow);
-      const url = await bakeGlow({ x: -R, y: -R, w: 2 * R, h: 2 * R }, markup, { scale: R > 200 ? 0.7 : 1.2, blur: [R * 0.011, R * 0.035], clipR: R });
+      const url = await bakeGlow({ x: -R, y: -R, w: 2 * R, h: 2 * R }, markup, { scale: R > 200 ? 0.7 : 1.2, blur: marks.map((b) => R * b), clipR: R });
       markGlow.setAttribute("href", url);
-      await needle.bakeGlow(glow.needle);
+      await needle.bakeGlow(glow.needle, spread.needle?.map((b) => R * b));
     },
   };
 }
