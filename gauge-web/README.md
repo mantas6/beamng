@@ -8,40 +8,154 @@ server receives telemetry from the game over UDP and streams it to any browser
 on the local network, so the cluster can run full-screen on a second device
 such as a laptop or tablet.
 
-> Status: early development. The server, demo simulator, debug page, OutGauge
-> input and the receiving side of the gauge-web mod work; the mod itself has not
-> yet been run inside the game. The dashboard shows the tachometer and
-> speedometer with the odometer and trip counter, the fuel and temperature
-> gauges, the warning and indicator lamps and the night illumination.
+> Status: the server, demo drive, debug page, settings dialog, OutGauge input
+> and the receiving side of the gauge-web mod work and are tested. **The mod
+> itself and the in-game steps below have not yet been verified inside the
+> game.** The mod was written against the game's Lua code and tested outside
+> it with LuaJIT and stubbed game values.
 
-## Requirements
+## Quick start
 
-- Node.js 22 or newer. There are no npm dependencies and no build step.
-
-## Running
+Requirements: Node.js 22 or newer. There are no npm dependencies and no
+install or build step.
 
 ```sh
-npm start             # listen on 0.0.0.0:8500
+npm start             # node server/index.js, listens on 0.0.0.0:8500
 npm run demo          # same, with the built-in demo drive forced on
-node server/index.js --port 8600 --host 127.0.0.1
 ```
 
-On start the server prints the URLs to open, e.g. `http://192.168.1.50:8500/`
-from another device on the same network. If it cannot be reached from another
-device, allow TCP port 8500 through the firewall of the machine running the
-server.
+On start the server prints the addresses to open, e.g.
+`http://192.168.1.50:8500/`. Open `http://<server-ip>:8500` in a browser on
+any device on the same network (or `http://localhost:8500` on the server
+itself) and make it full-screen.
 
-- `/` - the dashboard (press `D`, or use the hidden link in the bottom-right
-  corner, to reach the debug page)
-- `/debug.html` - live view of every telemetry field, source status and settings
+The machine running the server must accept TCP port 8500 from the LAN, e.g.
+`sudo ufw allow 8500/tcp` (Ubuntu), `sudo firewall-cmd --permanent
+--add-port=8500/tcp && sudo firewall-cmd --reload` (Fedora),
+`networking.firewall.allowedTCPPorts = [ 8500 ];` (NixOS), or allow Node.js
+on private networks when Windows asks. The UDP ports from the game need no
+firewall change while the game runs on the same machine.
 
-The dashboard is drawn on a fixed 16:10 stage that fills a 16:10 screen and is
-letterboxed on other screens. It has two variants: `6k` (diesel / low range:
-0-6000 r/min, 0-220 km/h) and `8k` (petrol: 0-8000 r/min, 0-240 km/h). With
-`display.variant` set to `auto` it picks `6k` for cars with a rev limit up to
-5500 r/min (or, when the rev limit is unknown, for diesels) and `8k` otherwise.
+Without the game, `npm run demo` drives a simulated car so the dashboard can
+be tried at once.
 
-### Needles and counters
+## Connecting the game
+
+The server takes telemetry from up to three sources. In priority order, the
+highest one that has sent data in the last second wins:
+
+1. `mod` - the gauge-web BeamNG mod (recommended): everything the dashboard
+   can show
+2. `outgauge` - BeamNG's built-in OutGauge UDP output: no install, fewer data
+3. `demo` - a built-in scripted drive, enabled by the `demo` setting or
+   `--demo`
+
+The mod outranks OutGauge, so both can stay enabled. The **Status** section of
+the settings dialog (or the debug page) shows which source is active and
+whether each UDP port is open.
+
+| Port | Protocol | Purpose |
+| ---- | -------- | ------- |
+| 8500 | TCP | dashboard, API and event stream (`http.port`) |
+| 4445 | UDP | packets from the gauge-web mod (`mod.port`) |
+| 4444 | UDP | BeamNG OutGauge packets (`outgauge.port`) |
+
+### The gauge-web mod (recommended)
+
+The mod (in `mod/`) adds a small UDP protocol to the game that sends
+everything OutGauge lacks: the rev limit and idle rpm, the odometer, the
+ignition position, the fuel type, the vehicle name and the low beam, fog,
+hazard, check engine and low fuel lamps. Lamps a car does not have (e.g. ABS,
+traction control) are reported as unknown instead of off. The charge and oil
+lamps light, as on a real dash, when the ignition is on and the engine is not
+running.
+
+Install it with the script (Linux; needs bash), run from this folder on the
+machine with the game:
+
+```sh
+scripts/install-mod.sh                          # find the user folder, install
+scripts/install-mod.sh --user-dir <path>        # or name it explicitly
+scripts/install-mod.sh --host 192.168.1.50 --port 4445   # gauge-web elsewhere
+scripts/install-mod.sh --dry-run                # show what would happen
+scripts/install-mod.sh --uninstall
+```
+
+The settings dialog shows the exact command for the current settings.
+
+It copies `mod/` to `<user folder>/mods/unpacked/gaugeweb/` and touches nothing
+else. Without `--user-dir` it looks for the native Linux build and for the
+Windows build under Steam/Proton; if it finds none or several, it asks for
+`--user-dir` (the game launcher's **Manage User Folder** shows the folder). By
+hand: copy the contents of `mod/` to that `gaugeweb` folder and edit the two
+constants at the top of `lua/vehicle/protocols/gaugeweb.lua`.
+
+- **Address and port**: the mod sends to the host and port written into that
+  file (default `127.0.0.1:4445`). The port must equal gauge-web's `mod.port`
+  setting; the host is the machine running gauge-web (`mod.targetHost`; leave
+  `127.0.0.1` when the game and the server share a machine). Re-run the script
+  with `--host`/`--port` after changing either.
+- **Game setting**: the game only loads such protocols when the option for
+  third-party UDP protocols is on (setting `protocols_others_enabled`; the
+  menu label may differ by version). The mod switches it on when it is
+  activated and logs a line saying so; if no data arrives, check the option
+  and that the mod is active in the mod manager.
+- Restart the game (or press Ctrl+L) after installing. Drive a car and the
+  status should show the mod as the active source.
+- **Uninstall**: `scripts/install-mod.sh --uninstall` or delete the
+  `mods/unpacked/gaugeweb` folder. The third-party protocols option is left
+  as it is.
+
+### OutGauge (no mod needed)
+
+BeamNG.drive can send the standard OutGauge packet on its own:
+
+1. In the game, open **Options** and find the **OutGauge** settings (in recent
+   versions they are among the protocol / UDP output options; the exact menu
+   location and labels may differ by game version).
+2. Enable OutGauge.
+3. Set the IP address to `127.0.0.1` when gauge-web runs on the same PC as the
+   game, or to the server machine's address (e.g. `192.168.1.50`) if it runs
+   elsewhere.
+4. Set the port to gauge-web's `outgauge.port` setting (default `4444`).
+
+OutGauge cannot provide:
+
+- the rev limit, so choose the 6k or 8k dials by hand (`display.variant`)
+- the odometer (the browser adds up the distance instead)
+- the ignition state (only whether the engine runs)
+- the low beam, fog, check engine and low fuel lamps (shown as unknown; low
+  fuel is then derived from the fuel level), so `auto` illumination stays off
+
+## Using the dashboard
+
+The dashboard is drawn on a fixed 16:10 stage that fills a 16:10 screen (such
+as most MacBooks) and is letterboxed on other screens.
+
+### Keys and controls
+
+| Key | Action |
+| --- | ------ |
+| `S` | open the settings dialog (also the gear button) |
+| `F` | toggle fullscreen (also the button next to the gear, or double-click the dashboard) |
+| `T` | reset the trip counter (also click or tap the trip counter) |
+| `D` | open the debug page |
+| `Esc` | close the settings dialog |
+
+Keys do nothing while the settings dialog is open. The gear and fullscreen
+buttons appear in the top-right corner when the mouse moves or the screen is
+touched, and fade out (with the mouse cursor) after 3 s without activity.
+Browsers without the Fullscreen API (e.g. Safari on iPhone) do not show the
+fullscreen button; adding the page to the home screen opens it full-screen
+there instead.
+
+### Dials
+
+There are two variants: `6k` (diesel / low range: 0-6000 r/min, 0-220 km/h)
+and `8k` (petrol: 0-8000 r/min, 0-240 km/h). With `display.variant` set to
+`auto` it picks `6k` for cars with a rev limit up to 5500 r/min (or, when the
+rev limit is unknown, for diesels) and `8k` otherwise. OutGauge reports no rev
+limit, so with it choose the variant by hand.
 
 The needles move like real ones rather than jumping to each reading: each is a
 damped spring-mass system with hard end stops, pulled towards the current
@@ -52,12 +166,14 @@ rises when it comes on (sources that cannot report the ignition, such as
 OutGauge, count as on). The speedometer shows wheel speed regardless of the
 ignition. With no signal both fall to rest.
 
+### Odometer and trip
+
 The odometer (whole km) and trip counter (km and tenths) are rolling drums
 with mechanical carry. The total follows the car's odometer when the source
 has one (the mod); otherwise (OutGauge) the browser adds up the distance from
 the speed, starting from the last value it showed. The trip counts the
-distance driven and wraps after 999.9. **Click or tap the trip counter, or
-press `T`, to reset it.** Both values are kept in the browser's local storage
+distance driven and wraps after 999.9; reset it with `T`, a click on it or the
+settings dialog. Both values are kept in the browser's local storage
 (`gaugeWeb.odometer`, `gaugeWeb.trip`), so each device has its own trip. When a
 different car is spawned the total rolls quickly to that car's reading and the
 trip is not affected.
@@ -126,114 +242,122 @@ Lit, the room goes dark, the print is back-lit in a soft green-white, the
 needles glow orange-red, the red zones stay red and the counters are lit. The
 change fades over a few hundred milliseconds.
 
-## Ports
+### Status line
 
-| Port | Protocol | Purpose |
-| ---- | -------- | ------- |
-| 8500 | TCP | HTTP: dashboard, API and event stream (`--port`, `PORT`) |
-| 4444 | UDP | BeamNG OutGauge packets |
-| 4445 | UDP | packets from the gauge-web BeamNG mod |
+When the page cannot reach the server, a dim "No connection to server" appears
+below the tachometer; when the server is reachable but nothing sends
+telemetry, it reads "Waiting for game data". It shows up only after the
+problem has lasted 1.5 s and fades out as soon as data flows. While the demo
+drive is the active source, a dim "DEMO" tag sits below the speedometer, so
+simulated data is never mistaken for the game.
 
-## Telemetry sources
+### Settings dialog
 
-In priority order; the highest one that has sent data in the last second wins:
+Press `S` or the gear button. It has five sections:
 
-1. `mod` - a BeamNG Lua mod with full data (rev limit, warning lamps, ignition)
-2. `outgauge` - BeamNG's built-in OutGauge UDP output
-3. `demo` - a built-in scripted drive, enabled by the `demo` setting or `--demo`
+- **Status** (live): server connection, active source, whether the mod and
+  OutGauge listeners are listening (or the error, e.g. port already in use),
+  the packet rate of each source, and the addresses this dashboard can be
+  opened at.
+- **Display**: dials (Auto / Diesel 6k / Petrol 8k) and illumination (Auto /
+  On / Off). These apply at once, on every open dashboard.
+- **Game connection**: OutGauge and the mod on/off and their UDP ports, the
+  address the mod sends to with the matching install command, and demo mode.
+- **Server**: web listen address and port. These take effect only after a
+  restart; the dialog says so after saving.
+- **Dashboard**: reset trip, fullscreen, the debug page and the keys.
 
-## BeamNG mod (recommended)
+The game connection and server sections have their own Save button (enabled
+once something changed); a value the server rejects is reported next to the
+button and the input is kept. Settings changed from another device while the
+dialog is open update every field that has not been edited here.
 
-The gauge-web mod (in `mod/`) adds a small UDP protocol to the game that sends
-everything OutGauge lacks: the rev limit and idle rpm, the odometer, the
-ignition position, the fuel type, the vehicle name and the low beam, fog,
-hazard, check engine and low fuel lamps. Lamps a car does not have (e.g. ABS,
-traction control) are reported as unknown instead of off. The charge and oil
-lamps light, as on a real dash, when the ignition is on and the engine is not
-running.
+### Keeping the screen awake
 
-Install it with the script (Linux; needs bash):
+The page asks the browser for a screen wake lock, so the display does not
+sleep while the dashboard is shown. Browsers only offer this in a secure
+context (`https` or `localhost`), so over plain `http://<server-ip>:8500` from
+another device it is usually unavailable; the Dashboard section of the
+settings dialog says whether it is active. Otherwise keep the display awake on
+the device itself; on a MacBook, run `caffeinate -d` in a terminal while
+driving (Ctrl+C ends it) or turn off display sleep in System Settings (Lock
+Screen / Displays, depending on the macOS version).
+
+## Settings reference
+
+Settings are stored in `data/settings.json` (override the directory with
+`GAUGE_WEB_DATA_DIR`), validated, and pushed to every open dashboard when they
+change. Change them with the settings dialog or the API.
+
+| Setting | Default | Meaning | Applies |
+| ------- | ------- | ------- | ------- |
+| `http.host` | `0.0.0.0` | address the web server listens on | after restart |
+| `http.port` | `8500` | web port | after restart |
+| `outgauge.enabled` | `true` | listen for OutGauge packets | at once |
+| `outgauge.port` | `4444` | OutGauge UDP port | at once |
+| `mod.enabled` | `true` | listen for mod packets | at once |
+| `mod.port` | `4445` | mod UDP port (must match the installed mod) | at once |
+| `mod.targetHost` | `127.0.0.1` | address the installed mod sends to; only used to build the install command | re-run the install script |
+| `demo` | `false` | run the demo drive | at once |
+| `display.variant` | `auto` | `auto`, `6k` or `8k` | at once |
+| `display.illumination` | `auto` | `auto`, `on` or `off` | at once |
+
+The two UDP ports must differ while both are enabled. A UDP listener that
+cannot open its port (e.g. another program uses it) reports the error in the
+status and tries again when its settings change.
+
+Command line (`node server/index.js --help`):
 
 ```sh
-scripts/install-mod.sh                          # find the user folder, install
-scripts/install-mod.sh --user-dir <path>        # or name it explicitly
-scripts/install-mod.sh --host 192.168.1.50 --port 4445   # gauge-web elsewhere
-scripts/install-mod.sh --dry-run                # show what would happen
-scripts/install-mod.sh --uninstall
+node server/index.js [--port <n>] [--host <addr>] [--demo]
 ```
 
-It copies `mod/` to `<user folder>/mods/unpacked/gaugeweb/` and touches nothing
-else. Without `--user-dir` it looks for the native Linux build and for the
-Windows build under Steam/Proton; if it finds none or several, it asks for
-`--user-dir` (the game launcher's **Manage User Folder** shows the folder). By
-hand: copy the contents of `mod/` to that `gaugeweb` folder and edit the two
-constants at the top of `lua/vehicle/protocols/gaugeweb.lua`.
+`--port`, `--host` and the `PORT` environment variable override the HTTP
+address for one run without changing the file; `--demo` runs the demo drive
+regardless of the `demo` setting.
 
-- **Address and port**: the mod sends to the host and port written into
-  that file (default `127.0.0.1:4445`). The port must equal gauge-web's
-  `mod.port` setting; the host is the machine running gauge-web. Re-run the
-  script with `--host`/`--port` after changing them.
-- **Game setting**: the game only loads such protocols when the option for
-  third-party UDP protocols is on (setting `protocols_others_enabled`; the
-  menu label may differ by version). The mod switches it on when it is
-  activated and logs a line saying so; if no data arrives, check the option
-  and that the mod is active in the mod manager.
-- Restart the game (or press Ctrl+L) after installing. Drive a car and the
-  debug page should show `source: mod`. The mod outranks OutGauge, so both
-  can stay enabled.
-- **Uninstall**: `scripts/install-mod.sh --uninstall` or delete the
-  `mods/unpacked/gaugeweb` folder. The third-party protocols option is left
-  as it is.
-
-The mod has not yet been run inside the game. It was written against the
-game's Lua code and tested outside it with LuaJIT and stubbed game values.
-
-## Using OutGauge (no mod needed)
-
-BeamNG.drive can send the standard OutGauge packet on its own:
-
-1. In the game, open **Options** and find the **OutGauge** settings (in recent
-   versions they are among the protocol / UDP output options; the exact menu
-   location and labels may differ by game version).
-2. Enable OutGauge.
-3. Set the IP address to `127.0.0.1` when gauge-web runs on the same PC as the
-   game, or to the server machine's address (e.g. `192.168.1.50`) if it runs
-   elsewhere.
-4. Set the port to gauge-web's `outgauge.port` setting (default `4444`).
-
-Drive a car and the debug page should show `source: outgauge`. The `udp`
-column of its Sources table shows whether the port is bound; if another
-program already uses it, change `outgauge.port` (and the game's port to
-match). The listener rebinds immediately, no restart needed.
-
-OutGauge cannot provide:
-
-- the rev limit, so choose the 6k or 8k dial variant manually
-  (`display.variant`)
-- the odometer
-- the ignition state (only whether the engine runs)
-- the low beam, fog, check engine and low fuel lamps (shown as unknown; low
-  fuel is then derived from the fuel level), so `auto` illumination stays off
-
-## Settings
-
-Stored in `data/settings.json` (override the directory with
-`GAUGE_WEB_DATA_DIR`). Read and change them with `GET /api/settings` and
-`PUT /api/settings` (partial objects are merged). `--port`, `--host` and
-`PORT` override the HTTP address for one run without changing the file.
-
-## API
+API:
 
 - `GET /events` - Server-Sent Events: `settings` on connect and on change,
   `frame` up to 60 times a second (the frame format is documented in
   `server/telemetry.js`)
-- `GET /api/status` - active source, per-source packet rates, uptime, URLs
-- `GET /api/settings`, `PUT /api/settings`
+- `GET /api/status` - active source, per-source packet rates, listener
+  states, uptime, URLs
+- `GET /api/settings`; `PUT /api/settings` with a partial object, which is
+  merged. Answers `{ settings, restartRequired }`, or 400 with `{ error }`
+  when the result is invalid (nothing is changed then).
+
+## Troubleshooting
+
+- **Debug page**: `/debug.html` (key `D`, or the link in the settings dialog)
+  shows every telemetry field, the lamp bits, each source's state and packet
+  rate, the UDP listeners and the settings.
+- **The page does not load from another device**: check the address printed
+  by the server and that the firewall allows TCP 8500 (see Quick start).
+- **"Waiting for game data"**: the server runs but nothing arrives. Check in
+  the Status section that the listeners are listening, that the game is in a
+  drive (not a menu), and for the mod that it is active and the third-party
+  protocols option is on; for OutGauge that it is enabled with the right IP
+  and port. When the game runs on another machine, the mod's target address
+  (or OutGauge's IP) must be this server's address and that machine's UDP
+  traffic must be allowed through this server's firewall.
+- **Port already in use**: the listener shows "UDP port … is already in use".
+  Pick another port in the settings (and in the game or the mod install to
+  match); the listener rebinds at once, no restart needed. For the web port,
+  start with `--port <n>` or change `http.port` and restart.
+- **Wrong dial range with OutGauge**: choose Diesel 6k or Petrol 8k by hand.
+
+## Security
+
+The server has no authentication: anyone who can reach its port can watch the
+telemetry and change its settings through the API. Run it only on a trusted
+home network, and do not expose the port to the internet.
 
 ## Development
 
 ```sh
-npm test
+npm test                                       # node --test
+npm run demo
 node scripts/send-outgauge.js                  # fake OutGauge to 127.0.0.1:4444
 node scripts/send-outgauge.js --host <server-ip> --port 4444 --hz 60
 node scripts/send-mod.js                       # fake mod packets to 127.0.0.1:4445
@@ -243,10 +367,16 @@ The sender scripts send synthetic packets with slowly varying values (a
 looping drive with the engine off for the first few seconds), so both UDP
 paths can be tested without the game.
 
-### Dashboard static mode
+`test/mod.test.js` also runs the mod's Lua code through
+`test/lua/gaugeweb_harness.lua` and checks its packets with the Node parser.
+That needs LuaJIT (`luajit` on `PATH`, or set `LUAJIT=/path/to/luajit`); the
+check is skipped without it.
+
+### Static mode and URL parameters
 
 URL parameters render a fixed state without opening the event stream, for
-screenshots and layout work, e.g. `/?static=1&variant=6k&rpm=3200&speed=87`:
+screenshots and layout work, e.g. `/?static=1&variant=6k&rpm=3200&speed=87`.
+Static mode has no controls, status line or keys other than `D`.
 
 | Parameter | Meaning |
 | --------- | ------- |
@@ -263,28 +393,36 @@ screenshots and layout work, e.g. `/?static=1&variant=6k&rpm=3200&speed=87`:
 | `night=1` | illumination on (night look) |
 | `slots=1` | outline the layout slots (works live too) |
 
+For example `/?static=1&variant=6k&rpm=2000&speed=60&fuel=0.6&temp=90&lamps=all`
+shows every lamp lit, and adding `&night=1` the night look.
+
 `/?script=1` (not static) plays a looping scripted sequence of sharp steps
 instead of live data, to review the needle physics: ignition on, cranking,
 start, a blip, a speed step, an upshift, ignition off while rolling, the stop
 and an ignition-unknown (OutGauge-like) stretch. Add `variant=6k` or `8k` to
 pick the dial. It does not change the stored distances.
 
-For example `/?static=1&variant=6k&rpm=2000&speed=60&fuel=0.6&temp=90&lamps=all`
-shows every lamp lit, and adding `&night=1` the night look.
+### Code overview
 
-The dashboard code lives in `public/js/dash/`: `layout.js` (stage geometry and
-reserved slots), `variants.js` (dial and small gauge configurations and variant
-selection), `geometry.js` (pure dial maths), `needle-physics.js` (pure needle
-and thermal gauge dynamics, the temperature scale, ignition rules and the
-tuning constants), `lamps.js` (pure lamp rules: which lamps are lit, the
-synthesised lamps, bulb fading and illumination), `odometer.js` (pure drum
-maths and distance bookkeeping), `script.js` (the `?script=1` sequence),
-`dial.js`, `needle.js`, `counters.js`, `icons.js` (the pictograms) and
-`lamp-panel.js` (SVG rendering), `motion.js` (feeds frames through the needle
-and gauge physics), `palette.js` (day and night colours as CSS custom
-properties) and `main.js`.
-
-`test/mod.test.js` also runs the mod's Lua code through
-`test/lua/gaugeweb_harness.lua` and checks its packets with the Node parser.
-That needs LuaJIT (`luajit` on `PATH`, or set `LUAJIT=/path/to/luajit`); the
-check is skipped without it.
+- `server/`: `index.js` (start-up, CLI), `http.js` (static files, API, event
+  stream), `settings.js` (schema, validation, persistence), `telemetry.js`
+  (frame format and the hub that picks the active source),
+  `sources/` (`mod.js`, `outgauge.js`, `demo.js`, and `udp.js`, the shared
+  UDP listener).
+- `mod/`: the BeamNG Lua mod; `scripts/install-mod.sh` installs it.
+- `public/`: `index.html` (dashboard and settings dialog), `debug.html`,
+  `js/stream.js` (event stream client with reconnect), `js/debug.js`, `css/`.
+- `public/js/dash/`: `layout.js` (stage geometry and reserved slots),
+  `variants.js` (dial and small gauge configurations and variant selection),
+  `geometry.js` (pure dial maths), `needle-physics.js` (pure needle and thermal
+  gauge dynamics, the temperature scale, ignition rules and the tuning
+  constants), `lamps.js` (pure lamp rules: which lamps are lit, the
+  synthesised lamps, bulb fading and illumination), `odometer.js` (pure drum
+  maths and distance bookkeeping), `script.js` (the `?script=1` sequence),
+  `dial.js`, `needle.js`, `counters.js`, `icons.js` (the pictograms) and
+  `lamp-panel.js` (SVG rendering), `motion.js` (feeds frames through the
+  needle and gauge physics), `palette.js` (day and night colours as CSS custom
+  properties), `status-line.js` (connection status and DEMO tag),
+  `controls.js` (auto-hiding controls, key guard), `screen.js` (fullscreen,
+  wake lock), `settings-model.js` (pure settings form logic and the install
+  command), `settings-dialog.js` and `main.js`.
