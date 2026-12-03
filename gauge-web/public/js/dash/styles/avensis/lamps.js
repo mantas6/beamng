@@ -48,9 +48,9 @@ export const LAMP_DEFS = Object.freeze([
   { id: "tc", icon: "skid", color: "amber", place: SLOTS.column.slip, on: "stage" },
   { id: "vsc", icon: "vsc", color: "amber", place: SLOTS.column.vsc, on: "stage" },
   { id: "trcOff", icon: "trcOff", color: "amber", place: SLOTS.column.trcOff, on: "stage" },
-  // Upper corners
-  { id: "seatbelt", icon: "seatbelt", color: "red", place: SLOTS.corners.left, on: "stage" },
-  { id: "door", icon: "door", color: "red", place: SLOTS.corners.right, on: "stage" },
+  // Beside the big dials, above the small gauges
+  { id: "seatbelt", icon: "seatbelt", color: "red", place: SLOTS.beside.left, on: "stage" },
+  { id: "door", icon: "door", color: "red", place: SLOTS.beside.right, on: "stage" },
   // On the tachometer face
   { id: "checkEngine", icon: "engine", color: "amber", place: faceCell(FACE_SLOTS.checkEngine), on: "tach" },
   { id: "airbag", icon: "airbag", color: "red", place: faceCell(FACE_SLOTS.airbag), on: "tach" },

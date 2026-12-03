@@ -41,8 +41,9 @@ function storeReadout(value) {
 /**
  * The Toyota Avensis II (T25) cluster (2000s): speedometer left with the
  * outside temperature and odometer / trip LCD, tachometer right with a clock
- * LCD, fuel and temperature gauges low in the corners behind them, warning
- * lamps between the dials, in the upper corners and on the tachometer face.
+ * LCD, the fuel and temperature gauges beside and below them, partly behind
+ * them, warning lamps between the dials, above the small gauges and on the
+ * tachometer face.
  * Self-lit: dark without power, lit with a short power-on sequence, dimmed
  * with the illumination; a synthesised bulb check at ignition-on.
  * @type {import("../contract.js").DashStyle}

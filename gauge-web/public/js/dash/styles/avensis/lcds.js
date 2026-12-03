@@ -18,6 +18,14 @@ import { formatAmbient, formatOdometer, formatTrip } from "./readouts.js";
 /** @typedef {import("./readouts.js").Readout} Readout */
 
 /**
+ * Panel details in face radii: the halo's margin round the window, the
+ * bezel, the window's corner radius, the inset of the printed labels.
+ */
+const PANEL = Object.freeze({ halo: 0.056, bezel: 0.0102, radius: 0.0077, inset: 0.03 });
+/** Gaussian blurs of the lit panels' halo, in face radii. */
+const HALO_BLUR = Object.freeze([0.0102, 0.028]);
+
+/**
  * Shared gradient of the back-lit panels.
  * @param {Element} defs
  */
@@ -40,11 +48,11 @@ function panel(dial, frac, cls) {
   const layer = /** @type {Element} */ (dial.element.querySelector(":scope > .needle-layer"));
   const g = svgEl("g", { class: `lcd ${cls}` }, dial.element);
   dial.element.insertBefore(g, layer);
-  const m = 22;
+  const m = PANEL.halo * R, bezel = PANEL.bezel * R, rx = PANEL.radius * R;
   const halo = svgEl("image", { class: "lcd-halo", x: r3(box.x - m), y: r3(box.y - m), width: r3(box.w + 2 * m), height: r3(box.h + 2 * m), preserveAspectRatio: "none" }, g);
-  svgEl("rect", { class: "lcd-bezel", x: r3(box.x - 4), y: r3(box.y - 4), width: r3(box.w + 8), height: r3(box.h + 8), rx: 6 }, g);
-  svgEl("rect", { x: r3(box.x), y: r3(box.y), width: r3(box.w), height: r3(box.h), rx: 3, fill: "url(#av-lcd)" }, g);
-  return { g, box, halo, margin: m };
+  svgEl("rect", { class: "lcd-bezel", x: r3(box.x - bezel), y: r3(box.y - bezel), width: r3(box.w + 2 * bezel), height: r3(box.h + 2 * bezel), rx: r3(2 * rx) }, g);
+  svgEl("rect", { x: r3(box.x), y: r3(box.y), width: r3(box.w), height: r3(box.h), rx: r3(rx), fill: "url(#av-lcd)" }, g);
+  return { g, box, halo, margin: m, R };
 }
 
 /** @param {Element} parent @param {string} text @param {number} x @param {number} y @param {number} size @param {string} [anchor] */
@@ -59,23 +67,24 @@ function label(parent, text, x, y, size, anchor = "start") {
  * @param {Dial} speedo
  */
 export function createSpeedoLcd(speedo) {
-  const { g, box, halo, margin } = panel(speedo, LCD_BOXES.speedo, "lcd-speedo");
+  const { g, box, halo, margin, R } = panel(speedo, LCD_BOXES.speedo, "lcd-speedo");
   const { x, y, w, h } = box;
+  const inset = PANEL.inset * R;
   // Top line: "OUT / SIDE" stacked at the left, the temperature and deg C at the right
-  label(g, "OUT", x + 12, y + h * 0.15, h * 0.1);
-  label(g, "SIDE", x + 12, y + h * 0.27, h * 0.1);
+  label(g, "OUT", x + inset, y + h * 0.15, h * 0.1);
+  label(g, "SIDE", x + inset, y + h * 0.27, h * 0.1);
   const small = { w: h * 0.15, h: h * 0.26, t: h * 0.033, slant: 0.08 };
   const pitch1 = small.w + h * 0.06;
   const ambient = createLcdField(g, { x: x + w - h * 0.27 - 3 * pitch1, y: y + h * 0.06, cells: 3, pitch: pitch1, cell: small });
   svgEl("circle", { class: "lcd-degree", cx: r3(x + w - h * 0.215), cy: r3(y + h * 0.1), r: r3(h * 0.025), "stroke-width": r3(h * 0.016) }, g);
   label(g, "C", x + w - h * 0.19, y + h * 0.25, h * 0.17);
   // Bottom line: the readout label above six large digits
-  const which = label(g, "ODO", x + 12, y + h * 0.47, h * 0.11);
+  const which = label(g, "ODO", x + inset, y + h * 0.47, h * 0.11);
   const big = { w: h * 0.2, h: h * 0.36, t: h * 0.04, slant: 0.08 };
   const pitch2 = big.w + h * 0.075;
   const left = x + (w - (5 * pitch2 + big.w)) / 2;
   const distance = createLcdField(g, { x: left, y: y + h * 0.54, cells: 6, pitch: pitch2, cell: big, points: [4] });
-  return { g, box, halo, margin, ambient, distance, which };
+  return { g, box, halo, margin, R, ambient, distance, which };
 }
 
 /**
@@ -83,17 +92,17 @@ export function createSpeedoLcd(speedo) {
  * @param {Dial} tach
  */
 export function createTachLcd(tach) {
-  const { g, box, halo, margin } = panel(tach, LCD_BOXES.tach, "lcd-tach");
+  const { g, box, halo, margin, R } = panel(tach, LCD_BOXES.tach, "lcd-tach");
   const cell = { w: box.h * 0.36, h: box.h * 0.62, t: box.h * 0.075, slant: 0.08 };
   const pitch = cell.w + box.h * 0.17;
   const width = 3 * pitch + cell.w;
   const clock = createLcdField(g, { x: box.x + (box.w - width) / 2, y: box.y + box.h * 0.19, cells: 4, pitch, cell, colonAfter: 1 });
-  return { g, box, halo, margin, clock };
+  return { g, box, halo, margin, R, clock };
 }
 
 /**
  * Bake the halo of lit panels once (one bitmap per panel size) and show it on every copy.
- * @param {{ box: { w: number, h: number }, halo: Element, margin: number }[]} panels
+ * @param {{ box: { w: number, h: number }, halo: Element, margin: number, R: number }[]} panels
  */
 export async function bakeHalos(panels) {
   /** @type {Map<string, Promise<string>>} */
@@ -102,8 +111,9 @@ export async function bakeHalos(panels) {
     const key = `${p.box.w}x${p.box.h}`;
     if (!baked.has(key)) {
       const m = p.margin;
-      const markup = `<rect x="0" y="0" width="${r3(p.box.w)}" height="${r3(p.box.h)}" rx="3" fill="${LIT.lcdBg}"/>`;
-      baked.set(key, bakeGlow({ x: -m, y: -m, w: p.box.w + 2 * m, h: p.box.h + 2 * m }, markup, { scale: 0.6, blur: [4, 11] }));
+      const markup = `<rect x="0" y="0" width="${r3(p.box.w)}" height="${r3(p.box.h)}" rx="${r3(PANEL.radius * p.R)}" fill="${LIT.lcdBg}"/>`;
+      const blur = HALO_BLUR.map((b) => b * p.R);
+      baked.set(key, bakeGlow({ x: -m, y: -m, w: p.box.w + 2 * m, h: p.box.h + 2 * m }, markup, { scale: 0.6, blur }));
     }
     p.halo.setAttribute("href", await /** @type {Promise<string>} */ (baked.get(key)));
   }

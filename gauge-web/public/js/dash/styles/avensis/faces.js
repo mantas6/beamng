@@ -99,18 +99,18 @@ export const VARIANTS = Object.freeze({
 });
 
 /*
- * Small gauges. Each sits low in a corner with the big dial covering its
- * inner upper part, so its scale runs round the outer side: the fuel gauge
- * clockwise from R (empty) at the lower right of its face, past the bottom
- * and the left side, to 1/1 at the upper left; the temperature gauge as its
- * mirror image, anticlockwise from cold to H.
+ * Small gauges, as on the real cluster: the scale runs half way round the
+ * outer side of the face in sixteenths, the needle pivots at the centre.
+ * The fuel gauge clockwise from R (empty) at 6 o'clock, past 1/2 at 9
+ * o'clock, to 1/1 at 12 o'clock; the temperature gauge as its mirror image,
+ * anticlockwise from cold at 6 o'clock to H at 12 o'clock.
  */
-const SMALL_START = 138;
-const SMALL_END = 311;
+const SMALL_START = 180;
+const SMALL_END = 360;
 
-/** @type {NeedleShape} */
+/** Thin, like the big dials' needles, reaching the inner ends of the ticks; no tail, as on the real ones. @type {NeedleShape} */
 const SMALL_NEEDLE = {
-  length: 0.8, tail: 0.12, baseWidth: 0.04, tipWidth: 0.018, tailWidth: 0.05,
+  length: 0.79, tail: 0, baseWidth: 0.032, tipWidth: 0.018, tailWidth: 0.032,
   restBelow: 0, overshoot: 1.5, shadow: false, facet: false,
 };
 
@@ -127,9 +127,10 @@ function legendAt(text, angle, r, size) {
 /** @param {1|-1} dir  1 for the fuel gauge (clockwise), -1 for the temperature gauge */
 const smallScale = (dir) => ({ min: 0, max: 1, startAngle: dir * SMALL_START, endAngle: dir * SMALL_END });
 
-const smallTicks = [
-  { every: 0.5, rOuter: 0.95, length: 0.2, width: 0.055, cls: "major" },
-  { every: 0.0625, rOuter: 0.95, length: 0.12, width: 0.038, cls: "minor" },
+/** Sixteenths; the fuel gauge also has broad ticks at the quarters, the temperature gauge only at its ends. @param {number} every */
+const smallTicks = (every) => [
+  { every, rOuter: 0.95, length: 0.18, width: 0.062, cls: "major" },
+  { every: 0.0625, rOuter: 0.95, length: 0.165, width: 0.03, cls: "minor" },
 ];
 
 /** Fuel (R / 1/2 / 1/1, pump pictogram) and coolant temperature (red towards H, thermometer). Shared by both variants. */
@@ -139,14 +140,14 @@ export const SMALL_GAUGES = Object.freeze({
     id: "fuel",
     kind: "fuel",
     scale: smallScale(1),
-    ticks: smallTicks,
+    ticks: smallTicks(0.25),
     numerals: null,
     legends: [
-      legendAt("1/1", SMALL_END - 9, 0.59, 0.2),
-      legendAt("1/2", (SMALL_START + SMALL_END) / 2, 0.58, 0.2),
-      legendAt("R", SMALL_START + 6, 0.6, 0.22),
+      legendAt("1/1", SMALL_END + 4, 0.63, 0.2),
+      legendAt("1/2", (SMALL_START + SMALL_END) / 2, 0.57, 0.21),
+      legendAt("R", SMALL_START, 0.63, 0.24),
     ],
-    icons: [{ icon: "fuelSide", x: -0.06, y: 0.5, size: 0.34 }],
+    icons: [{ icon: "fuelSide", x: 0.49, y: 0.42, size: 0.4 }],
     zones: [],
     windows: [],
     needle: SMALL_NEEDLE,
@@ -158,10 +159,10 @@ export const SMALL_GAUGES = Object.freeze({
     id: "temp",
     kind: "temp",
     scale: smallScale(-1),
-    ticks: smallTicks,
+    ticks: smallTicks(1),
     numerals: null,
-    legends: [legendAt("H", -(SMALL_END - 6), 0.6, 0.22)],
-    icons: [{ icon: "temp", x: 0.06, y: 0.5, size: 0.34 }],
+    legends: [legendAt("H", -(SMALL_END + 4), 0.63, 0.21)],
+    icons: [{ icon: "temp", x: -0.42, y: 0.5, size: 0.34 }],
     zones: redTicks([[0.86, 1]]),
     windows: [],
     needle: SMALL_NEEDLE,

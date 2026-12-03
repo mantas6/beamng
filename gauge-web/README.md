@@ -269,12 +269,19 @@ costs nothing while the needles move.
 Choose it under Display, Dashboard in the settings dialog
 (`display.style: "avensis"`). Self-lit black faces with amber-orange
 markings: the speedometer (0-240 km/h, both variants) on the left and the
-tachometer on the right, as large as the Carina's dials; the fuel and
-temperature gauges sit low in the corners, partly behind the big dials,
-with their scales round the outer side. The variants differ in the
-tachometer: `6k` (diesel) 0-6 with red ticks from 5, `8k` (petrol) 0-8 with
-red ticks from 6.5; the speedometer has red ticks at 30 and 50 km/h and the
-temperature gauge towards H.
+tachometer on the right, with the fuel and temperature gauges in the real
+cluster's proportions: each about half the size of a big dial, beside and
+below it on the outer side, its inner part behind the big dial's rim and its
+bottom level with the big dial's. The scale runs half way round the outer
+side in sixteenths: on the fuel gauge from R at the bottom past 1/2 at
+9 o'clock to 1/1 at the top, with the pump pictogram at the lower right;
+on the temperature gauge, its mirror image, from cold at the bottom to H at
+the top, with the thermometer at the lower left. That group spans the
+stage's width, so the big dials are smaller than the Carina's (face radius
+282 instead of 392 stage units) and the cluster leaves bands free above and
+below. The variants differ in the tachometer: `6k` (diesel) 0-6 with red
+ticks from 5, `8k` (petrol) 0-8 with red ticks from 6.5; the speedometer has
+red ticks at 30 and 50 km/h and the temperature gauge three at H.
 
 - **Lighting**: with the ignition off or no signal the cluster is dark
   (markings, needles and LCDs practically invisible). Switched on (or with a
@@ -305,15 +312,15 @@ temperature gauge towards H.
 
 | Lamp | Where | Colour | From |
 | ---- | ----- | ------ | ---- |
-| Turn signals / hazards | top centre, either side of the high beam | green | `signalL`, `signalR` |
-| High beam | top centre | blue | `highBeam` |
-| Low beam (lights on), front fog | top centre, below | green | `lowBeam`, `fog` |
-| Brake (parking brake) | column between the dials | red | `handbrake` |
+| Turn signals / hazards | above the gap between the dials, either side of the high beam | green | `signalL`, `signalR` |
+| High beam | above the gap between the dials | blue | `highBeam` |
+| Low beam (lights on), front fog | in the gap between the dials, top | green | `lowBeam`, `fog` |
+| Brake (parking brake) | column through the gap below where the dials are closest | red | `handbrake` |
 | ABS | column | amber | `abs` (and the bulb check) |
 | Oil pressure, charge | column, side by side | red | `oil`, `battery` |
-| Slip indicator (traction control) | column, bottom row | amber | `tc` (and the bulb check) |
+| Slip indicator (traction control) | column, bottom row, below the dials | amber | `tc` (and the bulb check) |
 | VSC, TRC OFF | column, bottom row | amber | **synthesised** bulb check only |
-| Seat belt, door open | upper left / upper right corner | red | **synthesised** bulb check only |
+| Seat belt, door open | above the fuel / temperature gauge | red | **synthesised** bulb check only |
 | Check engine, airbag | tachometer face, right | amber / red | `checkEngine`; airbag **synthesised** bulb check only |
 | Glow plugs (6k only) | tachometer face, upper left | amber | **synthesised** (as on the Carina) |
 | Fuel filter, oil level (6k only) | tachometer face, upper left | amber | **synthesised** bulb check only |
@@ -337,7 +344,7 @@ telemetry, it reads "Waiting for game data". It shows up only after the
 problem has lasted 1.5 s and fades out as soon as data flows. While the demo
 drive is the active source, a dim "DEMO" tag sits below the speedometer, so
 simulated data is never mistaken for the game. (On the Avensis both are
-along the bottom edge, either side of the warning lamps.)
+just below the dials, either side of the warning lamps.)
 
 ### Settings dialog
 
@@ -547,7 +554,8 @@ sans-serif they are narrowed slightly instead of running into the ticks.
     `lighting.js` (day / night blend and baked glow), `tuning.js` (needle
     and thermal gauge tuning, temperature scale);
   - `avensis/`: `index.js` (builds the cluster), `layout.js` (dial and
-    gauge centres, lamp cells), `faces.js` (dial and small gauge faces),
+    gauge centres from the real cluster's proportions, lamp cells),
+    `faces.js` (dial and small gauge faces),
     `lamps.js` (lamp placement and the bulb check), `palette.js` (dark and
     lit colours), `power.js` (power-on sequence and dimming, pure),
     `lighting.js` (applies it; glow strength), `lcds.js` (the LCD panels),

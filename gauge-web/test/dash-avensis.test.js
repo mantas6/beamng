@@ -6,7 +6,7 @@ import { CHECK_ONLY_IDS, LAMP_IDS } from "../public/js/dash/lamps.js";
 import { STAGE } from "../public/js/dash/stage.js";
 import { LCD_BOXES, SMALL_GAUGES, VARIANTS } from "../public/js/dash/styles/avensis/faces.js";
 import { LAMP_DEFS, LAMP_RULES, PUMP_CELL } from "../public/js/dash/styles/avensis/lamps.js";
-import { DIALS, GAUGES, LAYOUT, RIM, SLOTS } from "../public/js/dash/styles/avensis/layout.js";
+import { DIALS, GAUGES, LAYOUT, PROPORTIONS, RIM, SLOTS } from "../public/js/dash/styles/avensis/layout.js";
 import { GLOW } from "../public/js/dash/styles/avensis/lighting.js";
 import { DARK, GROUPS, LIT } from "../public/js/dash/styles/avensis/palette.js";
 import { DIMMED, POWER, brightness, powerLevels, powered, stepPower } from "../public/js/dash/styles/avensis/power.js";
@@ -196,48 +196,117 @@ const onStage = (p, m = 0) => p.x >= m && p.y >= m && p.x <= STAGE.width - m && 
 const clearOfDials = (p, extra = 0) => Object.values(DIALS).every((d) => Math.hypot(p.x - d.cx, p.y - d.cy) > d.r + RIM + extra);
 
 describe("Avensis layout", () => {
-  it("keeps the big dials as large as the Carina's, speedometer left, tachometer right", () => {
-    assert.equal(DIALS.speedo.r, 392);
-    assert.ok(DIALS.speedo.cx < DIALS.tach.cx);
-    for (const d of Object.values(DIALS)) assert.ok(onStage({ x: d.cx - d.r - RIM, y: d.cy - d.r - RIM }) && onStage({ x: d.cx + d.r + RIM, y: d.cy + d.r + RIM }));
+  it("draws the small gauges in the real cluster's proportions", () => {
+    const { gauge, out, down } = PROPORTIONS;
+    for (const [kind, big, side] of [["fuel", DIALS.speedo, -1], ["temp", DIALS.tach, 1]]) {
+      const g = GAUGES[kind];
+      assert.ok(Math.abs(g.r / big.r - gauge) < 0.01, `${kind} about half the size of its big dial`);
+      assert.ok(Math.abs((g.cx - big.cx) / big.r - side * out) < 0.01, `${kind} beside its big dial, on the outer side`);
+      assert.ok(Math.abs((g.cy - big.cy) / big.r - down) < 0.01, `${kind} lower than its big dial`);
+      // The big dial covers the inner part of the small face, about a quarter of the big radius deep ...
+      const overlap = g.r + big.r - Math.hypot(g.cx - big.cx, g.cy - big.cy);
+      assert.ok(overlap > 0.2 * big.r && overlap < 0.35 * big.r, `${kind} overlap ${overlap}`);
+      // ... and both faces end at about the same height.
+      assert.ok(Math.abs(g.cy + g.r - (big.cy + big.r)) < 0.03 * big.r, `${kind} bottom level with its big dial's`);
+    }
   });
 
-  it("tucks the small gauges behind the big dials, with scale, labels and needle pivot in view", () => {
+  it("makes the big dials as large as the group allows across the stage, speedometer left, tachometer right", () => {
+    assert.equal(DIALS.speedo.r, DIALS.tach.r);
+    assert.ok(DIALS.speedo.cx < DIALS.tach.cx);
+    assert.equal(DIALS.speedo.cy, DIALS.tach.cy);
+    // The small gauges' rims nearly touch the left and right edges ...
+    assert.ok(GAUGES.fuel.cx - GAUGES.fuel.r - RIM >= 0 && GAUGES.fuel.cx - GAUGES.fuel.r - RIM <= 8);
+    // ... with only a narrow gap between the big dials' rims, which the lamp column passes below.
+    const gap = DIALS.tach.cx - DIALS.speedo.cx - 2 * (DIALS.speedo.r + RIM);
+    assert.ok(gap >= 10 && gap <= 40, `gap ${gap}`);
+    assert.ok(DIALS.speedo.r >= 280, "no smaller than needed");
+    for (const c of [...Object.values(DIALS), ...Object.values(GAUGES)]) {
+      assert.ok(onStage({ x: c.cx - c.r - RIM, y: c.cy - c.r - RIM }) && onStage({ x: c.cx + c.r + RIM, y: c.cy + c.r + RIM }), JSON.stringify(c));
+    }
+  });
+
+  it("runs the small scales half way round the outer side, from 6 to 12 o'clock", () => {
+    const { fuel, temp } = SMALL_GAUGES;
+    assert.equal(valueToAngle(fuel.scale, 0), 180, "R at the bottom");
+    assert.equal(valueToAngle(fuel.scale, 0.5), 270, "1/2 at 9 o'clock");
+    assert.equal(Math.abs(valueToAngle(fuel.scale, 1) % 360), 0, "1/1 at the top");
+    assert.equal(valueToAngle(temp.scale, 0), -180, "cold at the bottom");
+    assert.equal(valueToAngle(temp.scale, 0.5), -270, "middle at 3 o'clock");
+    assert.equal(Math.abs(valueToAngle(temp.scale, 1) % 360), 0, "H at the top");
+    for (const cfg of [fuel, temp]) {
+      const ticks = generateTicks(cfg.scale, cfg.ticks);
+      assert.equal(ticks.length, 17, `${cfg.id} in sixteenths`);
+    }
+    assert.deepEqual(generateTicks(fuel.scale, fuel.ticks).filter((t) => t.def === 0).map((t) => t.value), [0, 0.25, 0.5, 0.75, 1]);
+    assert.deepEqual(generateTicks(temp.scale, temp.ticks).filter((t) => t.def === 0).map((t) => t.value), [0, 1]);
+    const red = generateTicks(temp.scale, temp.ticks).filter((t) => t.value >= temp.zones[0].from).length;
+    assert.equal(red, 3, "three red ticks at H");
+  });
+
+  it("shows the small gauges' scale, labels, pictogram and whole needle sweep, clear of the big dials", () => {
     for (const kind of ["fuel", "temp"]) {
       const g = GAUGES[kind], cfg = SMALL_GAUGES[kind];
-      const big = kind === "fuel" ? DIALS.speedo : DIALS.tach;
-      assert.ok(Math.hypot(g.cx - big.cx, g.cy - big.cy) < g.r + big.r, `${kind} overlaps its big dial (intended)`);
-      assert.ok(clearOfDials({ x: g.cx, y: g.cy }, 10), `${kind} pivot in view`);
       for (const t of generateTicks(cfg.scale, cfg.ticks)) {
         const def = cfg.ticks[t.def];
         for (const r of [def.rOuter, def.rOuter - def.length]) {
           const p = at(g, r, t.angle);
           assert.ok(onStage(p, 4), `${kind} tick ${t.value} on stage`);
-          assert.ok(clearOfDials(p, 2), `${kind} tick ${t.value} in view`);
+          assert.ok(clearOfDials(p, 2 + (def.width * g.r) / 2), `${kind} tick ${t.value} in view`);
         }
       }
       for (const l of cfg.legends) {
         const p = { x: g.cx + l.x * g.r, y: g.cy + l.y * g.r - l.size * g.r * 0.36 };
         assert.ok(clearOfDials(p, l.size * g.r * 0.8), `${kind} legend ${l.text} in view`);
+        assert.ok(Math.hypot(p.x - g.cx, p.y - g.cy) + l.size * g.r * 0.5 < 0.8 * g.r, `${kind} legend ${l.text} inside the ticks`);
       }
-      // The needle sweeps its whole scale in view.
-      for (let v = 0; v <= 1; v += 0.05) assert.ok(clearOfDials(at(g, cfg.needle.length, valueToAngle(cfg.scale, v))), `${kind} needle at ${v}`);
+      // Drawn extent of the pictograms (icons.js, in icon boxes): pump and arrow 0.5, thermometer in waves 0.62.
+      const extent = { fuelSide: 0.5, temp: 0.62 };
+      for (const icon of cfg.icons) {
+        const c = { x: g.cx + icon.x * g.r, y: g.cy + icon.y * g.r };
+        const r = extent[icon.icon] * icon.size * g.r;
+        assert.ok(clearOfDials(c, r), `${kind} ${icon.icon} in view`);
+        assert.ok(Math.hypot(c.x - g.cx, c.y - g.cy) + r < g.r, `${kind} ${icon.icon} on the face`);
+      }
+      // The needle pivots at the centre and sweeps its whole travel (to the end stop) in view.
+      const end = valueToAngle(cfg.scale, 1) + Math.sign(cfg.scale.endAngle - cfg.scale.startAngle) * cfg.needle.overshoot;
+      const from = cfg.scale.startAngle;
+      for (let i = 0; i <= 40; i++) {
+        const a = from + ((end - from) * i) / 40;
+        for (const r of [0, cfg.needle.length / 2, cfg.needle.length]) {
+          const p = at(g, r, a);
+          assert.ok(clearOfDials(p, (cfg.needle.baseWidth * g.r) / 2), `${kind} needle at ${a} deg`);
+          assert.ok(onStage(p, 4));
+        }
+      }
+      const inner = Math.max(...cfg.ticks.map((t) => t.rOuter - t.length));
+      assert.ok(cfg.needle.length > inner && cfg.needle.length < inner + 0.05, "the needle tip just reaches the inner ends of the ticks");
     }
   });
 
-  it("is mirror-symmetric where intended: small gauges, top indicators, warning column, corners, strips", () => {
+  it("is mirror-symmetric where intended: dials, small gauges, top indicators, warning column, side lamps, strips", () => {
     const mirrored = (a, b) => Math.abs(a.cx - (STAGE.width - b.cx)) < 1e-9 && a.cy === b.cy && a.r === b.r;
+    assert.ok(mirrored(DIALS.speedo, DIALS.tach));
     assert.ok(mirrored(GAUGES.fuel, GAUGES.temp));
     assert.ok(mirrored(SLOTS.top.signalL, SLOTS.top.signalR));
     assert.ok(mirrored(SLOTS.top.lowBeam, SLOTS.top.fog));
     assert.ok(mirrored(SLOTS.column.oil, SLOTS.column.battery));
     assert.ok(mirrored(SLOTS.column.slip, SLOTS.column.trcOff));
-    assert.ok(mirrored(SLOTS.corners.left, SLOTS.corners.right));
+    assert.ok(mirrored(SLOTS.beside.left, SLOTS.beside.right));
     for (const c of [SLOTS.top.highBeam, SLOTS.column.brake, SLOTS.column.abs, SLOTS.column.vsc]) assert.equal(c.cx, STAGE.width / 2);
     const { left, right } = SLOTS.strips;
     assert.equal(left.x + left.w, STAGE.width - right.x);
+    assert.equal(left.y, right.y);
     assert.deepEqual(SMALL_GAUGES.temp.scale.startAngle, -SMALL_GAUGES.fuel.scale.startAngle);
     assert.deepEqual(SMALL_GAUGES.temp.scale.endAngle, -SMALL_GAUGES.fuel.scale.endAngle);
+  });
+
+  it("puts the seat belt and door lamps just above the small gauges, beside the big dials", () => {
+    for (const [lamp, g] of [[SLOTS.beside.left, GAUGES.fuel], [SLOTS.beside.right, GAUGES.temp]]) {
+      assert.ok(Math.abs(lamp.cx - g.cx) < 0.1 * g.r, "over the small gauge");
+      const above = g.cy - g.r - RIM - (lamp.cy + lamp.r);
+      assert.ok(above > 0 && above < 0.15 * g.r, `just above it (${above})`);
+    }
   });
 
   it("keeps stage lamps and strips on the stage, clear of the dials, the small gauges and each other", () => {
@@ -255,6 +324,9 @@ describe("Avensis layout", () => {
       for (const c of [...Object.values(DIALS), ...small]) assert.ok(near(c, r) > c.r + RIM, JSON.stringify(r));
       for (const c of stage) assert.ok(near(c, r) > c.r, JSON.stringify([r, c]));
     }
+    // Strips under the big dials, either side of the column
+    assert.ok(SLOTS.strips.left.y > DIALS.speedo.cy + DIALS.speedo.r + RIM);
+    assert.ok(SLOTS.strips.left.x + SLOTS.strips.left.w < SLOTS.column.slip.cx - SLOTS.column.slip.r);
     assert.equal(LAYOUT.statusStrip, SLOTS.strips.right);
     assert.equal(LAYOUT.demoStrip, SLOTS.strips.left);
   });
