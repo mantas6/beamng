@@ -439,3 +439,7 @@ sans-serif they are narrowed slightly instead of running into the ticks.
   `controls.js` (auto-hiding controls, key guard), `screen.js` (fullscreen,
   wake lock), `settings-model.js` (pure settings form logic and the install
   command), `settings-dialog.js` and `main.js`.
+
+## License
+
+This project is released under the [MIT License](LICENSE).

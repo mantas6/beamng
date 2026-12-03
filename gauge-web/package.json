@@ -2,6 +2,7 @@
   "name": "gauge-web",
   "version": "0.1.0",
   "description": "Web instrument cluster for BeamNG.drive, styled after a 1990s Toyota Carina E",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "engines": {
