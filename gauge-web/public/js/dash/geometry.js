@@ -24,7 +24,8 @@
  * @property {boolean} [facet]    shade the crease of a stamped needle (default true)
  *
  * @typedef {object} TickDef
- * @property {number} every       value step
+ * @property {number} [every]     value step (one of `every` and `at`)
+ * @property {readonly number[]} [at]  explicit values instead of a step
  * @property {number} rOuter
  * @property {number} length
  * @property {number} width
@@ -94,20 +95,30 @@ export function needleAngle(scale, needle, value) {
 
 /**
  * Tick positions for several tick classes. Earlier definitions win: a value
- * already ticked by a longer class is skipped by the later ones.
+ * already ticked by a longer class is skipped by the later ones. A class
+ * either ticks every `every` across the scale or exactly the values in `at`.
  * @param {Scale} scale @param {TickDef[]} defs
  * @returns {Tick[]} sorted by value
  */
 export function generateTicks(scale, defs) {
   /** @type {Map<string, Tick>} */
   const seen = new Map();
+  /** @param {number} value @param {number} index */
+  const add = (value, index) => {
+    const key = value.toFixed(6);
+    if (!seen.has(key)) seen.set(key, { value, angle: valueToAngle(scale, value), def: index });
+  };
   defs.forEach((def, index) => {
-    const count = Math.round((scale.max - scale.min) / def.every);
+    if (def.at) {
+      for (const value of def.at) add(value, index);
+      return;
+    }
+    const every = /** @type {number} */ (def.every);
+    const count = Math.round((scale.max - scale.min) / every);
     for (let i = 0; i <= count; i++) {
-      const value = scale.min + i * def.every;
+      const value = scale.min + i * every;
       if (value > scale.max + 1e-9) break;
-      const key = value.toFixed(6);
-      if (!seen.has(key)) seen.set(key, { value, angle: valueToAngle(scale, value), def: index });
+      add(value, index);
     }
   });
   return [...seen.values()].sort((a, b) => a.value - b.value);

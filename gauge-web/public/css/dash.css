@@ -99,6 +99,11 @@ body {
   fill: var(--red);
 }
 
+/* A printed line in the colour of the markings, e.g. the scale arc of a small gauge */
+.zone-mark {
+  fill: var(--mark);
+}
+
 .tick.zone-red {
   fill: none;
   stroke: var(--red);
@@ -119,6 +124,10 @@ body {
 .hub-shadow {
   fill: #000;
   opacity: 0.45;
+}
+
+.hub-grain {
+  opacity: 0.6;
 }
 
 .hub-edge {

@@ -2,7 +2,7 @@
 import {
   bandPath, generateNumerals, generateTicks, numeralCentre, numeralHalfSize, polar, scaleDirection, tickPath, valueToAngle, windowGeometry,
 } from "./geometry.js";
-import { bakeGlow } from "./bake.js";
+import { bakeGlow, grain } from "./bake.js";
 import { useIcon } from "./icons.js";
 import { createNeedle } from "./needle.js";
 import { r3, svgEl } from "./svg.js";
@@ -73,7 +73,12 @@ import { r3, svgEl } from "./svg.js";
  * @property {WindowDef[]} windows
  * @property {NeedleShape} needle
  * @property {number} hub          hub cap radius (0: no hub cap)
+ * @property {"black"|"grey"} [hubFinish]  hub cap finish: matte black (default) or textured matte grey
  * @property {number|null} stopPin radius of the stop pin's position (null: no stop pin)
+ * @property {{ x: number, y: number }} [pivot]
+ *   needle pivot relative to the face centre (default the centre). The scale, its zones and ticks,
+ *   the stop pin, needle and hub are drawn around the pivot; legends, icons and windows stay
+ *   relative to the face centre.
  *
  * @typedef {{ name: import("./variants.js").VariantName, label: string, tach: DialConfig, speedo: DialConfig }} Variant
  */
@@ -156,6 +161,25 @@ export function createDefs(defs) {
 }
 
 /**
+ * Gradients of the grey hub cap, added on first use (palette keys hubGreyLight, hubGreyMid, hubGreyDark).
+ * @param {Element} defs
+ */
+function createGreyHubDefs(defs) {
+  if (defs.querySelector("#gw-hub-grey-side")) return;
+  gradient(defs, "gw-hub-grey-side", "linearGradient", { x1: 0, y1: 0, x2: 0, y2: 1 }, [
+    [0, "var(--hub-grey-light)"], [0.5, "var(--hub-grey-dark)"], [1, "var(--hub-grey-dark)"],
+  ]);
+  gradient(defs, "gw-hub-grey-top", "linearGradient", { x1: 0, y1: 0, x2: 0.35, y2: 1 }, [
+    [0, "var(--hub-grey-mid)"], [1, "var(--hub-grey-dark)"],
+  ]);
+}
+
+/** @type {string|null|undefined} */
+let hubGrainUrl;
+/** The grain of the grey hub caps, baked once. */
+const hubGrain = () => (hubGrainUrl === undefined ? (hubGrainUrl = grain()) : hubGrainUrl);
+
+/**
  * Draw one dial face with its needle, centred at `place`. Used for the main
  * dials and the small gauges alike.
  * @param {Element} parent
@@ -181,18 +205,22 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
 
   const { scale } = config;
   const angleOf = (/** @type {number} */ v) => valueToAngle(scale, v);
+  // An off-centre pivot moves everything drawn around it (no attribute at all for a centred one)
+  const px = (config.pivot?.x ?? 0) * R, py = (config.pivot?.y ?? 0) * R;
+  const offset = px || py ? { transform: `translate(${r3(px)} ${r3(py)})` } : {};
 
   // Coloured zones, under the ticks
   for (const z of config.zones) {
     if (z.band === false) continue;
-    const a0 = angleOf(z.from), a1 = angleOf(z.to);
+    // bandPath runs clockwise, whichever way round the scale runs
+    const a0 = Math.min(angleOf(z.from), angleOf(z.to)), a1 = Math.max(angleOf(z.from), angleOf(z.to));
     const rOut = z.rOuter * R, w = z.width * R;
     let d = bandPath(rOut, rOut - w, a0, a1);
     if (z.hook) {
       const hookDeg = (w / rOut) * (180 / Math.PI);
       d += bandPath(rOut, rOut - z.hook * R, a0, a0 + hookDeg) + bandPath(rOut, rOut - z.hook * R, a1 - hookDeg, a1);
     }
-    svgEl("path", { class: `zone ${z.cls}`, d }, g);
+    svgEl("path", { class: `zone ${z.cls}`, d, ...offset }, g);
   }
 
   // Ticks, one path per class and colour
@@ -204,10 +232,10 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
     const plain = mine.filter((t) => !tinted(t));
     const rOut = def.rOuter * R, rIn = (def.rOuter - def.length) * R;
     const width = def.width * R;
-    if (plain.length) svgEl("path", { class: `tick ${def.cls ?? ""}`, d: tickPath(plain, rOut, rIn), "stroke-width": r3(width) }, g);
+    if (plain.length) svgEl("path", { class: `tick ${def.cls ?? ""}`, d: tickPath(plain, rOut, rIn), "stroke-width": r3(width), ...offset }, g);
     for (const z of config.zones.filter((zz) => zz.tintTicks)) {
       const inZone = mine.filter((t) => t.value >= z.from && t.value <= z.to);
-      if (inZone.length) svgEl("path", { class: `tick ${z.cls}`, d: tickPath(inZone, rOut, rIn), "stroke-width": r3(width) }, g);
+      if (inZone.length) svgEl("path", { class: `tick ${z.cls}`, d: tickPath(inZone, rOut, rIn), "stroke-width": r3(width), ...offset }, g);
     }
   });
 
@@ -272,20 +300,25 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
     const dir = scaleDirection(scale);
     const pinAngle = scale.startAngle - dir * nd.restBelow - dir * ((halfW + pinR) / rho) * (180 / Math.PI);
     const pin = polar(rho, pinAngle);
-    svgEl("circle", { class: "stop-pin", cx: r3(pin.x), cy: r3(pin.y), r: r3(pinR) }, g);
+    svgEl("circle", { class: "stop-pin", cx: r3(px + pin.x), cy: r3(py + pin.y), r: r3(pinR) }, g);
   }
 
-  const needle = createNeedle(svgEl("g", { class: "needle-layer" }, g), scale, nd, R);
+  const needle = createNeedle(svgEl("g", { class: "needle-layer", ...offset }, g), scale, nd, R);
 
-  // Hub cap: matte black, flat-topped, with a narrow rounded edge
+  // Hub cap: matte (black, or grey with a fine grain), flat-topped, with a narrow rounded edge
   if (config.hub > 0) {
     const hr = config.hub * R;
     const k = Math.min(1, R / 300); // shadow offsets shrink on small gauges
-    svgEl("circle", { class: "hub-shadow", cx: 3 * k, cy: 7 * k, r: hr + 2.5 * k }, g);
-    svgEl("circle", { r: hr, fill: "url(#gw-hub-side)" }, g);
+    const grey = config.hubFinish === "grey";
+    if (grey) createGreyHubDefs(defs);
+    const at = px || py ? { cx: r3(px), cy: r3(py) } : {};
+    svgEl("circle", { class: "hub-shadow", cx: r3(px + 3 * k), cy: r3(py + 7 * k), r: hr + 2.5 * k }, g);
+    svgEl("circle", { ...at, r: hr, fill: grey ? "url(#gw-hub-grey-side)" : "url(#gw-hub-side)" }, g);
     const top = hr - Math.max(2, hr * 0.07);
-    svgEl("circle", { r: top, fill: "url(#gw-hub-top)" }, g);
-    svgEl("circle", { class: "hub-edge", r: top, "stroke-width": Math.max(1, hr * 0.012) }, g);
+    svgEl("circle", { ...at, r: top, fill: grey ? "url(#gw-hub-grey-top)" : "url(#gw-hub-top)" }, g);
+    const grain = grey ? hubGrain() : null;
+    if (grain) svgEl("image", { class: "hub-grain", href: grain, x: r3(px - top), y: r3(py - top), width: r3(2 * top), height: r3(2 * top), preserveAspectRatio: "none" }, g);
+    svgEl("circle", { ...at, class: "hub-edge", r: top, "stroke-width": Math.max(1, hr * 0.012) }, g);
   }
 
   /** The printed parts of the face, for the night glow. */
@@ -337,8 +370,9 @@ function glowMarkup(printed, defs, glow) {
     const red = el.classList.contains("zone-red");
     const colour = red ? glow.red : glow.mark;
     const a = (/** @type {string} */ name) => el.getAttribute(name);
-    if (el.classList.contains("zone")) out += `<path d="${a("d")}" fill="${colour}"/>`;
-    else if (el.classList.contains("tick")) out += `<path d="${a("d")}" fill="none" stroke="${colour}" stroke-width="${a("stroke-width")}"/>`;
+    const tf = a("transform") ? ` transform="${a("transform")}"` : "";
+    if (el.classList.contains("zone")) out += `<path d="${a("d")}"${tf} fill="${colour}"/>`;
+    else if (el.classList.contains("tick")) out += `<path d="${a("d")}"${tf} fill="none" stroke="${colour}" stroke-width="${a("stroke-width")}"/>`;
     else if (el.tagName === "text") {
       const weight = a("font-weight") ?? (el.classList.contains("numeral") ? 500 : 400);
       const fit = a("textLength") ? ` textLength="${a("textLength")}" lengthAdjust="spacingAndGlyphs"` : "";

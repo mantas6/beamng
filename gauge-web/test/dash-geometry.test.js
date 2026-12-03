@@ -75,6 +75,15 @@ describe("ticks and numerals", () => {
     assert.equal(ticks.at(-1).angle, 135);
   });
 
+  it("ticks explicit values, on a scale running either way", () => {
+    const back = { min: 0, max: 1, startAngle: 130, endAngle: 50 };
+    const ticks = generateTicks(back, [
+      { at: [1, 0], rOuter: 1, length: 0.1, width: 1 },
+      { at: [0.5, 1], rOuter: 1, length: 0.05, width: 1 },
+    ]);
+    assert.deepEqual(ticks.map((t) => [t.value, t.angle, t.def]), [[0, 130, 0], [0.5, 90, 1], [1, 50, 0]]);
+  });
+
   it("generates the variant scales", () => {
     const count = (cfg) => generateTicks(cfg.scale, cfg.ticks).length;
     assert.equal(count(VARIANTS["6k"].tach), 13);

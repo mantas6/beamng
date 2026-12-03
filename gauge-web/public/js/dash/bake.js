@@ -60,6 +60,47 @@ export function faceLight(size = 512) {
 }
 
 /**
+ * Fine grain of a matte moulded part (the grey hub caps), as a round bitmap:
+ * slightly blurred noise of white and black specks at low alpha, laid over
+ * the part's own colours. Deterministic.
+ * @param {number} [size] px
+ * @returns {string|null} PNG data URL, or null without canvas support
+ */
+export function grain(size = 96) {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    let seed = 0x51c3a7;
+    const rand = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const raw = Float32Array.from({ length: size * size }, () => rand() * 2 - 1);
+    const img = ctx.createImageData(size, size);
+    for (let y = 1; y < size - 1; y++) {
+      for (let x = 1; x < size - 1; x++) {
+        const i = y * size + x;
+        const v = (raw[i] * 2 + raw[i - 1] + raw[i + 1] + raw[i - size] + raw[i + size]) / 6;
+        const c = v > 0 ? 255 : 0;
+        img.data.set([c, c, c, Math.round(Math.min(1, Math.abs(v)) * 110)], i * 4);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size / 2, 0, 2 * Math.PI);
+    ctx.fill();
+    return canvas.toDataURL("image/png");
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Rasterise SVG markup through a blur into a bitmap.
  * @param {{ x: number, y: number, w: number, h: number }} box  user units of `inner`
  * @param {string} inner  SVG markup (may contain its own <defs>)

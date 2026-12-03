@@ -226,14 +226,15 @@ export function advanceThermal(sim, elapsed, t) {
 /**
  * Coolant temperature (deg C) to gauge position (0 = C, 1 = H), piecewise
  * linear through a style's [deg C, position] points (e.g. TEMP_POINTS in
- * styles/carina/tuning.js); below the first point 0, above the last 1.
+ * styles/carina/tuning.js); below the first point the first position, above
+ * the last the last one. A scale may start below 0 (a cold stop under the C
+ * mark) or end above 1.
  * @param {number} celsius @param {readonly (readonly number[])[]} points
- * @returns {number} 0..1
+ * @returns {number} usually 0..1; not finite: the first position
  */
 export function tempGaugePosition(celsius, points) {
-  if (!Number.isFinite(celsius)) return 0;
   const pts = points;
-  if (celsius <= pts[0][0]) return 0;
+  if (!Number.isFinite(celsius) || celsius <= pts[0][0]) return pts[0][1];
   for (let i = 1; i < pts.length; i++) {
     const [c1, p1] = pts[i];
     if (celsius <= c1) {
@@ -241,7 +242,7 @@ export function tempGaugePosition(celsius, points) {
       return p0 + ((celsius - c0) / (c1 - c0)) * (p1 - p0);
     }
   }
-  return 1;
+  return pts[pts.length - 1][1];
 }
 
 /**
