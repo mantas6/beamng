@@ -341,6 +341,39 @@ describe("Avensis layout", () => {
     assert.equal(red, 3, "three red ticks at H");
   });
 
+  it("prints C over the temperature gauge's cold end in the same lettering as the H, clear of the pictogram, the ticks and the resting needle", () => {
+    const t = SMALL_GAUGES.temp, g = GAUGES.temp;
+    assert.deepEqual(t.legends.map((l) => l.text), ["H", "C"]);
+    const [h, c] = t.legends;
+    for (const k of ["size", "italic", "weight"]) assert.equal(c[k], h[k], `C and H: same ${k}`);
+    // Centred on the cold end's tick, at the H's (and the fuel gauge's R's) distance from the centre.
+    const capMid = (l) => ({ x: l.x, y: l.y - l.size * 0.36 });
+    const r = (p) => Math.hypot(p.x, p.y);
+    assert.ok(Math.abs(capMid(c).x) < 1e-9 && capMid(c).y > 0, "straight above the bottom tick");
+    assert.ok(Math.abs(r(capMid(c)) - r(capMid(h))) < 1e-3, "as far in as the H");
+    assert.ok(Math.abs(c.x - SMALL_GAUGES.fuel.legends.find((l) => l.text === "R").x) < 1e-9, "like the fuel gauge's R over its bottom tick");
+    // Glyph box in stage units (cap height 0.72 of the size, about 0.62 wide).
+    const w = 0.62 * c.size * g.r, hgt = 0.72 * c.size * g.r;
+    const box = { x: g.cx + c.x * g.r, y: g.cy + c.y * g.r - hgt / 2 };
+    const distToBox = (p) => Math.hypot(Math.max(0, Math.abs(p.x - box.x) - w / 2), Math.max(0, Math.abs(p.y - box.y) - hgt / 2));
+    assert.ok(onStage(box, 4) && clearOfDials(box, Math.hypot(w, hgt) / 2), "in view");
+    // Thermometer pictogram: drawn extent 0.62 of its box (icons.js).
+    const icon = t.icons[0];
+    assert.ok(distToBox({ x: g.cx + icon.x * g.r, y: g.cy + icon.y * g.r }) > 0.62 * icon.size * g.r + 4, "clear of the thermometer");
+    // Ticks: their inner ends (and the rest of each tick) stay outside the letter.
+    for (const tk of generateTicks(t.scale, t.ticks)) {
+      const def = t.ticks[tk.def];
+      for (const rr of [def.rOuter - def.length, def.rOuter]) {
+        assert.ok(distToBox(at(g, rr, tk.angle)) > (def.width * g.r) / 2 + 2, `clear of the tick at ${tk.value}`);
+      }
+    }
+    // The needle at rest passes beside it with a visible gap, the letter readable.
+    const rest = restAngle(t.scale, t.needle);
+    let gap = Infinity;
+    for (let i = 0; i <= 200; i++) gap = Math.min(gap, distToBox(at(g, (t.needle.length * i) / 200, rest)));
+    assert.ok(gap > (t.needle.baseWidth * g.r) / 2 + 3, `resting needle ${gap.toFixed(1)} units from the C`);
+  });
+
   it("shows the small gauges' scale, labels, pictogram and whole needle sweep, clear of the big dials", () => {
     for (const kind of ["fuel", "temp"]) {
       const g = GAUGES[kind], cfg = SMALL_GAUGES[kind];

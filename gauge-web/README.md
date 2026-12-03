@@ -283,7 +283,7 @@ below it on the outer side, its inner part behind the big dial's rim and its
 bottom level with the big dial's. The scale runs half way round the outer
 side in sixteenths: on the fuel gauge from R at the bottom past 1/2 at
 9 o'clock to 1/1 at the top, with the pump pictogram at the lower right;
-on the temperature gauge, its mirror image, from cold at the bottom to H at
+on the temperature gauge, its mirror image, from C at the bottom to H at
 the top, with the thermometer at the lower left. That group spans the
 stage's width, so the big dials are smaller than the Carina's (face radius
 282 instead of 392 stage units) and the cluster leaves bands free above and

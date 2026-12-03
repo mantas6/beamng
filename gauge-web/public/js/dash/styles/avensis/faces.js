@@ -103,7 +103,7 @@ export const VARIANTS = Object.freeze({
  * outer side of the face in sixteenths, the needle pivots at the centre.
  * The fuel gauge clockwise from R (empty) at 6 o'clock, past 1/2 at 9
  * o'clock, to 1/1 at 12 o'clock; the temperature gauge as its mirror image,
- * anticlockwise from cold at 6 o'clock to H at 12 o'clock.
+ * anticlockwise from C at 6 o'clock to H at 12 o'clock.
  */
 const SMALL_START = 180;
 const SMALL_END = 360;
@@ -175,7 +175,9 @@ export const SMALL_GAUGES = Object.freeze({
     scale: smallScale(-1),
     ticks: smallTicks(1),
     numerals: null,
-    legends: [legendAt("H", -(SMALL_END + 4), 0.63, 0.21)],
+    // H just past the hot end; C, in the same print, over the cold end's tick like the fuel gauge's R
+    // (on the real cluster the resting needle partly covers it).
+    legends: [legendAt("H", -(SMALL_END + 4), 0.63, 0.21), legendAt("C", -SMALL_START, 0.63, 0.21)],
     icons: [{ icon: "temp", x: -0.42, y: 0.5, size: 0.34 }],
     zones: redTicks([[0.86, 1]]),
     windows: [],
