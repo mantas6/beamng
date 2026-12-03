@@ -63,6 +63,19 @@ describe("normalise", () => {
     assert.equal(out.odometer, null);
     assert.equal(out.lamps.tc, null);
   });
+
+  it("keeps the outside temperature unknown until a source reports it, clamped", () => {
+    assert.equal(emptyFrame().ambientTemp, null);
+    assert.equal(normalise({ ambientTemp: 14.5 }).ambientTemp, 14.5);
+    assert.equal(normalise({ ambientTemp: -12 }).ambientTemp, -12);
+    assert.equal(normalise({ ambientTemp: -500 }).ambientTemp, -60);
+    assert.equal(normalise({ ambientTemp: 900 }).ambientTemp, 70);
+    const known = normalise({ ambientTemp: 21 });
+    assert.equal(normalise({ ambientTemp: "warm" }, known).ambientTemp, 21);
+    assert.equal(normalise({ ambientTemp: Number.NaN }, known).ambientTemp, 21);
+    assert.equal(normalise({ rpm: 900 }, known).ambientTemp, 21);
+    assert.equal(normalise({ ambientTemp: null }, known).ambientTemp, null);
+  });
 });
 
 describe("hub", () => {

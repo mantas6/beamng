@@ -34,6 +34,7 @@ runSender({
       fuel: d.fuel,
       waterTemp: d.waterTemp,
       oilTemp: d.oilTemp,
+      ambientTemp: d.ambientTemp,
       boost: d.boost,
       throttle: d.throttle,
       brake: d.brake,

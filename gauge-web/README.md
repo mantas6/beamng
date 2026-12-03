@@ -70,8 +70,9 @@ whether each UDP port is open.
 
 The mod (in `mod/`) adds a small UDP protocol to the game that sends
 everything OutGauge lacks: the rev limit and idle rpm, the odometer, the
-ignition position, the fuel type, the vehicle name and the low beam, fog,
-hazard, check engine and low fuel lamps. Lamps a car does not have (e.g. ABS,
+ignition position, the fuel type, the vehicle name, the outside air
+temperature and the low beam, fog, hazard, check engine and low fuel lamps.
+Lamps a car does not have (e.g. ABS,
 traction control) are reported as unknown instead of off. The charge and oil
 lamps light, as on a real dash, when the ignition is on and the engine is not
 running.
@@ -111,6 +112,11 @@ constants at the top of `lua/vehicle/protocols/gaugeweb.lua`.
 - **Uninstall**: `scripts/install-mod.sh --uninstall` or delete the
   `mods/unpacked/gaugeweb` folder. The third-party protocols option is left
   as it is.
+- **After updating gauge-web**, re-run `scripts/install-mod.sh` (and restart
+  the game or press Ctrl+L) so the game sends what the new version expects.
+  An older installed mod keeps working, only without the newer values: a mod
+  installed before the outside temperature was added (packet version 1)
+  leaves `ambientTemp` unknown.
 
 ### OutGauge (no mod needed)
 
@@ -130,6 +136,7 @@ OutGauge cannot provide:
 - the rev limit, so choose the 6k or 8k dials by hand (`display.variant`)
 - the odometer (the browser adds up the distance instead)
 - the ignition state (only whether the engine runs)
+- the outside air temperature (`ambientTemp` stays unknown)
 - the low beam, fog, check engine and low fuel lamps (shown as unknown; low
   fuel is then derived from the fuel level), so `auto` illumination follows
   the high beam only
@@ -328,7 +335,9 @@ API:
 
 - `GET /events` - Server-Sent Events: `settings` on connect and on change,
   `frame` up to 60 times a second (the frame format is documented in
-  `server/telemetry.js`)
+  `server/telemetry.js`; fields a source cannot report are `null`, e.g.
+  `ambientTemp`, the outside air temperature in deg C, from the mod and the
+  demo only)
 - `GET /api/status` - active source, per-source packet rates, listener
   states, uptime, URLs
 - `GET /api/settings`; `PUT /api/settings` with a partial object, which is

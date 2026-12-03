@@ -100,7 +100,7 @@ describe("parseOutGauge", () => {
 
   it("never reports fields OutGauge does not carry", () => {
     const p = parseOutGauge(handBuilt());
-    for (const key of ["maxRpm", "idleRpm", "odometer", "ignition", "fuelType", "vehicle"]) assert.ok(!(key in p), key);
+    for (const key of ["maxRpm", "idleRpm", "odometer", "ignition", "fuelType", "vehicle", "ambientTemp"]) assert.ok(!(key in p), key);
     for (const key of ["lowBeam", "fog", "hazard", "checkEngine", "lowFuel"]) assert.ok(!(key in p.lamps), key);
   });
 

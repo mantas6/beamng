@@ -31,6 +31,7 @@
  * @property {number} fuel              0..1
  * @property {number} waterTemp         deg C
  * @property {number} oilTemp           deg C
+ * @property {number|null} ambientTemp  outside air temperature, deg C (-60..70)
  * @property {number} boost             bar
  * @property {string} gear              "R", "N", "1".."9", "P", "D", ...
  * @property {number} throttle          0..1
@@ -74,6 +75,7 @@ export function emptyFrame() {
     fuel: 0,
     waterTemp: 0,
     oilTemp: 0,
+    ambientTemp: null,
     boost: 0,
     gear: "N",
     throttle: 0,
@@ -91,6 +93,9 @@ export function emptyFrame() {
 const clamp01 = (/** @type {number} */ x) => Math.min(1, Math.max(0, x));
 const isNum = (/** @type {unknown} */ x) => typeof x === "number" && Number.isFinite(x);
 
+/** Range of `ambientTemp`, deg C: wider than any weather a road car meets. */
+export const AMBIENT_RANGE = Object.freeze({ min: -60, max: 70 });
+
 /** @type {Record<string, (value: unknown, prev: any) => any>} */
 const FIELDS = {
   speed: (x, p) => (isNum(x) ? Math.max(0, /** @type {number} */ (x)) : p),
@@ -100,6 +105,8 @@ const FIELDS = {
   fuel: (x, p) => (isNum(x) ? clamp01(/** @type {number} */ (x)) : p),
   waterTemp: (x, p) => (isNum(x) ? x : p),
   oilTemp: (x, p) => (isNum(x) ? x : p),
+  ambientTemp: (x, p) =>
+    x === null ? x : isNum(x) ? Math.min(AMBIENT_RANGE.max, Math.max(AMBIENT_RANGE.min, /** @type {number} */ (x))) : p,
   boost: (x, p) => (isNum(x) ? x : p),
   gear: (x, p) => (typeof x === "string" || isNum(x) ? String(x) : p),
   throttle: (x, p) => (isNum(x) ? clamp01(/** @type {number} */ (x)) : p),

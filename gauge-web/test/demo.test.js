@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { CARS, LOOP_S, createDemoModel } from "../server/sources/demo.js";
+import { CARS, LOOP_S, ambientAt, createDemoModel } from "../server/sources/demo.js";
 import { normalise } from "../server/telemetry.js";
 
 const DT = 1 / 60;
@@ -30,7 +30,8 @@ describe("demo model", () => {
       assert.ok(f.speed >= 0 && f.speed < 200);
       assert.ok(f.rpm >= 0 && f.rpm <= f.maxRpm);
       assert.ok(f.fuel > 0 && f.fuel <= 1);
-      assert.ok(f.waterTemp >= 15 && f.waterTemp <= 95);
+      assert.ok(f.waterTemp >= f.ambientTemp - 0.1 && f.waterTemp <= 95);
+      assert.ok(f.ambientTemp >= 12 && f.ambientTemp <= 18);
       assert.ok(f.throttle >= 0 && f.throttle <= 1 && f.brake >= 0 && f.brake <= 1);
       for (const value of Object.values(f.lamps)) assert.equal(typeof value, "boolean");
     }
@@ -56,6 +57,13 @@ describe("demo model", () => {
     const shift = loop0.findIndex((f, i) => i > 0 && f.gear === "2" && loop0[i - 1].gear === "1");
     assert.ok(shift > 0);
     assert.ok(loop0[shift + 20].rpm < loop0[shift - 1].rpm - 1000);
+  });
+
+  it("drifts the outside temperature slowly and starts cold engines from it", () => {
+    for (let i = 1; i < frames.length; i++) assert.ok(Math.abs(frames[i].ambientTemp - frames[i - 1].ambientTemp) < 0.1 + 1e-9);
+    assert.notEqual(frames[0].ambientTemp, frames.at(-1).ambientTemp);
+    assert.equal(loop1[0].waterTemp, loop1[0].ambientTemp);
+    for (let s = 0; s < 7200; s += 7) assert.ok(ambientAt(s) >= 12 && ambientAt(s) <= 18);
   });
 
   it("warms the coolant, uses fuel and advances the odometer", () => {

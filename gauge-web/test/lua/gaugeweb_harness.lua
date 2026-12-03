@@ -28,8 +28,10 @@ local function device(type, extra)
   return d
 end
 
-local function setPowertrain(devices)
+-- `env`: the environment temperature the powertrain keeps, in C (nil = not set).
+local function setPowertrain(devices, env)
   powertrain = {
+    currentEnvTemperatureCelsius = env,
     getDevice = function(name) return devices[name] end,
     getDevicesByCategory = function(category)
       local out = {}
@@ -56,7 +58,8 @@ end
 local scenarios = {}
 
 scenarios[#scenarios + 1] = { "petrol", function()
-  setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline" }) })
+  setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline" }) }, 14.5)
+  obj = nil
   v = { vehicleDirectory = "/vehicles/sedan/", config = { partConfigFilename = "vehicles/sedan/base_M.pc" } }
   electrics = { values = {
     wheelspeed = 25, airspeed = 24.5, rpm = 3500, maxrpm = 6500, idlerpm = 800,
@@ -71,6 +74,8 @@ end }
 
 scenarios[#scenarios + 1] = { "diesel", function()
   setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "diesel" }) })
+  -- no powertrain value: falls back to the vehicle object, in Kelvin
+  obj = { getEnvTemperature = function() return 263.15 end }
   v = { vehicleDirectory = "/vehicles/truck/", config = {} }
   -- booleans as set by the vehicle controller before electrics converts them
   electrics = { values = {
@@ -89,6 +94,7 @@ scenarios[#scenarios + 1] = { "electric", function()
     rearMotor = device("electricMotor", { requiredEnergyType = "electricEnergy" }),
     frontMotor = device("electricMotor", { requiredEnergyType = "electricEnergy" }),
   })
+  obj = {} -- no temperature anywhere: sent as unknown
   v = { vehicleDirectory = "/vehicles/ev/", config = { partConfigFilename = "vehicles/ev/a_very_long_configuration_name_that_will_not_fit.pc" } }
   electrics = { values = {
     wheelspeed = 10, airspeed = 10, rpm = 2000, maxrpm = 0, idlerpm = 0,
@@ -99,6 +105,7 @@ end }
 
 scenarios[#scenarios + 1] = { "missing", function()
   setPowertrain({})
+  obj = nil
   v = {}
   electrics = { values = { watertemp = 0 } }
 end }

@@ -32,6 +32,8 @@ export function fakeDrive(t) {
     boost: accelerating ? 0.4 * Math.min(1, rpm / 4000) : 0,
     waterTemp: Math.min(90, 40 + t * 2),
     oilTemp: Math.min(95, 35 + t * 1.8),
+    /** outside air, C: 13..17 over a 10 minute swing */
+    ambientTemp: 15 + 2 * Math.sin((2 * Math.PI * t) / 600),
     fuel: 0.6 - (t / 3600) * 0.1,
     throttle: accelerating ? 0.6 : running ? 0.15 : 0,
     brake: running && !accelerating && cycle > 32 ? 0.4 : 0,

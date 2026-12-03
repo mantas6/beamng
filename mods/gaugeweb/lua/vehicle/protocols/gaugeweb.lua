@@ -12,7 +12,7 @@ local ffi = require("ffi")
 
 local M = {}
 
-local VERSION = 1
+local VERSION = 2
 local GEAR_SIZE = 6
 local FUEL_TYPE_SIZE = 16
 local VEHICLE_SIZE = 48
@@ -29,6 +29,10 @@ local FLAG_WHEELSPEED = 1
 local FLAG_AIRSPEED = 2
 
 local PSI_PER_BAR = 14.5038
+local KELVIN_OFFSET = 273.15
+-- Sent as ambientTemp when the outside temperature is unknown; the server
+-- reads anything below -200 C as unknown.
+local AMBIENT_UNKNOWN = -1000
 
 -- Looked up once per vehicle on the first packet: the powertrain is not
 -- built yet when protocols are initialised.
@@ -45,10 +49,11 @@ local function getMaxUpdateRate() return 60 end
 local function isPhysicsStepUsed() return false end -- graphics step is plenty for a dashboard
 
 local function getStructDefinition()
-  -- Little-endian, natural alignment, no padding: 152 bytes.
+  -- Little-endian, natural alignment, no padding: 160 bytes (a multiple of 8,
+  -- the alignment of the double). Version 1 ended after vehicle[] at 152.
   return [[
     char     magic[4];        // "GWEB"
-    uint32_t version;         // 1
+    uint32_t version;         // 2
     double   odometer;        // m, negative = unknown
     float    wheelSpeed;      // m/s, valid when flags & 1
     float    airSpeed;        // m/s, valid when flags & 2
@@ -71,6 +76,8 @@ local function getStructDefinition()
     char     gear[6];         // "R", "N", "1", "D", "M3", ...
     char     fuelType[16];    // "gasoline", "diesel", "electric", "" = unknown
     char     vehicle[48];     // "<model>" or "<model>/<config>", "" = unknown
+    float    ambientTemp;     // outside air, C, -1000 = unknown (version 2+)
+    float    reserved;        // 0, keeps the size a multiple of 8
   ]]
 end
 
@@ -123,6 +130,17 @@ local function lookupVehicleInfo()
     fuelType = okFuel and fuelType or "",
     name = okName and name or "",
   }
+end
+
+-- Outside air temperature in C, or nil. The powertrain keeps the environment
+-- temperature in C, refreshed every graphics step; otherwise ask the vehicle
+-- object, which reports Kelvin.
+local function ambientCelsius()
+  local c = num(powertrain and powertrain.currentEnvTemperatureCelsius, nil)
+  if c then return c end
+  local ok, kelvin = pcall(function() return obj:getEnvTemperature() end)
+  kelvin = ok and num(kelvin, nil) or nil
+  return kelvin and kelvin - KELVIN_OFFSET or nil
 end
 
 local function gearName(gear, gearIndex)
@@ -203,6 +221,9 @@ local function fill(o)
 
   copyString(o.fuelType, vehicleInfo.fuelType, FUEL_TYPE_SIZE)
   copyString(o.vehicle, vehicleInfo.name, VEHICLE_SIZE)
+
+  o.ambientTemp = ambientCelsius() or AMBIENT_UNKNOWN
+  o.reserved = 0
 end
 
 local loggedError = false

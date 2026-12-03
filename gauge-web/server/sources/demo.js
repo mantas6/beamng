@@ -52,7 +52,14 @@ export const CARS = [
   },
 ];
 
-export const AMBIENT_C = 18;
+/**
+ * Outside air temperature, deg C, `seconds` after the demo started: a slow
+ * swing between 12 and 18 C over half an hour. Cold engines start from it.
+ * @param {number} seconds
+ */
+export function ambientAt(seconds) {
+  return 15 + 3 * Math.sin((2 * Math.PI * seconds) / 1800);
+}
 export const LOOP_S = 80;
 const LOW_FUEL = 0.12;
 const SHIFT_S = 0.35;
@@ -81,13 +88,14 @@ function script(lt) {
 export function createDemoModel() {
   let loop = 0;
   let lt = 0;
+  let elapsed = 0;
   /** @type {number[]} */
   const odometers = CARS.map((c) => c.startOdometer);
   /** @type {ReturnType<typeof freshState>} */
-  let st = freshState(CARS[0]);
+  let st = freshState(CARS[0], ambientAt(0));
 
-  /** @param {Car} car */
-  function freshState(car) {
+  /** @param {Car} car @param {number} ambient */
+  function freshState(car, ambient) {
     return {
       speed: 0,
       rpm: 0,
@@ -96,8 +104,8 @@ export function createDemoModel() {
       throttle: 0,
       brake: 0,
       clutch: 0,
-      water: AMBIENT_C,
-      oil: AMBIENT_C,
+      water: ambient,
+      oil: ambient,
       fuel: car.startFuel,
       boost: 0,
       running: false,
@@ -111,10 +119,12 @@ export function createDemoModel() {
    */
   function step(dt) {
     lt += dt;
+    elapsed += dt;
+    const ambient = ambientAt(elapsed);
     if (lt >= LOOP_S) {
       lt -= LOOP_S;
       loop++;
-      st = freshState(CARS[loop % CARS.length]);
+      st = freshState(CARS[loop % CARS.length], ambient);
     }
     const carIndex = loop % CARS.length;
     const car = CARS[carIndex];
@@ -188,7 +198,7 @@ export function createDemoModel() {
 
     // Temperatures, fuel, boost, odometer
     const load = st.running ? st.rpm / car.maxRpm : 0;
-    const waterTarget = st.running ? 90 : AMBIENT_C;
+    const waterTarget = st.running ? 90 : ambient;
     st.water += (waterTarget - st.water) * Math.min(1, dt * (st.running ? 0.045 + 0.04 * load : 0.003));
     st.oil += (st.water - 2 + 8 * load - st.oil) * Math.min(1, dt * 0.03);
     if (st.running) st.fuel = Math.max(0, st.fuel - (0.00015 + 0.0015 * throttle * load) * dt);
@@ -216,6 +226,7 @@ export function createDemoModel() {
       fuel: round(st.fuel, 4),
       waterTemp: round(st.water, 1),
       oilTemp: round(st.oil, 1),
+      ambientTemp: round(ambient, 1),
       boost: round(Math.max(0, st.boost), 3),
       gear: st.gear === 0 ? "N" : String(st.gear),
       throttle: round(throttle, 3),

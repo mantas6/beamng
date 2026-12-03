@@ -3,11 +3,14 @@ import { createUdpListener } from "./udp.js";
 
 /**
  * The gauge-web BeamNG mod packet (mod/lua/vehicle/protocols/gaugeweb.lua).
- * Little-endian, naturally aligned without padding, 152 bytes:
+ * Little-endian, naturally aligned without padding. Version 2 is 160 bytes;
+ * version 1 (mods installed before the outside temperature was added) is the
+ * same up to offset 152 and ends there. Both are accepted; the version field
+ * and the size must agree.
  *
  *   off type      field
  *     0 char[4]   magic "GWEB"
- *     4 uint32    version (1)
+ *     4 uint32    version (1 or 2)
  *     8 double    odometer, m (negative = unknown)
  *    16 float     wheelSpeed, m/s (valid when flags & 1)
  *    20 float     airSpeed, m/s (valid when flags & 2)
@@ -30,13 +33,22 @@ import { createUdpListener } from "./udp.js";
  *    82 char[6]   gear name, NUL-terminated
  *    88 char[16]  fuel type
  *   104 char[48]  vehicle "<model>" or "<model>/<config>"
+ *                 -- version 1 ends here (152 bytes) --
+ *   152 float     ambientTemp, outside air, C (below -200 = unknown;
+ *                 the mod sends MOD_AMBIENT_UNKNOWN)
+ *   156 float     reserved (0), keeps the size a multiple of 8
  */
 
 /** @typedef {import("../telemetry.js").PartialFrame} PartialFrame */
 
 export const MOD_MAGIC = "GWEB";
-export const MOD_VERSION = 1;
-export const MOD_SIZE = 152;
+/** Current protocol version, sent by the mod in this repository. */
+export const MOD_VERSION = 2;
+export const MOD_SIZE = 160;
+/** Packet size per accepted protocol version. */
+export const MOD_SIZES = Object.freeze({ 1: 152, 2: 160 });
+/** ambientTemp sentinel for "unknown"; the parser treats anything below -200 C as unknown. */
+export const MOD_AMBIENT_UNKNOWN = -1000;
 
 export const MOD_FLAG = Object.freeze({ WHEELSPEED: 1, AIRSPEED: 2 });
 
@@ -70,16 +82,20 @@ function gearFromIndex(gearIndex) {
 }
 
 /**
- * Decode one mod datagram. Returns null for anything with the wrong size,
- * magic or version (including the zeroed packet sent while a vehicle is
- * initialising). Never throws.
+ * Decode one mod datagram, version 1 or 2. Returns null for anything with the
+ * wrong magic, an unknown version or a size that does not match its version
+ * (including the zeroed packet sent while a vehicle is initialising). Version 1
+ * packets carry no outside temperature, so `ambientTemp` is left out (and the
+ * frame keeps it null). Never throws.
  *
  * @param {unknown} buf
  * @returns {PartialFrame|null}
  */
 export function parseModPacket(buf) {
-  if (!Buffer.isBuffer(buf) || buf.length !== MOD_SIZE) return null;
-  if (buf.toString("latin1", 0, 4) !== MOD_MAGIC || buf.readUInt32LE(4) !== MOD_VERSION) return null;
+  if (!Buffer.isBuffer(buf) || buf.length < 8) return null;
+  if (buf.toString("latin1", 0, 4) !== MOD_MAGIC) return null;
+  const version = buf.readUInt32LE(4);
+  if (buf.length !== /** @type {Record<number, number>} */ (MOD_SIZES)[version]) return null;
 
   const flags = buf.readUInt32LE(72);
   const wheel = flags & MOD_FLAG.WHEELSPEED ? buf.readFloatLE(16) : null;
@@ -101,6 +117,13 @@ export function parseModPacket(buf) {
   const fuelType = readString(buf, 88, 16);
   const vehicle = readString(buf, 104, 48);
 
+  /** @type {PartialFrame} */
+  const extra = {};
+  if (version >= 2) {
+    const ambient = buf.readFloatLE(152);
+    extra.ambientTemp = Number.isFinite(ambient) && ambient >= -200 ? ambient : null;
+  }
+
   return {
     speed: Math.abs(speedMs) * 3.6,
     rpm: buf.readFloatLE(24),
@@ -119,6 +142,7 @@ export function parseModPacket(buf) {
     engineRunning: running === 0 || running === 1 ? running === 1 : null,
     fuelType: fuelType || null,
     vehicle: vehicle || null,
+    ...extra,
     lamps,
   };
 }
@@ -148,6 +172,8 @@ export function parseModPacket(buf) {
  * @property {string} [gear]
  * @property {string} [fuelType]
  * @property {string} [vehicle]
+ * @property {number} [ambientTemp]  C; omitted = unknown (sentinel)
+ * @property {1|2} [version]         protocol version to encode (default 2)
  */
 
 /**
@@ -156,9 +182,10 @@ export function parseModPacket(buf) {
  * @returns {Buffer}
  */
 export function encodeModPacket(f = {}) {
-  const buf = Buffer.alloc(MOD_SIZE);
+  const version = f.version ?? MOD_VERSION;
+  const buf = Buffer.alloc(MOD_SIZES[version]);
   buf.write(MOD_MAGIC, 0, 4, "latin1");
-  buf.writeUInt32LE(MOD_VERSION, 4);
+  buf.writeUInt32LE(version, 4);
   buf.writeDoubleLE(f.odometer ?? -1, 8);
   let flags = 0;
   if (f.wheelSpeed !== undefined) {
@@ -188,6 +215,7 @@ export function encodeModPacket(f = {}) {
   buf.write(f.gear ?? "", 82, 5, "latin1");
   buf.write(f.fuelType ?? "", 88, 15, "latin1");
   buf.write(f.vehicle ?? "", 104, 47, "latin1");
+  if (version >= 2) buf.writeFloatLE(f.ambientTemp ?? MOD_AMBIENT_UNKNOWN, 152);
   return buf;
 }
 
