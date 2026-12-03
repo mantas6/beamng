@@ -1,0 +1,61 @@
+/*
+ * Toyota Avensis II (T25) style: its lighting model
+ * (js/dash/styles/avensis/lighting.js sets `needles-lit` / `marks-lit` and
+ * --needle-light / --mark-light 0..1 on the style's root): the baked glow of
+ * the lit print, needles and LCDs, and the LCD panels.
+ */
+.style-avensis.marks-lit .mark-glow,
+.style-avensis.marks-lit .lcd-halo,
+.style-avensis.needles-lit .needle-glow {
+  visibility: visible;
+}
+
+.style-avensis .mark-glow {
+  opacity: calc(var(--mark-light, 0) * 0.62);
+}
+
+.style-avensis .lcd-halo {
+  opacity: calc(var(--mark-light, 0) * 0.32);
+}
+
+.style-avensis .needle-glow {
+  opacity: calc(var(--needle-light, 0) * 0.85);
+}
+
+.style-avensis .lcd-halo {
+  visibility: hidden;
+}
+
+.style-avensis .lcd-bezel {
+  fill: #000;
+  stroke: #262626;
+  stroke-width: 1.5;
+}
+
+.style-avensis .lcd-ghost {
+  fill: var(--lcd-ghost);
+}
+
+.style-avensis .lcd-seg {
+  fill: var(--lcd-seg);
+}
+
+.style-avensis .lcd-text {
+  fill: var(--lcd-seg);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.style-avensis .lcd-degree {
+  fill: none;
+  stroke: var(--lcd-seg);
+}
+
+.style-avensis .lcd-speedo {
+  cursor: pointer; /* click or tap switches ODO / TRIP A */
+}
+
+/* Dead front: an unlit lamp shows nothing at all (and the low-fuel lamp leaves the printed pump alone). */
+.style-avensis .lamp-unlit {
+  visibility: hidden;
+}

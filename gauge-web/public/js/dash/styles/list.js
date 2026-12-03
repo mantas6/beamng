@@ -14,6 +14,7 @@
 /** @type {readonly StyleInfo[]} */
 export const STYLES = Object.freeze([
   Object.freeze({ id: "carina", label: "Toyota Carina E" }),
+  Object.freeze({ id: "avensis", label: "Toyota Avensis II (T25)" }),
 ]);
 
 export const STYLE_IDS = Object.freeze(STYLES.map((s) => s.id));

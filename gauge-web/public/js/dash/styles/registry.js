@@ -1,11 +1,12 @@
 // @ts-check
+import avensis from "./avensis/index.js";
 import carina from "./carina/index.js";
 import { DEFAULT_STYLE } from "./list.js";
 
 /** @typedef {import("./contract.js").DashStyle} DashStyle */
 
 /** Implementations of the styles in list.js (a test checks that the two agree). */
-const BUILT_IN = [carina];
+const BUILT_IN = [carina, avensis];
 
 export const BUILT_IN_IDS = Object.freeze(BUILT_IN.map((s) => s.id));
 

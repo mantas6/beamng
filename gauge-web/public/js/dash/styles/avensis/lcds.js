@@ -1,0 +1,153 @@
+// @ts-check
+import { bakeGlow } from "../../bake.js";
+import { createLcdField } from "../../lcd-panel.js";
+import { r3, svgEl } from "../../svg.js";
+import { LCD_BOXES } from "./faces.js";
+import { LIT } from "./palette.js";
+import { formatAmbient, formatOdometer, formatTrip } from "./readouts.js";
+
+/**
+ * The Avensis's LCD panels, drawn into a dial face under its needle: in the
+ * speedometer the outside temperature and the odometer or trip A, in the
+ * tachometer the clock. Back-lit amber with dark segments and faint unlit
+ * segments; their colours follow the lighting (dark without power). Pure
+ * formatting is in readouts.js.
+ */
+
+/** @typedef {import("../../dial.js").Dial} Dial */
+/** @typedef {import("./readouts.js").Readout} Readout */
+
+/**
+ * Shared gradient of the back-lit panels.
+ * @param {Element} defs
+ */
+export function createLcdDefs(defs) {
+  const g = svgEl("linearGradient", { id: "av-lcd", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  for (const [offset, color] of [[0, "var(--lcd-bg-edge)"], [0.35, "var(--lcd-bg)"], [0.7, "var(--lcd-bg)"], [1, "var(--lcd-bg-edge)"]]) {
+    svgEl("stop", { offset, style: `stop-color: ${color}` }, g);
+  }
+}
+
+/**
+ * The panel's bezel and lit window, and a halo image (baked later). Returns
+ * the window's box in the dial's units and the group to draw into.
+ * @param {Dial} dial @param {{ x: number, y: number, w: number, h: number }} frac  LCD_BOXES entry
+ * @param {string} cls
+ */
+function panel(dial, frac, cls) {
+  const R = dial.place.r;
+  const box = { x: frac.x * R, y: frac.y * R, w: frac.w * R, h: frac.h * R };
+  const layer = /** @type {Element} */ (dial.element.querySelector(":scope > .needle-layer"));
+  const g = svgEl("g", { class: `lcd ${cls}` }, dial.element);
+  dial.element.insertBefore(g, layer);
+  const m = 22;
+  const halo = svgEl("image", { class: "lcd-halo", x: r3(box.x - m), y: r3(box.y - m), width: r3(box.w + 2 * m), height: r3(box.h + 2 * m), preserveAspectRatio: "none" }, g);
+  svgEl("rect", { class: "lcd-bezel", x: r3(box.x - 4), y: r3(box.y - 4), width: r3(box.w + 8), height: r3(box.h + 8), rx: 6 }, g);
+  svgEl("rect", { x: r3(box.x), y: r3(box.y), width: r3(box.w), height: r3(box.h), rx: 3, fill: "url(#av-lcd)" }, g);
+  return { g, box, halo, margin: m };
+}
+
+/** @param {Element} parent @param {string} text @param {number} x @param {number} y @param {number} size @param {string} [anchor] */
+function label(parent, text, x, y, size, anchor = "start") {
+  const t = svgEl("text", { class: "lcd-text", x: r3(x), y: r3(y), "font-size": r3(size), "text-anchor": anchor }, parent);
+  t.textContent = text;
+  return t;
+}
+
+/**
+ * The speedometer LCD of one variant: OUTSIDE temperature on top, ODO or TRIP A below.
+ * @param {Dial} speedo
+ */
+export function createSpeedoLcd(speedo) {
+  const { g, box, halo, margin } = panel(speedo, LCD_BOXES.speedo, "lcd-speedo");
+  const { x, y, w, h } = box;
+  // Top line: "OUT / SIDE" stacked at the left, the temperature and deg C at the right
+  label(g, "OUT", x + 12, y + h * 0.15, h * 0.1);
+  label(g, "SIDE", x + 12, y + h * 0.27, h * 0.1);
+  const small = { w: h * 0.15, h: h * 0.26, t: h * 0.033, slant: 0.08 };
+  const pitch1 = small.w + h * 0.06;
+  const ambient = createLcdField(g, { x: x + w - h * 0.27 - 3 * pitch1, y: y + h * 0.06, cells: 3, pitch: pitch1, cell: small });
+  svgEl("circle", { class: "lcd-degree", cx: r3(x + w - h * 0.215), cy: r3(y + h * 0.1), r: r3(h * 0.025), "stroke-width": r3(h * 0.016) }, g);
+  label(g, "C", x + w - h * 0.19, y + h * 0.25, h * 0.17);
+  // Bottom line: the readout label above six large digits
+  const which = label(g, "ODO", x + 12, y + h * 0.47, h * 0.11);
+  const big = { w: h * 0.2, h: h * 0.36, t: h * 0.04, slant: 0.08 };
+  const pitch2 = big.w + h * 0.075;
+  const left = x + (w - (5 * pitch2 + big.w)) / 2;
+  const distance = createLcdField(g, { x: left, y: y + h * 0.54, cells: 6, pitch: pitch2, cell: big, points: [4] });
+  return { g, box, halo, margin, ambient, distance, which };
+}
+
+/**
+ * The tachometer LCD of one variant: the clock.
+ * @param {Dial} tach
+ */
+export function createTachLcd(tach) {
+  const { g, box, halo, margin } = panel(tach, LCD_BOXES.tach, "lcd-tach");
+  const cell = { w: box.h * 0.36, h: box.h * 0.62, t: box.h * 0.075, slant: 0.08 };
+  const pitch = cell.w + box.h * 0.17;
+  const width = 3 * pitch + cell.w;
+  const clock = createLcdField(g, { x: box.x + (box.w - width) / 2, y: box.y + box.h * 0.19, cells: 4, pitch, cell, colonAfter: 1 });
+  return { g, box, halo, margin, clock };
+}
+
+/**
+ * Bake the halo of lit panels once (one bitmap per panel size) and show it on every copy.
+ * @param {{ box: { w: number, h: number }, halo: Element, margin: number }[]} panels
+ */
+export async function bakeHalos(panels) {
+  /** @type {Map<string, Promise<string>>} */
+  const baked = new Map();
+  for (const p of panels) {
+    const key = `${p.box.w}x${p.box.h}`;
+    if (!baked.has(key)) {
+      const m = p.margin;
+      const markup = `<rect x="0" y="0" width="${r3(p.box.w)}" height="${r3(p.box.h)}" rx="3" fill="${LIT.lcdBg}"/>`;
+      baked.set(key, bakeGlow({ x: -m, y: -m, w: p.box.w + 2 * m, h: p.box.h + 2 * m }, markup, { scale: 0.6, blur: [4, 11] }));
+    }
+    p.halo.setAttribute("href", await /** @type {Promise<string>} */ (baked.get(key)));
+  }
+}
+
+/**
+ * Keeps the LCDs of every variant showing the current values; touches the
+ * DOM only when a shown value changes.
+ * @param {ReturnType<typeof createSpeedoLcd>[]} speedos
+ * @param {ReturnType<typeof createTachLcd>[]} tachs
+ */
+export function createLcdReadouts(speedos, tachs) {
+  /** @type {Readout} */
+  let readout = "odo";
+  /** @type {string|null} */
+  let distanceText = null;
+  let lastKey = NaN;
+  return {
+    get readout() {
+      return readout;
+    },
+    /** @param {Readout} r */
+    setReadout(r) {
+      if (r === readout) return;
+      readout = r;
+      lastKey = NaN;
+      for (const s of speedos) s.which.textContent = r === "odo" ? "ODO" : "TRIP A";
+    },
+    /** @param {number|null|undefined} celsius */
+    setAmbient(celsius) {
+      const text = formatAmbient(celsius);
+      for (const s of speedos) s.ambient.set(text);
+    },
+    /** Total and trip in km; formats only when the shown whole km or tenth changes. @param {number} total @param {number} trip */
+    setDistance(total, trip) {
+      const key = readout === "odo" ? Math.floor(total) : Math.floor(trip * 10 + 1e-6);
+      if (key === lastKey) return;
+      lastKey = key;
+      distanceText = readout === "odo" ? formatOdometer(total) : formatTrip(trip);
+      for (const s of speedos) s.distance.set(distanceText);
+    },
+    /** @param {string} digits  formatClock() */
+    setClock(digits) {
+      for (const t of tachs) t.clock.set(digits);
+    },
+  };
+}
