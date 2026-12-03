@@ -8,6 +8,8 @@ server receives telemetry from the game over UDP and streams it to any browser
 on the local network, so the cluster can run full-screen on a second device
 such as a laptop or tablet.
 
+![The petrol (8k) cluster at night, with the low beam, a turn signal and the ECONOMY lamp lit](docs/dashboard.png)
+
 > Status: the server, demo drive, debug page, settings dialog, OutGauge input
 > and the receiving side of the gauge-web mod work and are tested. **The mod
 > itself and the in-game steps below have not yet been verified inside the
@@ -23,6 +25,10 @@ install or build step.
 npm start             # node server/index.js, listens on 0.0.0.0:8500
 npm run demo          # same, with the built-in demo drive forced on
 ```
+
+On NixOS without Node.js installed, `nix run nixpkgs#nodejs -- server/index.js`
+(add `--demo` for the demo drive) does the same with flakes enabled;
+`nix-shell -p nodejs --run "node server/index.js"` works without them.
 
 On start the server prints the addresses to open, e.g.
 `http://192.168.1.50:8500/`. Open `http://<server-ip>:8500` in a browser on
@@ -125,7 +131,8 @@ OutGauge cannot provide:
 - the odometer (the browser adds up the distance instead)
 - the ignition state (only whether the engine runs)
 - the low beam, fog, check engine and low fuel lamps (shown as unknown; low
-  fuel is then derived from the fuel level), so `auto` illumination stays off
+  fuel is then derived from the fuel level), so `auto` illumination follows
+  the high beam only
 
 ## Using the dashboard
 
@@ -199,18 +206,23 @@ red band starts at about 121 °C (`TEMP_POINTS` in `needle-physics.js`).
 | Lamp | Where | Colour | From | OutGauge |
 | ---- | ----- | ------ | ---- | -------- |
 | Turn signals / hazards | either side of the temperature gauge | green | `signalL`, `signalR` (hazards blink both) | yes |
-| Low beam (lights on) | top-left corner | green | `lowBeam` | no |
-| High beam | top-left corner | blue | `highBeam` | yes |
 | Front fog | top-left corner | green | `fog` | no |
-| ABS | top-right corner | amber | `abs` | yes |
+| High beam | top-left corner | blue | `highBeam` | yes |
+| Low beam (lights on) | top-left corner | green | `lowBeam` | no |
 | Traction / stability control | top-right corner | amber | `tc` | yes |
+| ABS | top-right corner | amber | `abs` | yes |
+| Check engine | top-right corner | amber | `checkEngine` | no |
 | Oil pressure | bottom-left corner | red | `oil` | yes |
-| Parking brake | bottom-left corner | red | `handbrake` | yes |
 | Charge (battery) | bottom-left corner | red | `battery` | yes |
-| Check engine | left of the fuel gauge | amber | `checkEngine` | no |
-| Low fuel | right of the fuel gauge | amber | `lowFuel`, else derived from the fuel level | derived |
-| Glow plugs (6k only) | bottom-right corner | amber | **synthesised** | synthesised only with a known ignition, so not with OutGauge |
+| Parking brake | bottom-right corner | red | `handbrake` | yes |
+| Low fuel | bottom-right corner | amber | `lowFuel`, else derived from the fuel level | derived |
+| Glow plugs (6k only) | bottom-left corner, between oil and charge | amber | **synthesised** | synthesised only with a known ignition, so not with OutGauge |
 | ECONOMY (8k only) | on the tachometer | green | **synthesised** | yes |
+
+The lamps are grouped by what they mean: headlamps top left, system faults
+top right, the lamps that light from ignition-on until the engine runs bottom
+left, and the parking brake and low fuel bottom right; the red warnings sit
+in the two bottom corners.
 
 The mod and the demo report every lamp bit; lamps a car does not have arrive
 as unknown. Unknown lamps stay dark, except that an unknown low-fuel lamp is
@@ -235,12 +247,14 @@ about 65 ms (time constants), so blinking indicators have soft edges.
 ### Illumination
 
 `display.illumination` is `auto` (default), `on` or `off`. In `auto` the
-dash is lit when the low or high beam is on; sources that cannot report the
-headlamps (OutGauge) leave it unlit. Like the real panel lights it needs power:
+dash is lit when the low or high beam is on; OutGauge reports only the high
+beam, so with it the dash lights only with the high beam. Like the real panel lights it needs power:
 with the ignition off or no signal it goes dark unless the setting is `on`.
-Lit, the room goes dark, the print is back-lit in a soft green-white, the
-needles glow orange-red, the red zones stay red and the counters are lit. The
-change fades over a few hundred milliseconds.
+Lit, the room goes dark, the print is back-lit in a soft green-white glow, the
+needles glow like lit orange plastic (brightest at the hub), the red zones
+stay red and the counters are lit. The change fades over a few hundred
+milliseconds. The glow is drawn once into bitmaps when the page loads, so it
+costs nothing while the needles move.
 
 ### Status line
 
@@ -402,6 +416,11 @@ start, a blip, a speed step, an upshift, ignition off while rolling, the stop
 and an ignition-unknown (OutGauge-like) stretch. Add `variant=6k` or `8k` to
 pick the dial. It does not change the stored distances.
 
+The print uses Helvetica Neue (on a Mac) or a metric-compatible clone such
+as Arial, Liberation Sans, Nimbus Sans or TeX Gyre Heros; no font files are
+shipped. The dial numerals are fitted to these metrics, so with any other
+sans-serif they are narrowed slightly instead of running into the ticks.
+
 ### Code overview
 
 - `server/`: `index.js` (start-up, CLI), `http.js` (static files, API, event
@@ -420,7 +439,8 @@ pick the dial. It does not change the stored distances.
   synthesised lamps, bulb fading and illumination), `odometer.js` (pure drum
   maths and distance bookkeeping), `script.js` (the `?script=1` sequence),
   `dial.js`, `needle.js`, `counters.js`, `icons.js` (the pictograms) and
-  `lamp-panel.js` (SVG rendering), `motion.js` (feeds frames through the
+  `lamp-panel.js` (SVG rendering), `bake.js` (static effects pre-composed into
+  bitmaps: the daylight and grain on the faces, the night glow), `motion.js` (feeds frames through the
   needle and gauge physics), `palette.js` (day and night colours as CSS custom
   properties), `status-line.js` (connection status and DEMO tag),
   `controls.js` (auto-hiding controls, key guard), `screen.js` (fullscreen,
