@@ -270,11 +270,12 @@ about 65 ms (time constants), so blinking indicators have soft edges.
 dash is lit when the low or high beam is on; OutGauge reports only the high
 beam, so with it the dash lights only with the high beam. Like the real panel lights it needs power:
 with the ignition off or no signal it goes dark unless the setting is `on`.
-Lit, the room goes dark, the print is back-lit in a soft green-white glow, the
-needles glow like lit orange plastic (brightest at the hub), the red zones
-stay red and the counters are lit. The change fades over a few hundred
-milliseconds. The glow is drawn once into bitmaps when the page loads, so it
-costs nothing while the needles move.
+Lit, the room goes dark, the print is back-lit in a green-tinted white and
+stays sharp with only a faint glow under it, the needles glow like lit
+orange plastic (a little more, brightest at the hub), the red zones stay red
+and the counters are lit. The change fades over a few hundred milliseconds.
+The glow is drawn once into bitmaps when the page loads, so it costs nothing
+while the needles move; its strength is `GLOW` in the style's `lighting.js`.
 
 ### Toyota Avensis II (T25) style
 
@@ -563,7 +564,7 @@ sans-serif they are narrowed slightly instead of running into the ticks.
   - `carina/`: `index.js` (builds the cluster), `layout.js` (dial centres
     and slots), `faces.js` (dial and small gauge faces of both variants),
     `lamps.js` (lamp placement), `palette.js` (day and night colours),
-    `lighting.js` (day / night blend and baked glow), `tuning.js` (needle
+    `lighting.js` (day / night blend; glow strength), `tuning.js` (needle
     and thermal gauge tuning, temperature scale);
   - `avensis/`: `index.js` (builds the cluster), `layout.js` (dial and
     gauge centres from the real cluster's proportions, lamp cells),

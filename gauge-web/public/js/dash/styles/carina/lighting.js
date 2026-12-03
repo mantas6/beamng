@@ -4,11 +4,26 @@ import { mixPalette } from "../../palette.js";
 import { DAY, NIGHT } from "./palette.js";
 
 /**
+ * Strength of the baked night glow (index.js bakes it, css/styles/carina.css
+ * shows it): `opacity` at full illumination, `blur` the merged Gaussian blurs
+ * as fractions of the face radius. The back-lit print stays crisp above it:
+ * one wide, faint blur only lifts the black face round the numerals, ticks,
+ * legends and pictograms, and the green tint is in the print's own colour
+ * (palette.js NIGHT). The lit orange needles glow a little more. Warning
+ * lamps have their own glow (lamp-panel.js).
+ */
+export const GLOW = Object.freeze({
+  marks: Object.freeze({ opacity: 0.13, blur: Object.freeze([0.03]) }),
+  needles: Object.freeze({ opacity: 0.4, blur: Object.freeze([0.007, 0.021]) }),
+});
+
+/**
  * The Carina's lighting model. Unlit (day) it shows the DAY palette and the
  * daylight on the faces; illuminated (night) it blends to the NIGHT palette
  * and shows the baked night glow, over a short incandescent fade. The
  * classes `lit` / `dark` and `--illum` (0..1) on the style's root drive the
- * baked layers (css/styles/carina.css). Idle once settled.
+ * baked layers (css/styles/carina.css), whose strengths GLOW sets as
+ * `--mark-glow` and `--needle-glow`. Idle once settled.
  * @param {SVGElement} root  the style's root group
  * @param {(vars: Record<string, string>) => void} setVars
  */
@@ -20,6 +35,8 @@ export function createLighting(root, setVars) {
     root.classList.toggle("dark", level < 1);
   }
 
+  root.style.setProperty("--mark-glow", String(GLOW.marks.opacity));
+  root.style.setProperty("--needle-glow", String(GLOW.needles.opacity));
   setVars(DAY);
   setIllum(0);
 

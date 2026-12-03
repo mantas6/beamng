@@ -7,6 +7,7 @@ import {
 import { mixPalette, parseColor } from "../public/js/dash/palette.js";
 import { endStopAngle, generateTicks, needleAngle, polar, restAngle, scaleDirection } from "../public/js/dash/geometry.js";
 import { SECTOR, SMALL_GAUGES, TEMP_RED } from "../public/js/dash/styles/carina/faces.js";
+import { GLOW } from "../public/js/dash/styles/carina/lighting.js";
 import { DAY, NIGHT } from "../public/js/dash/styles/carina/palette.js";
 import { TEMP_POINTS, THERMAL } from "../public/js/dash/styles/carina/tuning.js";
 
@@ -243,5 +244,18 @@ describe("palettes", () => {
     same(mixPalette(DAY, NIGHT, 1).mark, NIGHT.mark);
     const [r0] = parseColor(DAY.panel), [r1] = parseColor(NIGHT.panel), [rh] = parseColor(half.panel);
     assert.ok(Math.abs(rh - (r0 + r1) / 2) <= 0.5);
+  });
+
+  it("back-lights the night print in a green-tinted white, crisp with only a faint glow", () => {
+    for (const k of ["mark", "drumDigit", "tenthsBg"]) {
+      const [r, g, b] = parseColor(NIGHT[k]);
+      assert.ok(g > b && b > r, `${k}: green leads, a cool tint`);
+      assert.ok(r >= 0.75 * g && g - r <= 60, `${k}: still a white, not a green display`);
+    }
+    assert.ok(GLOW.marks.opacity > 0 && GLOW.marks.opacity <= 0.2, "barely visible");
+    for (const b of GLOW.marks.blur) assert.ok(b >= 0.02, "no tight blur hugging the print");
+    assert.ok(GLOW.needles.opacity > GLOW.marks.opacity && GLOW.needles.opacity <= 0.5);
+    // The needle bitmap leaves R * 0.049 round the needle (needle.js).
+    for (const b of GLOW.needles.blur) assert.ok(b > 0 && b <= 0.021);
   });
 });

@@ -11,7 +11,7 @@ import { svgEl } from "../../svg.js";
 import { SMALL_GAUGES, VARIANTS } from "./faces.js";
 import { lampPlaces } from "./lamps.js";
 import { DIALS, LAYOUT, SLOTS } from "./layout.js";
-import { createLighting } from "./lighting.js";
+import { GLOW, createLighting } from "./lighting.js";
 import { NIGHT } from "./palette.js";
 import { TEMP_POINTS, THERMAL, TUNING } from "./tuning.js";
 
@@ -68,7 +68,8 @@ export default {
     /** Night glow of every face and needle, baked once in the lit colours; until it is ready the dash is lit without it. */
     const glowColours = { mark: NIGHT.mark, red: NIGHT.red, needle: NIGHT.needle, font: NIGHT.font };
     const bakeStart = performance.now();
-    const ready = Promise.allSettled([...allViews.flatMap((v) => [v.tach, v.speedo]), gauges.fuel, gauges.temp].map((d) => d.bakeGlow(glowColours)))
+    const spread = { marks: GLOW.marks.blur, needle: GLOW.needles.blur };
+    const ready = Promise.allSettled([...allViews.flatMap((v) => [v.tach, v.speedo]), gauges.fuel, gauges.temp].map((d) => d.bakeGlow(glowColours, spread)))
       .then((results) => {
         const failed = results.find((r) => r.status === "rejected");
         if (failed) console.warn("night glow unavailable:", /** @type {PromiseRejectedResult} */ (failed).reason);

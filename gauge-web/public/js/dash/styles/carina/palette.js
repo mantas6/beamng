@@ -52,9 +52,10 @@ export const DAY = Object.freeze({
 });
 
 /**
- * Illuminated night look: the room is dark, the print is back-lit with a soft
- * green-white glow, the needles glow orange-red, the red zone stays red and
- * unlit areas of the faces are nearly black.
+ * Illuminated night look: the room is dark, the print is back-lit in a
+ * green-tinted white (crisp, with only a faint glow, see lighting.js GLOW),
+ * the needles glow orange-red, the red zone stays red and unlit areas of the
+ * faces are nearly black.
  */
 /** @type {Readonly<Palette>} */
 export const NIGHT = Object.freeze({
@@ -64,7 +65,7 @@ export const NIGHT = Object.freeze({
   faceEdge: "#020302",
   faceShade: "rgba(0, 0, 0, 0.8)",
   rimLight: "#0c0c0c",
-  mark: "#dcfbe6",
+  mark: "#ccfada",
   red: "#ff3a24",
   needle: "#ff6a1e",
   needleRoot: "#ffa868",
@@ -77,8 +78,8 @@ export const NIGHT = Object.freeze({
   hubGreyDark: "#0a0a0a",
   pin: "#111111",
   windowLip: "#101010",
-  drumDigit: "#d6f7e1",
-  tenthsBg: "#c9e8d3",
+  drumDigit: "#c7f6d5",
+  tenthsBg: "#bbe7c8",
   tenthsDigit: "#050505",
   lampRedUnlit: "#090403",
   lampAmberUnlit: "#090703",
