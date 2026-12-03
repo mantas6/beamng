@@ -88,9 +88,6 @@ export const ICONS = {
     svgEl("path", { d: [-20, 0, 20].map((y) => `M-7,${y}L-44,${y + 12}`).join(""), ...line(5.5) }, g);
     svgEl("path", { d: "M-24,-38C-14,-26 -34,-13 -24,0C-14,13 -34,26 -24,38", ...line(5) }, g);
   },
-  parkingBrake(g) {
-    ringed(g, "P", 36);
-  },
   abs(g) {
     ringed(g, "ABS", 20);
   },

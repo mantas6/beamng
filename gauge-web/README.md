@@ -240,7 +240,7 @@ passes the red mark at about 125 °C and reaches H at about 128 °C
 | Check engine | top-right corner | amber | `checkEngine` | no |
 | Oil pressure | bottom-left corner | red | `oil` | yes |
 | Charge (battery) | bottom-left corner | red | `battery` | yes |
-| Parking brake | bottom-right corner | red | `handbrake` | yes |
+| Brake (parking brake) | bottom-right corner | red | `handbrake` | yes |
 | Low fuel | bottom-right corner | amber | `lowFuel`, else derived from the fuel level | derived |
 | Glow plugs (6k only) | bottom-left corner, between oil and charge | amber | **synthesised** | synthesised only with a known ignition, so not with OutGauge |
 

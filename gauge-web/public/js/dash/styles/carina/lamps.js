@@ -38,8 +38,8 @@ export const LAMP_DEFS = Object.freeze([
   { id: "oil", icon: "oil", color: "red", slot: ["bottomLeft", 0] },
   { id: "glow", icon: "glow", color: "amber", slot: ["bottomLeft", 1], only: "6k" },
   { id: "battery", icon: "battery", color: "red", slot: ["bottomLeft", 2] },
-  // Parking brake and low fuel, bottom right
-  { id: "handbrake", icon: "parkingBrake", color: "red", slot: ["bottomRight", 0] },
+  // Brake warning (parking brake) and low fuel, bottom right
+  { id: "handbrake", icon: "brake", color: "red", slot: ["bottomRight", 0] },
   { id: "lowFuel", icon: "fuel", color: "amber", slot: ["bottomRight", 2] },
 ]);
 
