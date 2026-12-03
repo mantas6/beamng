@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { LAMP_DEFS, LAMP_IDS } from "../public/js/dash/lamps.js";
 import { DIALS, SLOTS, STAGE } from "../public/js/dash/layout.js";
 import { parseParams } from "../public/js/dash/params.js";
 
-const circles = [SLOTS.temp, SLOTS.fuel, ...Object.values(SLOTS.signals)];
-const rects = [...Object.values(SLOTS.lamps), ...Object.values(SLOTS.strips)];
+const circles = [
+  SLOTS.temp, SLOTS.fuel, ...Object.values(SLOTS.signals), ...Object.values(SLOTS.besideFuel), ...Object.values(SLOTS.lamps).flat(),
+];
+const rects = Object.values(SLOTS.strips);
 
 /** Shortest distance from a circle centre to a rect. */
 function distToRect(c, r) {
@@ -26,8 +29,8 @@ describe("layout", () => {
     for (const c of circles) {
       assert.ok(c.cx - c.r >= 0 && c.cx + c.r <= STAGE.width && c.cy - c.r >= 0 && c.cy + c.r <= STAGE.height);
       for (const d of Object.values(DIALS)) assert.ok(Math.hypot(c.cx - d.cx, c.cy - d.cy) > c.r + d.r + 5);
-      for (const o of circles) if (o !== c) assert.ok(Math.hypot(c.cx - o.cx, c.cy - o.cy) > c.r + o.r);
-      for (const r of rects) assert.ok(distToRect(c, r) > c.r);
+      for (const o of circles) if (o !== c) assert.ok(Math.hypot(c.cx - o.cx, c.cy - o.cy) > c.r + o.r, JSON.stringify([c, o]));
+      for (const r of rects) assert.ok(distToRect(c, r) > c.r, JSON.stringify([c, r]));
     }
     for (const r of rects) {
       assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= STAGE.width && r.y + r.h <= STAGE.height);
@@ -37,6 +40,22 @@ describe("layout", () => {
         const apart = r.x + r.w <= o.x || o.x + o.w <= r.x || r.y + r.h <= o.y || o.y + o.h <= r.y;
         assert.ok(apart, `${JSON.stringify(r)} overlaps ${JSON.stringify(o)}`);
       }
+    }
+  });
+
+  it("is mirror-symmetric about the vertical centre line", () => {
+    const mirrored = (c) => circles.some((o) => o.r === c.r && Math.abs(o.cx - (STAGE.width - c.cx)) < 1e-9 && o.cy === c.cy);
+    for (const c of circles) assert.ok(mirrored(c), JSON.stringify(c));
+  });
+
+  it("gives every lamp its own slot", () => {
+    const used = new Set();
+    for (const l of LAMP_DEFS) {
+      const [group, key] = l.slot;
+      const place = (SLOTS[group] ?? SLOTS.lamps[group])?.[key];
+      assert.ok(place && Number.isFinite(place.cx), l.id);
+      assert.ok(!used.has(place), `${l.id} shares a slot`);
+      used.add(place);
     }
   });
 });
@@ -60,5 +79,25 @@ describe("page params", () => {
     assert.equal(p.maxRpm, null);
     assert.equal(p.fuelType, null);
     assert.equal(parseParams("?maxRpm=4800&fuelType=diesel").maxRpm, 4800);
+    const d = parseParams("?static=1");
+    assert.equal(d.fuel, null);
+    assert.equal(d.temp, null);
+    assert.equal(d.ignition, null);
+    assert.deepEqual(d.lamps, []);
+    assert.equal(d.night, false);
+  });
+
+  it("parses gauges, ignition, lamps and night", () => {
+    const p = parseParams("?fuel=0.25&temp=92&ignition=0&lamps=oil,%20handbrake,bogus&night=1");
+    assert.equal(p.fuel, 0.25);
+    assert.equal(p.temp, 92);
+    assert.equal(p.ignition, 0);
+    assert.deepEqual(p.lamps, ["oil", "handbrake"]);
+    assert.equal(p.night, true);
+    assert.equal(parseParams("?fuel=7").fuel, 1);
+    assert.equal(parseParams("?ignition=5").ignition, null);
+    assert.deepEqual(parseParams("?lamps=all").lamps, [...LAMP_IDS]);
+    assert.deepEqual(parseParams("?economy=1").lamps, ["economy"]);
+    assert.equal(parseParams("?lamps=economy").economy, true);
   });
 });

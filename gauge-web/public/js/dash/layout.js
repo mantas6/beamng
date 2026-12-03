@@ -4,12 +4,12 @@
  * the viewport. The two main dials are as large as the stage height allows;
  * everything else lives in the reserved slots between and around them.
  *
- *   +--[lamps.topLeft]-[strip]--(sigL)--( temp )--(sigR)--[strip]-[lamps.topRight]--+
- *   |            ____                                      ____                      |
- *   |          /      \                                  /      \                    |
- *   |         |  tach  |                                |  speedo |                  |
- *   |          \______/                                  \______/                    |
- *   +--[lamps.bottomLeft]-[strip]-----( fuel )-----[strip]-[lamps.bottomRight]-------+
+ *   +-lamps.topLeft-[strip]--(sigL)--( temp )--(sigR)--[strip]-lamps.topRight-+
+ *   |            ____                                    ____                 |
+ *   |          /      \                                /      \               |
+ *   |         |  tach  |                              |  speedo |             |
+ *   |          \______/                                \______/               |
+ *   +-lamps.bottomLeft-[strip]-(lamp)-( fuel )-(lamp)-[strip]-lamps.bottomRight+
  */
 
 /** @typedef {{ cx: number, cy: number, r: number }} Circle */
@@ -26,9 +26,18 @@ export const DIALS = Object.freeze({
   speedo: Object.freeze({ cx: 1200, cy: 500, r: DIAL_RADIUS }),
 });
 
+/** Radius of a warning-lamp cell (the pictogram fills most of it). */
+export const LAMP_R = 36;
+
+/** Three lamp cells on a diagonal across a stage corner, following the dial's curve. */
+const corner = (/** @type {number} */ sx, /** @type {number} */ sy) =>
+  Object.freeze([[48, 170], [109, 109], [170, 48]].map(([x, y]) =>
+    Object.freeze({ cx: sx < 0 ? STAGE.width - x : x, cy: sy < 0 ? STAGE.height - y : y, r: LAMP_R })));
+
 /**
- * Areas reserved for later parts of the cluster. Nothing is drawn here by the
- * main dials. Circles are the outer edge of the item; rects are free areas.
+ * Areas reserved for the small gauges, lamps and later parts of the cluster.
+ * Nothing is drawn here by the main dials. Circles are the outer edge of the
+ * item; rects are free areas.
  */
 export const SLOTS = Object.freeze({
   /** Small gauges in the gaps above and below where the dials meet. */
@@ -39,18 +48,23 @@ export const SLOTS = Object.freeze({
     left: Object.freeze({ cx: 640, cy: 60, r: 38 }),
     right: Object.freeze({ cx: 960, cy: 60, r: 38 }),
   }),
-  /** Warning-lamp clusters in the four corners. */
-  lamps: Object.freeze({
-    topLeft: Object.freeze({ x: 12, y: 12, w: 150, h: 150 }),
-    topRight: Object.freeze({ x: 1438, y: 12, w: 150, h: 150 }),
-    bottomLeft: Object.freeze({ x: 12, y: 838, w: 150, h: 150 }),
-    bottomRight: Object.freeze({ x: 1438, y: 838, w: 150, h: 150 }),
+  /** Lamps flanking the fuel gauge, mirroring the turn signals. */
+  besideFuel: Object.freeze({
+    left: Object.freeze({ cx: 640, cy: 940, r: 38 }),
+    right: Object.freeze({ cx: 960, cy: 940, r: 38 }),
   }),
-  /** Narrow strips along the top and bottom edges, next to the corner areas. */
+  /** Warning-lamp cells in the four corners, listed from the side edge to the top/bottom edge. */
+  lamps: Object.freeze({
+    topLeft: corner(1, 1),
+    topRight: corner(-1, 1),
+    bottomLeft: corner(1, -1),
+    bottomRight: corner(-1, -1),
+  }),
+  /** Narrow strips along the top and bottom edges, between the corner lamps and the centre. */
   strips: Object.freeze({
-    topLeft: Object.freeze({ x: 172, y: 10, w: 420, h: 58 }),
-    topRight: Object.freeze({ x: 1008, y: 10, w: 420, h: 58 }),
-    bottomLeft: Object.freeze({ x: 172, y: 932, w: 420, h: 58 }),
-    bottomRight: Object.freeze({ x: 1008, y: 932, w: 420, h: 58 }),
+    topLeft: Object.freeze({ x: 216, y: 10, w: 376, h: 58 }),
+    topRight: Object.freeze({ x: 1008, y: 10, w: 376, h: 58 }),
+    bottomLeft: Object.freeze({ x: 216, y: 932, w: 376, h: 58 }),
+    bottomRight: Object.freeze({ x: 1008, y: 932, w: 376, h: 58 }),
   }),
 });

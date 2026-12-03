@@ -35,10 +35,11 @@ export function createNeedle(parent, scale, shape, R) {
   const d = needlePath(shape, R);
   /** @type {Element[]} */
   const rotors = [];
+  const k = Math.min(1, R / 300); // shorter shadows on the small gauges
   for (const s of SHADOWS) {
-    const offset = svgEl("g", { class: "needle-shadow", transform: `translate(${s.dx} ${s.dy})`, opacity: s.opacity }, parent);
+    const offset = svgEl("g", { class: "needle-shadow", transform: `translate(${s.dx * k} ${s.dy * k})`, opacity: s.opacity }, parent);
     const rot = svgEl("g", {}, offset);
-    svgEl("path", { d, "stroke-width": s.widen }, rot);
+    svgEl("path", { d, "stroke-width": s.widen * k }, rot);
     rotors.push(rot);
   }
   const rot = svgEl("g", { class: "needle" }, parent);

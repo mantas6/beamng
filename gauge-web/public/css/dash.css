@@ -55,6 +55,20 @@ body {
 .legend {
   fill: var(--mark);
   text-anchor: middle;
+  /* Night back-lighting halo (transparent by day) */
+  stroke: var(--mark-halo);
+  stroke-width: 0.05em;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.tick-halo {
+  stroke: var(--mark-halo);
+  fill: none;
+}
+
+.face-icon {
+  color: var(--mark);
 }
 
 .numeral {
@@ -77,6 +91,10 @@ body {
 /* Needles */
 .needle-body {
   fill: var(--needle);
+  stroke: var(--needle-halo);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 .needle-facet {
@@ -137,16 +155,42 @@ body {
   fill: var(--lamp-green-off);
 }
 
-.lamp-green.on .lamp-lens {
+.lamp-green .lamp-lens-lit {
   fill: var(--lamp-green-on);
 }
 
-.lamp-glow {
-  display: none;
+/* Warning lamps: dead-front pictograms, lit layer with glow */
+.lamp-red {
+  --lamp-on: var(--lamp-red);
+  --lamp-unlit: var(--lamp-red-unlit);
 }
 
-.lamp.on .lamp-glow {
-  display: inline;
+.lamp-amber {
+  --lamp-on: var(--lamp-amber);
+  --lamp-unlit: var(--lamp-amber-unlit);
+}
+
+.lamp-green {
+  --lamp-on: var(--lamp-green);
+  --lamp-unlit: var(--lamp-green-unlit);
+}
+
+.lamp-blue {
+  --lamp-on: var(--lamp-blue);
+  --lamp-unlit: var(--lamp-blue-unlit);
+}
+
+.lamp-unlit {
+  color: var(--lamp-unlit);
+}
+
+.lamp-core,
+.lamp-bloom {
+  color: var(--lamp-on);
+}
+
+.lamp-bloom {
+  opacity: 0.85;
 }
 
 /* ?slots=1 overlay */

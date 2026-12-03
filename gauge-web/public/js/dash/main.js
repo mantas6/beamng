@@ -1,15 +1,19 @@
 // @ts-check
 import { connectStream } from "../stream.js";
 import { createCounter } from "./counters.js";
-import { createDefs, renderVariant } from "./dial.js";
+import { createDefs, renderDial, renderVariant } from "./dial.js";
+import { createIconDefs } from "./icons.js";
+import { createBulbs, createLampDefs, createLampPanel } from "./lamp-panel.js";
+import { ILLUMINATION_FADE, LAMP_IDS, bulbStep, illuminationWanted, initialLampMemory, resolveLamps } from "./lamps.js";
 import { DIALS, SLOTS, STAGE } from "./layout.js";
-import { createNeedleMotion } from "./motion.js";
+import { createGaugeMotion, createNeedleMotion } from "./motion.js";
+import { gaugeInputs, needleInputs } from "./needle-physics.js";
 import { createDistanceTracker, drumPositions } from "./odometer.js";
-import { DAY, applyPalette } from "./palette.js";
+import { DAY, NIGHT, applyPalette, mixPalette } from "./palette.js";
 import { parseParams } from "./params.js";
 import { scriptFrame } from "./script.js";
 import { svgEl } from "./svg.js";
-import { VARIANTS, chooseVariant, createVariantSelector } from "./variants.js";
+import { SMALL_GAUGES, VARIANTS, chooseVariant, createVariantSelector } from "./variants.js";
 
 /** A variant that was just hidden keeps being painted while it fades out (CSS: 0.4 s). */
 const FADE_MS = 450;
@@ -25,6 +29,8 @@ applyPalette(svg, DAY);
 
 const defs = svgEl("defs", {}, svg);
 createDefs(defs);
+createIconDefs(defs);
+createLampDefs(defs);
 svgEl("rect", { class: "panel", width: STAGE.width, height: STAGE.height }, svg);
 const dialLayer = svgEl("g", { class: "dials" }, svg);
 /** Layer for the small gauges and lamps in the reserved slots. */
@@ -41,6 +47,42 @@ const counters = allViews.map((v) => ({
   trip: createCounter(v.speedo.windows.trip),
 }));
 
+/** Small gauges: the slot is the outer edge of the rim, which sits 6 units outside the face. */
+const faceIn = (/** @type {{ cx: number, cy: number, r: number }} */ slot) => ({ cx: slot.cx, cy: slot.cy, r: slot.r - 7 });
+const gauges = {
+  fuel: renderDial(slotLayer, defs, SMALL_GAUGES.fuel, faceIn(SLOTS.fuel), "fuel"),
+  temp: renderDial(slotLayer, defs, SMALL_GAUGES.temp, faceIn(SLOTS.temp), "temp"),
+};
+const panel = createLampPanel(slotLayer, SLOTS);
+/** Every lamp, ECONOMY (on the 8k tachometer face) included, fades like a bulb. */
+const bulbs = createBulbs(Object.fromEntries(LAMP_IDS.map((id) => [
+  id,
+  id === "economy" ? (/** @type {number} */ level) => allViews.forEach((v) => v.tach.setLamp("economy", level)) : (/** @type {number} */ level) => panel.set(id, level),
+])));
+
+/** Dash illumination: blends the DAY and NIGHT palettes over a short incandescent fade; idle once settled. */
+const illumination = {
+  level: 0,
+  on: false,
+  /** @type {number|null} */
+  last: null,
+  /** @param {number} now ms */
+  render(now) {
+    const dt = this.last === null ? 0 : now - this.last;
+    this.last = now;
+    const target = this.on ? 1 : 0;
+    if (this.level === target) return;
+    this.level = bulbStep(this.level, this.on, dt, ILLUMINATION_FADE);
+    applyPalette(svg, mixPalette(DAY, NIGHT, this.level));
+  },
+  /** @param {boolean} on */
+  snap(on) {
+    this.on = on;
+    this.level = on ? 1 : 0;
+    applyPalette(svg, on ? NIGHT : DAY);
+  },
+};
+
 /** @type {"6k"|"8k"|null} */
 let shown = null;
 /** @type {Record<string, number>} */
@@ -51,6 +93,7 @@ function show(name) {
   if (shown) hiddenAt[shown] = performance.now();
   shown = name;
   for (const v of allViews) v.group.classList.toggle("active", v.name === name);
+  panel.setVariant(name);
 }
 /** Whether a variant is visible (active or still fading out) at `now`. */
 const painted = (/** @type {string} */ name, /** @type {number} */ now) => name === shown || now - (hiddenAt[name] ?? -Infinity) < FADE_MS;
@@ -59,7 +102,7 @@ if (params.slots) drawSlotOutlines();
 
 // Handle for later steps and for poking at the page from the console.
 /** @type {Record<string, unknown>} */
-const handle = { views, show, slotLayer, svg, params };
+const handle = { views, gauges, panel, bulbs, illumination, show, slotLayer, svg, params };
 Object.assign(window, { gaugeWeb: handle });
 
 addEventListener("keydown", (e) => {
@@ -94,16 +137,29 @@ else runLive();
 function runStatic() {
   svg.classList.add("instant");
   show(chooseVariant(params.variant, params.maxRpm, params.fuelType));
+  const frame = {
+    source: params.rest ? null : "static",
+    ignition: params.ignition,
+    rpm: params.rpm,
+    speed: params.speed,
+    fuel: params.fuel ?? NaN,
+    waterTemp: params.temp ?? NaN,
+  };
+  const needles = needleInputs(frame);
   for (const v of allViews) {
-    if (params.rest) {
-      v.tach.needle.rest();
-      v.speedo.needle.rest();
-    } else {
-      v.tach.needle.setValue(params.rpm);
-      v.speedo.needle.setValue(params.speed);
-    }
-    v.tach.setLamp("economy", params.economy);
+    if (needles.rpm === null) v.tach.needle.rest();
+    else v.tach.needle.setValue(needles.rpm);
+    if (needles.speed === null) v.speedo.needle.rest();
+    else v.speedo.needle.setValue(needles.speed);
   }
+  const small = gaugeInputs(frame);
+  for (const kind of /** @type {const} */ (["fuel", "temp"])) {
+    const value = small[kind];
+    if (value === null) gauges[kind].needle.rest();
+    else gauges[kind].needle.setValue(value);
+  }
+  bulbs.snap(Object.fromEntries(params.lamps.map((id) => [id, true])));
+  illumination.snap(params.night);
   for (const c of counters) {
     c.total.set(drumPositions(params.odometer, 6, 1));
     c.trip.set(drumPositions(params.trip, 4, 0.1));
@@ -114,10 +170,16 @@ function runLive() {
   const selector = createVariantSelector(params.variant);
   show(selector.current);
   const motion = createNeedleMotion(allViews);
+  const gaugeMotion = createGaugeMotion(gauges);
+  let lampMemory = initialLampMemory();
+  /** @type {string} */
+  let illuminationSetting = "auto";
+  /** @type {any} */
+  let lastFrame = null;
   // The scripted sequence must not touch the stored distances.
   const persist = !params.script;
   const tracker = createDistanceTracker(persist ? { total: store.get(STORE_TOTAL), trip: store.get(STORE_TRIP) } : {});
-  Object.assign(handle, { motion, tracker });
+  Object.assign(handle, { motion, gaugeMotion, tracker });
 
   const save = () => {
     if (!persist || !tracker.takeChanged()) return;
@@ -141,8 +203,14 @@ function runLive() {
   function onFrame(f) {
     const now = performance.now();
     motion.setFrame(f, now);
+    gaugeMotion.setFrame(f, now);
     tracker.update(f, now);
     if (f) show(selector.update(f));
+    const resolved = resolveLamps(f, shown ?? "8k", now, lampMemory);
+    lampMemory = resolved.memory;
+    bulbs.setStates(resolved.lamps);
+    lastFrame = f;
+    illumination.on = illuminationWanted(illuminationSetting, f);
   }
 
   if (params.script) {
@@ -152,8 +220,12 @@ function runLive() {
     connectStream({
       onFrame,
       onSettings(s) {
-        const variant = /** @type {any} */ (s)?.display?.variant;
-        if (variant) show(selector.setSetting(variant));
+        const display = /** @type {any} */ (s)?.display;
+        if (display?.variant) show(selector.setSetting(display.variant));
+        if (display?.illumination) {
+          illuminationSetting = display.illumination;
+          illumination.on = illuminationWanted(illuminationSetting, lastFrame);
+        }
       },
       onState(state) {
         if (state !== "open") onFrame(null);
@@ -165,6 +237,9 @@ function runLive() {
   function tick(now) {
     const isPainted = (/** @type {string} */ name) => painted(name, now);
     motion.render(now, isPainted);
+    gaugeMotion.render(now);
+    bulbs.render(now);
+    illumination.render(now);
     const pos = tracker.positions(now);
     for (const c of counters) {
       if (!isPainted(c.name)) continue;
@@ -187,6 +262,7 @@ function drawSlotOutlines() {
   circle(SLOTS.temp);
   circle(SLOTS.fuel);
   Object.values(SLOTS.signals).forEach(circle);
-  Object.values(SLOTS.lamps).forEach(rect);
+  Object.values(SLOTS.besideFuel).forEach(circle);
+  Object.values(SLOTS.lamps).flat().forEach(circle);
   Object.values(SLOTS.strips).forEach(rect);
 }

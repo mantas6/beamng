@@ -44,12 +44,20 @@
  * @property {number} h
  * @property {string} cls          CSS class giving the lit colour
  *
+ * @typedef {object} FaceIconDef
+ * A pictogram printed on the face (see icons.js).
+ * @property {string} icon
+ * @property {number} x            centre
+ * @property {number} y            centre
+ * @property {number} size         width of the 100-unit icon box
+ *
  * @typedef {object} DialConfig
  * @property {string} id
- * @property {"tach"|"speedo"} kind
+ * @property {"tach"|"speedo"|"fuel"|"temp"} kind
  * @property {Scale} scale
  * @property {TickClass[]} ticks   longest first
- * @property {NumeralDef} numerals
+ * @property {NumeralDef|null} numerals
+ * @property {FaceIconDef[]} [icons]
  * @property {LegendDef[]} legends
  * @property {ZoneDef[]} zones
  * @property {WindowDef[]} windows
@@ -139,6 +147,49 @@ export const VARIANTS = Object.freeze({
     ),
     speedo: speedo(240),
   },
+});
+
+/** Small gauges: a short sweep over the top, needle pivot at the centre. */
+const SMALL_SWEEP = { startAngle: -50, endAngle: 50 };
+/** @type {NeedleShape} */
+const SMALL_NEEDLE = {
+  length: 0.8, tail: 0.15, baseWidth: 0.1, tipWidth: 0.034, tailWidth: 0.15, restBelow: 4, overshoot: 4,
+};
+
+/**
+ * @param {"fuel"|"temp"} kind @param {[string, string]} ends  letters at the low and high end
+ * @param {ZoneDef[]} zones @param {TickClass[]} ticks @param {string} icon
+ * @returns {DialConfig}
+ */
+function small(kind, ends, zones, ticks, icon) {
+  const letter = { y: -0.17, size: 0.24 };
+  return {
+    id: kind,
+    kind,
+    scale: { min: 0, max: 1, ...SMALL_SWEEP },
+    ticks,
+    numerals: null,
+    legends: [{ text: ends[0], x: -0.66, ...letter }, { text: ends[1], x: 0.66, ...letter }],
+    icons: [{ icon, x: 0, y: 0.5, size: 0.46 }],
+    zones,
+    windows: [],
+    lamps: [],
+    needle: SMALL_NEEDLE,
+    hub: 0.17,
+    stopPin: 0.56,
+  };
+}
+
+/** Fuel (E / half / F) and coolant temperature (C / H, red at the hot end). Shared by both variants. */
+export const SMALL_GAUGES = Object.freeze({
+  fuel: small("fuel", ["E", "F"], [], [
+    { every: 0.5, rOuter: 0.93, length: 0.2, width: 0.06, cls: "major" },
+    { every: 0.25, rOuter: 0.93, length: 0.12, width: 0.045, cls: "minor" },
+  ], "fuel"),
+  temp: small("temp", ["C", "H"], [{ from: 0.8, to: 1, cls: "zone-red", rOuter: 0.95, width: 0.1, tintTicks: true }], [
+    { every: 1, rOuter: 0.93, length: 0.2, width: 0.06, cls: "major" },
+    { every: 0.5, rOuter: 0.93, length: 0.12, width: 0.045, cls: "minor" },
+  ], "temp"),
 });
 
 /**

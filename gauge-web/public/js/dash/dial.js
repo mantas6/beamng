@@ -2,6 +2,7 @@
 import {
   bandPath, generateNumerals, generateTicks, numeralCentre, numeralHalfSize, polar, tickPath, valueToAngle, windowGeometry,
 } from "./geometry.js";
+import { useIcon } from "./icons.js";
 import { createNeedle } from "./needle.js";
 import { r3, svgEl } from "./svg.js";
 
@@ -22,7 +23,7 @@ import { r3, svgEl } from "./svg.js";
  * @property {SVGElement} element
  * @property {import("./needle.js").Needle} needle
  * @property {Record<string, DialWindow>} windows
- * @property {(id: string, on: boolean) => void} setLamp
+ * @property {(id: string, level: number|boolean) => void} setLamp  brightness 0..1 (or on/off)
  */
 
 /**
@@ -49,6 +50,10 @@ export function createDefs(defs) {
   gradient(defs, "gw-face-shade", "radialGradient", { cx: 0.5, cy: 0.5, r: 0.5 }, [
     [0.86, "transparent"], [0.97, "var(--face-shade)"], [1, "var(--face-shade)"],
   ]);
+  // Night: light from the bulbs behind the face spills around the printed ring
+  gradient(defs, "gw-face-glow", "radialGradient", { cx: 0.5, cy: 0.5, r: 0.5 }, [
+    [0.45, "transparent"], [0.78, "var(--face-glow)"], [0.93, "transparent"],
+  ]);
   gradient(defs, "gw-face-sheen", "linearGradient", { x1: 0.15, y1: 0, x2: 0.55, y2: 0.75 }, [
     [0, "var(--face-sheen)"], [0.6, "transparent"],
   ]);
@@ -74,7 +79,8 @@ export function createDefs(defs) {
 }
 
 /**
- * Draw one dial face with its needle, centred at `place`.
+ * Draw one dial face with its needle, centred at `place`. Used for the main
+ * dials and the small gauges alike.
  * @param {Element} parent
  * @param {Element} defs
  * @param {DialConfig} config
@@ -90,6 +96,7 @@ export function renderDial(parent, defs, config, place, idPrefix) {
   svgEl("circle", { class: "dial-rim", r: R + 3, fill: "none", stroke: "url(#gw-rim)", "stroke-width": 6 }, g);
   svgEl("circle", { r: R, fill: "url(#gw-face)" }, g);
   svgEl("circle", { r: R, fill: "url(#gw-face-shade)" }, g);
+  svgEl("circle", { r: R, fill: "url(#gw-face-glow)" }, g);
   svgEl("circle", { r: R, fill: "url(#gw-face-sheen)" }, g);
 
   const { scale } = config;
@@ -115,17 +122,20 @@ export function renderDial(parent, defs, config, place, idPrefix) {
       config.zones.find((z) => z.tintTicks && t.value >= z.from && t.value <= z.to);
     const plain = mine.filter((t) => !tinted(t));
     const rOut = def.rOuter * R, rIn = (def.rOuter - def.length) * R;
-    if (plain.length) svgEl("path", { class: `tick ${def.cls ?? ""}`, d: tickPath(plain, rOut, rIn), "stroke-width": r3(def.width * R) }, g);
+    const width = def.width * R;
+    // Night back-lighting: a wider, faint copy under each tick (transparent by day)
+    svgEl("path", { class: "tick-halo", d: tickPath(mine, rOut + 1, rIn - 1), "stroke-width": r3(width + 3) }, g);
+    if (plain.length) svgEl("path", { class: `tick ${def.cls ?? ""}`, d: tickPath(plain, rOut, rIn), "stroke-width": r3(width) }, g);
     for (const z of config.zones.filter((zz) => zz.tintTicks)) {
       const inZone = mine.filter((t) => t.value >= z.from && t.value <= z.to);
-      if (inZone.length) svgEl("path", { class: `tick ${z.cls}`, d: tickPath(inZone, rOut, rIn), "stroke-width": r3(def.width * R) }, g);
+      if (inZone.length) svgEl("path", { class: `tick ${z.cls}`, d: tickPath(inZone, rOut, rIn), "stroke-width": r3(width) }, g);
     }
   });
 
   // Upright numerals
   const n = config.numerals;
-  const size = n.size * R, ls = n.letterSpacing ?? 0;
-  for (const num of generateNumerals(scale, n)) {
+  const size = (n?.size ?? 0) * R, ls = n?.letterSpacing ?? 0;
+  for (const num of n ? generateNumerals(scale, n) : []) {
     const { halfW, halfH } = numeralHalfSize(num.text, size, ls);
     const c = numeralCentre(num.angle, n.rOuter * R, halfW, halfH);
     const t = svgEl("text", {
@@ -141,6 +151,8 @@ export function renderDial(parent, defs, config, place, idPrefix) {
     }, g);
     t.textContent = l.text;
   }
+
+  for (const icon of config.icons ?? []) useIcon(g, icon.icon, icon.x * R, icon.y * R, icon.size * R, { class: "face-icon" });
 
   // Counter windows: recess, drum layer (filled by counters.js), dividers, cylinder shading
   /** @type {Record<string, DialWindow>} */
@@ -169,11 +181,15 @@ export function renderDial(parent, defs, config, place, idPrefix) {
   const lamps = {};
   for (const l of config.lamps) {
     const lg = svgEl("g", { class: `lamp ${l.cls}` }, g);
-    svgEl("ellipse", { class: "lamp-glow", cx: l.x * R, cy: l.y * R, rx: l.w * R * 1.3, ry: l.h * R * 2.2, fill: "url(#gw-lamp-glow)" }, lg);
-    svgEl("rect", {
-      class: "lamp-lens", x: r3((l.x - l.w / 2) * R), y: r3((l.y - l.h / 2) * R), width: r3(l.w * R), height: r3(l.h * R), rx: r3(l.h * R * 0.18),
-    }, lg);
-    lamps[l.id] = lg;
+    const lens = {
+      x: r3((l.x - l.w / 2) * R), y: r3((l.y - l.h / 2) * R), width: r3(l.w * R), height: r3(l.h * R), rx: r3(l.h * R * 0.18),
+    };
+    svgEl("rect", { class: "lamp-lens", ...lens }, lg);
+    // Lit layer, faded by opacity only
+    const lit = svgEl("g", { class: "lamp-lit", opacity: 0, display: "none" }, lg);
+    svgEl("ellipse", { class: "lamp-glow", cx: l.x * R, cy: l.y * R, rx: l.w * R * 1.3, ry: l.h * R * 2.2, fill: "url(#gw-lamp-glow)" }, lit);
+    svgEl("rect", { class: "lamp-lens-lit", ...lens }, lit);
+    lamps[l.id] = lit;
   }
 
   // Stop pin, just below the needle's rest position
@@ -188,7 +204,8 @@ export function renderDial(parent, defs, config, place, idPrefix) {
 
   // Hub cap: bevelled ring, domed top, small highlight
   const hr = config.hub * R;
-  svgEl("circle", { class: "hub-shadow", cx: 4, cy: 8, r: hr + 2 }, g);
+  const k = Math.min(1, R / 300); // shadow offsets shrink on small gauges
+  svgEl("circle", { class: "hub-shadow", cx: 4 * k, cy: 8 * k, r: hr + 2 * k }, g);
   svgEl("circle", { r: hr, fill: "url(#gw-hub-ring)" }, g);
   svgEl("circle", { r: hr * 0.84, fill: "url(#gw-hub)" }, g);
   svgEl("ellipse", { class: "hub-glint", cx: -hr * 0.3, cy: -hr * 0.42, rx: hr * 0.32, ry: hr * 0.14, transform: "rotate(-25)" }, g);
@@ -199,8 +216,9 @@ export function renderDial(parent, defs, config, place, idPrefix) {
     element: g,
     needle,
     windows,
-    setLamp(id, on) {
-      lamps[id]?.classList.toggle("on", on);
+    setLamp(id, level) {
+      const lit = lamps[id];
+      if (lit) setLevel(lit, Number(level));
     },
   };
 }
@@ -220,4 +238,15 @@ export function renderVariant(parent, defs, variant, dials) {
     tach: renderDial(group, defs, variant.tach, dials.tach, `v${variant.name}-tach`),
     speedo: renderDial(group, defs, variant.speedo, dials.speedo, `v${variant.name}-speedo`),
   };
+}
+
+/**
+ * Show a lit layer at `level` (0..1); fully dark layers are not painted at all.
+ * @param {Element} lit @param {number} level
+ */
+export function setLevel(lit, level) {
+  const value = String(Math.round(level * 1000) / 1000);
+  if (lit.getAttribute("opacity") === value) return;
+  lit.setAttribute("opacity", value);
+  lit.setAttribute("display", level > 0 ? "inline" : "none");
 }

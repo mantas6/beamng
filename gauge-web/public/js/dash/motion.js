@@ -1,5 +1,8 @@
 // @ts-check
-import { TUNING, advance, createSim, driveAngle, needleInputs, setTarget, withStops } from "./needle-physics.js";
+import {
+  THERMAL, TUNING, advance, advanceThermal, createSim, createThermalSim, driveAngle, gaugeInputs, needleInputs, setTarget,
+  setThermalTarget, withStops,
+} from "./needle-physics.js";
 
 /**
  * Drives every needle of every variant from frames through the needle
@@ -55,6 +58,46 @@ export function createNeedleMotion(views) {
     render(now, painted) {
       advanceTo(now);
       for (const it of items) if (painted(it.view.name)) it.needle.setAngle(it.sim.x);
+    },
+  };
+}
+
+/**
+ * Drives the thermal fuel and temperature gauges from frames. Same timing
+ * rules as the needles: frames advance the simulation to their arrival time.
+ * @param {{ fuel: { needle: import("./needle.js").Needle }, temp: { needle: import("./needle.js").Needle } }} gauges
+ */
+export function createGaugeMotion(gauges) {
+  const items = /** @type {const} */ (["fuel", "temp"]).map((kind) => {
+    const needle = gauges[kind].needle;
+    return { kind, needle, tuning: THERMAL[kind], sim: createThermalSim(needle.restAngle - THERMAL[kind].preload) };
+  });
+  /** @type {number|null} */
+  let last = null;
+
+  /** @param {number} now ms */
+  function advanceTo(now) {
+    const dt = last === null ? 0 : (now - last) / 1000;
+    last = now;
+    for (const it of items) advanceThermal(it.sim, dt, it.tuning);
+  }
+
+  /** Reading -> angle; no reading pulls the needle past the pin with the preload. */
+  const angleFor = (/** @type {typeof items[number]} */ it, /** @type {number|null} */ value) =>
+    value === null ? it.needle.restAngle - it.tuning.preload : it.needle.angleFor(value);
+
+  return {
+    items,
+    /** @param {Parameters<typeof gaugeInputs>[0]} frame @param {number} now ms */
+    setFrame(frame, now) {
+      advanceTo(now);
+      const input = gaugeInputs(frame);
+      for (const it of items) setThermalTarget(it.sim, angleFor(it, input[it.kind]));
+    },
+    /** @param {number} now ms */
+    render(now) {
+      advanceTo(now);
+      for (const it of items) it.needle.setAngle(Math.min(it.needle.maxAngle, Math.max(it.needle.restAngle, it.sim.x)));
     },
   };
 }

@@ -158,3 +158,120 @@ export function needleInputs(frame) {
   const powered = frame.ignition == null || frame.ignition >= 2;
   return { rpm: powered ? frame.rpm : null, speed: frame.speed };
 }
+
+/*
+ * Thermal (bimetal) gauges for fuel and coolant temperature. The sender
+ * current heats a coil round a bimetal strip that bends and moves the needle:
+ * two first-order lags in series (coil, then strip and needle), so the needle
+ * starts gently, never overshoots and takes seconds to cross the scale.
+ * Integrated at a fixed step with exact exponential factors.
+ */
+
+/**
+ * @typedef {object} ThermalTuning
+ * @property {number} heatS     time constant of the heater coil, s
+ * @property {number} needleS   time constant of the bimetal strip and needle, s
+ * @property {number} preload   deg the needle is pulled past the rest pin without power
+ *
+ * @typedef {object} ThermalSim
+ * @property {number} h        heater state, deg
+ * @property {number} x        needle angle, deg (unclamped; clamp to the stops for display)
+ * @property {number} acc      simulated time not yet stepped, s
+ * @property {number} target
+ * @property {boolean} settled
+ */
+
+/** Temperature reaches about 95 % of a step in ~7 s, fuel (slower, damped against slosh) in ~14 s. */
+export const THERMAL = Object.freeze({
+  temp: Object.freeze({ heatS: 1.0, needleS: 1.8, preload: 3 }),
+  fuel: Object.freeze({ heatS: 2.0, needleS: 3.6, preload: 3 }),
+});
+export const THERMAL_STEP = 1 / 60;
+/** Longer gaps (hidden tab) are not simulated: the gauge settles on its target. */
+export const THERMAL_MAX_GAP = 5;
+const THERMAL_SETTLE = 0.005;
+
+/** @param {number} angle @returns {ThermalSim} */
+export function createThermalSim(angle) {
+  return { h: angle, x: angle, acc: 0, target: angle, settled: true };
+}
+
+/** @param {ThermalSim} sim @param {number} angle */
+export function setThermalTarget(sim, angle) {
+  if (angle === sim.target) return;
+  sim.target = angle;
+  sim.settled = false;
+}
+
+/**
+ * Advance a thermal gauge by `elapsed` seconds, mutating `sim`.
+ * @param {ThermalSim} sim @param {number} elapsed @param {ThermalTuning} t
+ * @returns {boolean} whether the angle changed
+ */
+export function advanceThermal(sim, elapsed, t) {
+  if (sim.settled || !(elapsed > 0)) return false;
+  const x0 = sim.x;
+  if (elapsed > THERMAL_MAX_GAP) {
+    sim.acc = 0;
+    sim.h = sim.x = sim.target;
+    sim.settled = true;
+    return sim.x !== x0;
+  }
+  const kh = 1 - Math.exp(-THERMAL_STEP / t.heatS);
+  const kx = 1 - Math.exp(-THERMAL_STEP / t.needleS);
+  sim.acc += elapsed;
+  while (sim.acc >= THERMAL_STEP * (1 - 1e-6)) {
+    sim.h += (sim.target - sim.h) * kh;
+    sim.x += (sim.h - sim.x) * kx;
+    sim.acc -= THERMAL_STEP;
+  }
+  if (Math.abs(sim.x - sim.target) < THERMAL_SETTLE && Math.abs(sim.h - sim.target) < THERMAL_SETTLE) {
+    sim.h = sim.x = sim.target;
+    sim.settled = true;
+  }
+  return sim.x !== x0;
+}
+
+/**
+ * Coolant temperature (deg C) to gauge position (0 = C, 1 = H), piecewise
+ * linear through these points. Like a real gauge it is deliberately not
+ * linear: it leaves the cold stop at 50, sits nearly still a little below
+ * the middle across the normal running range and only then rises to H.
+ */
+export const TEMP_POINTS = Object.freeze([
+  [50, 0], // cold stop
+  [80, 0.4], // warm
+  [100, 0.46], // end of the normal plateau, still below mid-scale
+  [115, 0.66],
+  [128, 1], // H
+]);
+
+/** @param {number} celsius @returns {number} 0..1 */
+export function tempGaugePosition(celsius) {
+  if (!Number.isFinite(celsius)) return 0;
+  const pts = TEMP_POINTS;
+  if (celsius <= pts[0][0]) return 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [c1, p1] = pts[i];
+    if (celsius <= c1) {
+      const [c0, p0] = pts[i - 1];
+      return p0 + ((celsius - c0) / (c1 - c0)) * (p1 - p0);
+    }
+  }
+  return 1;
+}
+
+/**
+ * What the fuel and temperature gauges should show (0..1), or null for the
+ * rest pin. Both are on the ignition circuit (null ignition counts as on
+ * while a source is alive).
+ * @param {{ source: string|null, ignition?: number|null, fuel?: number, waterTemp?: number } | null} frame
+ * @returns {{ fuel: number|null, temp: number|null }}
+ */
+export function gaugeInputs(frame) {
+  if (!frame || frame.source == null) return { fuel: null, temp: null };
+  if (frame.ignition != null && frame.ignition < 2) return { fuel: null, temp: null };
+  const fuel = Number.isFinite(frame.fuel) ? Math.min(1, Math.max(0, /** @type {number} */ (frame.fuel))) : null;
+  const temp = Number.isFinite(frame.waterTemp) ? tempGaugePosition(/** @type {number} */ (frame.waterTemp)) : null;
+  return { fuel, temp };
+}
