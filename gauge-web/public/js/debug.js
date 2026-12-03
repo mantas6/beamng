@@ -82,6 +82,14 @@ function formatAge(ms) {
   return ms < 1000 ? `${ms} ms ago` : `${(ms / 1000).toFixed(1)} s ago`;
 }
 
+/** UDP listener state from /api/status, as [text, class]. */
+function formatListener(l) {
+  if (!l) return ["-", "muted"];
+  if (!l.enabled) return [`disabled (port ${l.port})`, "off"];
+  if (l.error) return [l.error, "bad"];
+  return l.listening ? [`listening on ${l.port}`, "on"] : [`binding ${l.port}...`, "unknown"];
+}
+
 async function pollStatus() {
   try {
     const res = await fetch("/api/status", { cache: "no-store" });
@@ -91,11 +99,13 @@ async function pollStatus() {
     for (const [name, s] of Object.entries(status.sources)) {
       const tr = tbody.insertRow();
       const state = name === status.active ? "active" : s.alive ? "alive" : "idle";
-      const values = [name, state, String(s.rate), formatAge(s.ageMs), String(s.packets)];
+      const [udp, udpClass] = formatListener(status.listeners?.[name]);
+      const values = [name, state, String(s.rate), formatAge(s.ageMs), String(s.packets), udp];
       values.forEach((v, i) => {
         const td = tr.insertCell();
         td.textContent = v;
         if (i === 1) td.className = state === "idle" ? "off" : "on";
+        if (i === 5) td.className = udpClass;
       });
     }
     $("server").textContent =

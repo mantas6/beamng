@@ -8,8 +8,8 @@ server receives telemetry from the game over UDP and streams it to any browser
 on the local network, so the cluster can run full-screen on a second device
 such as a laptop or tablet.
 
-> Status: early development. The server, demo simulator and debug page work;
-> the cluster itself and the game connections are being built.
+> Status: early development. The server, demo simulator, debug page and
+> OutGauge input work; the cluster itself and the gauge-web mod are being built.
 
 ## Requirements
 
@@ -47,6 +47,32 @@ In priority order; the highest one that has sent data in the last second wins:
 2. `outgauge` - BeamNG's built-in OutGauge UDP output
 3. `demo` - a built-in scripted drive, enabled by the `demo` setting or `--demo`
 
+## Using OutGauge (no mod needed)
+
+BeamNG.drive can send the standard OutGauge packet on its own:
+
+1. In the game, open **Options** and find the **OutGauge** settings (in recent
+   versions they are among the protocol / UDP output options; the exact menu
+   location and labels may differ by game version).
+2. Enable OutGauge.
+3. Set the IP address to `127.0.0.1` when gauge-web runs on the same PC as the
+   game, or to the server machine's address (e.g. `192.168.1.50`) if it runs
+   elsewhere.
+4. Set the port to gauge-web's `outgauge.port` setting (default `4444`).
+
+Drive a car and the debug page should show `source: outgauge`. The `udp`
+column of its Sources table shows whether the port is bound; if another
+program already uses it, change `outgauge.port` (and the game's port to
+match). The listener rebinds immediately, no restart needed.
+
+OutGauge cannot provide:
+
+- the rev limit, so choose the 6k or 8k dial variant manually
+  (`display.variant`)
+- the odometer
+- the ignition state (only whether the engine runs)
+- the low beam, fog, check engine and low fuel lamps (shown as unknown)
+
 ## Settings
 
 Stored in `data/settings.json` (override the directory with
@@ -66,4 +92,10 @@ Stored in `data/settings.json` (override the directory with
 
 ```sh
 npm test
+node scripts/send-outgauge.js                  # fake OutGauge to 127.0.0.1:4444
+node scripts/send-outgauge.js --host <server-ip> --port 4444 --hz 60
 ```
+
+`scripts/send-outgauge.js` sends synthetic OutGauge packets with slowly
+varying values (a looping drive with the engine off for the first few
+seconds), so the OutGauge path can be tested without the game.

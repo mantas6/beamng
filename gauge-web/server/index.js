@@ -7,6 +7,7 @@ import { parseArgs } from "node:util";
 import { createHttpServer, listenUrls } from "./http.js";
 import { createSettingsStore } from "./settings.js";
 import { createDemoSource } from "./sources/demo.js";
+import { createOutGaugeSource } from "./sources/outgauge.js";
 import { createHub } from "./telemetry.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -50,7 +51,9 @@ const demo = createDemoSource({ hub });
 const applyDemo = () => (args.demo || settings.get().demo ? demo.start() : demo.stop());
 applyDemo();
 settings.onChange(applyDemo);
-// The UDP sources (outgauge, mod) are started here in later steps.
+
+// UDP sources bind on start and follow their settings live.
+const listeners = { outgauge: createOutGaugeSource({ hub, settings }) };
 
 const startedAt = Date.now();
 const server = createHttpServer({
@@ -63,6 +66,7 @@ const server = createHttpServer({
     http: { host, port },
     urls: listenUrls(host, port),
     demo: { running: demo.running, forced: args.demo },
+    listeners: Object.fromEntries(Object.entries(listeners).map(([name, l]) => [name, l.state()])),
   }),
 });
 
@@ -83,6 +87,7 @@ function shutdown(signal) {
   stopping = true;
   console.log(`${signal} received, shutting down`);
   demo.stop();
+  for (const listener of Object.values(listeners)) listener.close();
   hub.stop();
   server.closeClients();
   server.close(() => process.exit(0));
