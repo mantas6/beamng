@@ -108,11 +108,25 @@ export const VARIANTS = Object.freeze({
 const SMALL_START = 180;
 const SMALL_END = 360;
 
-/** Thin, like the big dials' needles, reaching the inner ends of the ticks; no tail, as on the real ones. @type {NeedleShape} */
-const SMALL_NEEDLE = {
+/**
+ * Unlike the big dials' needles, the small ones rest a little beyond the low
+ * end of their scale, degrees: the fuel needle anticlockwise past R (with
+ * an empty tank), the temperature needle clockwise past the last cold tick
+ * (with a cold engine), and both there with the ignition off or without a
+ * signal. Estimated from photos of real clusters with a cold engine (the
+ * temperature needle about 5 degrees past the tick on one, 12-17 on
+ * others); the fuel needle the same, which also keeps it off the R.
+ */
+export const SMALL_REST_BELOW = Object.freeze({ fuel: 12, temp: 12 });
+
+/**
+ * Thin, like the big dials' needles, reaching the inner ends of the ticks; no tail, as on the real ones.
+ * @param {number} restBelow @returns {NeedleShape}
+ */
+const smallNeedle = (restBelow) => ({
   length: 0.79, tail: 0, baseWidth: 0.032, tipWidth: 0.018, tailWidth: 0.032,
-  restBelow: 0, overshoot: 1.5, shadow: false, facet: false,
-};
+  restBelow, overshoot: 1.5, shadow: false, facet: false,
+});
 
 /**
  * A legend centred at `angle` on radius `r` (face radii): baseline below the centre by half the cap height.
@@ -150,7 +164,7 @@ export const SMALL_GAUGES = Object.freeze({
     icons: [{ icon: "fuelSide", x: 0.49, y: 0.42, size: 0.4 }],
     zones: [],
     windows: [],
-    needle: SMALL_NEEDLE,
+    needle: smallNeedle(SMALL_REST_BELOW.fuel),
     hub: 0,
     stopPin: null,
   },
@@ -165,7 +179,7 @@ export const SMALL_GAUGES = Object.freeze({
     icons: [{ icon: "temp", x: -0.42, y: 0.5, size: 0.34 }],
     zones: redTicks([[0.86, 1]]),
     windows: [],
-    needle: SMALL_NEEDLE,
+    needle: smallNeedle(SMALL_REST_BELOW.temp),
     hub: 0,
     stopPin: null,
   },

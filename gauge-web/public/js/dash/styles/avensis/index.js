@@ -14,7 +14,7 @@ import { GLOW, createLighting } from "./lighting.js";
 import { LIT } from "./palette.js";
 import { powered } from "./power.js";
 import { READOUTS, clockTime, formatClock, msToNextMinute, nextReadout } from "./readouts.js";
-import { SPEED_NEEDS_POWER, TEMP_POINTS, THERMAL, TUNING } from "./tuning.js";
+import { FUEL_POINTS, SPEED_NEEDS_POWER, TEMP_POINTS, THERMAL, TUNING } from "./tuning.js";
 
 /** localStorage key of the speedometer LCD's readout (odo / trip). */
 const STORE_READOUT = "gaugeWeb.avensis.readout";
@@ -126,7 +126,7 @@ export default {
 
     const variants = createVariantSwitch(allViews);
     const motion = createNeedleMotion(allViews, TUNING, { speedNeedsPower: SPEED_NEEDS_POWER });
-    const gaugeMotion = createGaugeMotion(gauges, { thermal: THERMAL, tempPoints: TEMP_POINTS });
+    const gaugeMotion = createGaugeMotion(gauges, { thermal: THERMAL, tempPoints: TEMP_POINTS, fuelPoints: FUEL_POINTS });
     /** @type {number|null|undefined} */
     let ambient = null;
 
@@ -178,7 +178,7 @@ export default {
           if (needles.speed === null) v.speedo.needle.rest();
           else v.speedo.needle.setValue(needles.speed);
         }
-        const small = gaugeInputs(frame, TEMP_POINTS);
+        const small = gaugeInputs(frame, TEMP_POINTS, FUEL_POINTS);
         for (const kind of /** @type {const} */ (["fuel", "temp"])) {
           const value = small[kind];
           if (value === null) gauges[kind].needle.rest();

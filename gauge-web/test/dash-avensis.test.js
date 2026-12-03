@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { generateNumerals, generateTicks, polar, restAngle, valueToAngle } from "../public/js/dash/geometry.js";
+import { endStopAngle, generateNumerals, generateTicks, needleAngle, polar, restAngle, valueToAngle } from "../public/js/dash/geometry.js";
 import { SEGMENTS, fieldPath, layoutText, segmentPolygons } from "../public/js/dash/lcd.js";
-import { CHECK_ONLY_IDS, LAMP_IDS } from "../public/js/dash/lamps.js";
+import { CHECK_ONLY_IDS, LAMP_IDS, LOW_FUEL } from "../public/js/dash/lamps.js";
 import { STAGE } from "../public/js/dash/stage.js";
-import { LCD_BOXES, SMALL_GAUGES, VARIANTS } from "../public/js/dash/styles/avensis/faces.js";
+import { LCD_BOXES, SMALL_GAUGES, SMALL_REST_BELOW, VARIANTS } from "../public/js/dash/styles/avensis/faces.js";
 import { LAMP_DEFS, LAMP_RULES, PUMP_CELL } from "../public/js/dash/styles/avensis/lamps.js";
 import { DIALS, GAUGES, LAYOUT, PROPORTIONS, RIM, SLOTS } from "../public/js/dash/styles/avensis/layout.js";
 import { GLOW } from "../public/js/dash/styles/avensis/lighting.js";
@@ -14,8 +14,11 @@ import { POWER, powerLevels, powered, stepPower } from "../public/js/dash/styles
 import {
   clockTime, formatAmbient, formatClock, formatOdometer, formatTrip, msToNextMinute, nextReadout,
 } from "../public/js/dash/styles/avensis/readouts.js";
-import { TEMP_POINTS, TUNING } from "../public/js/dash/styles/avensis/tuning.js";
-import { tempGaugePosition } from "../public/js/dash/needle-physics.js";
+import {
+  FUEL_POINTS, FUEL_RESERVE, TEMP_MOVES_FROM, TEMP_POINTS, THERMAL, TUNING,
+} from "../public/js/dash/styles/avensis/tuning.js";
+import { fuelGaugePosition, gaugeInputs, tempGaugePosition } from "../public/js/dash/needle-physics.js";
+import { createGaugeMotion } from "../public/js/dash/motion.js";
 import avensis from "../public/js/dash/styles/avensis/index.js";
 
 /** Polygons in a path. */
@@ -170,23 +173,113 @@ describe("Avensis faces", () => {
     }
   });
 
-  it("stepper needles rest exactly at zero, with no pin, hub or bounce", () => {
-    for (const d of [VARIANTS["6k"].tach, VARIANTS["8k"].speedo, SMALL_GAUGES.fuel, SMALL_GAUGES.temp]) {
+  it("stepper needles: the big dials' rest exactly at zero, with no pin, hub or bounce", () => {
+    for (const d of [VARIANTS["6k"].tach, VARIANTS["8k"].speedo, VARIANTS["6k"].speedo, VARIANTS["8k"].tach]) {
       assert.equal(restAngle(d.scale, d.needle), d.scale.startAngle, d.id);
       assert.equal(d.stopPin, null);
       assert.equal(d.hub, 0);
     }
+    for (const t of [...Object.values(TUNING), ...Object.values(THERMAL)]) {
+      assert.equal(t.preload, 0);
+    }
     for (const t of Object.values(TUNING)) {
       assert.equal(t.restitution, 0);
-      assert.equal(t.preload, 0);
       assert.ok(t.zeta >= 1);
     }
   });
 
-  it("temperature: middle of the gauge across the normal range, red ticks only when overheating", () => {
-    for (const c of [85, 90, 100]) assert.equal(tempGaugePosition(c, TEMP_POINTS), 0.5);
-    const red = SMALL_GAUGES.temp.zones[0].from;
+  it("small gauges: the needles rest a little beyond the low end of the scale, R and the cold end", () => {
+    const { fuel, temp } = SMALL_GAUGES;
+    for (const kind of ["fuel", "temp"]) {
+      assert.ok(SMALL_REST_BELOW[kind] >= 5 && SMALL_REST_BELOW[kind] <= 12, kind);
+      assert.equal(SMALL_GAUGES[kind].needle.restBelow, SMALL_REST_BELOW[kind]);
+      assert.equal(SMALL_GAUGES[kind].stopPin, null);
+      assert.equal(SMALL_GAUGES[kind].hub, 0);
+    }
+    // Further in the direction of decreasing value: anticlockwise from R, clockwise from the cold end.
+    assert.equal(restAngle(fuel.scale, fuel.needle), 180 - SMALL_REST_BELOW.fuel);
+    assert.equal(restAngle(temp.scale, temp.needle), -180 + SMALL_REST_BELOW.temp);
+  });
+
+  it("temperature: at rest while the engine is cold, moving from about 60 C, middle across the normal range, red ticks only when overheating", () => {
+    const t = SMALL_GAUGES.temp;
+    const rest = restAngle(t.scale, t.needle);
+    const angle = (c) => needleAngle(t.scale, t.needle, tempGaugePosition(c, TEMP_POINTS));
+    assert.equal(TEMP_MOVES_FROM, 60);
+    for (const c of [-30, 0, 20, 40, 59, TEMP_MOVES_FROM, NaN]) assert.ok(Math.abs(angle(c) - rest) < 1e-9, `${c} C at rest`);
+    // Leaves the rest position without a jump ...
+    assert.ok(Math.abs(angle(TEMP_MOVES_FROM + 0.1) - rest) < 1, "no jump at 60 C");
+    assert.ok(angle(62) !== rest && tempGaugePosition(62, TEMP_POINTS) < 0, "62 C: off the rest position, still below the cold end");
+    // ... climbs through the cold end, and is on the scale well before the normal running range.
+    assert.ok(tempGaugePosition(65, TEMP_POINTS) > 0);
+    assert.ok(tempGaugePosition(75, TEMP_POINTS) > 0.3 && tempGaugePosition(75, TEMP_POINTS) < 0.5);
+    for (const c of [82, 85, 90, 100, 104]) assert.equal(tempGaugePosition(c, TEMP_POINTS), 0.5, `${c} C`);
+    const red = t.zones[0].from;
     assert.ok(tempGaugePosition(110, TEMP_POINTS) < red && tempGaugePosition(128, TEMP_POINTS) >= red);
+    assert.equal(tempGaugePosition(150, TEMP_POINTS), 1);
+    // Monotonic and continuous, 0.1 C steps.
+    let prev = tempGaugePosition(-40, TEMP_POINTS);
+    for (let c = -40; c <= 160; c += 0.1) {
+      const p = tempGaugePosition(c, TEMP_POINTS);
+      assert.ok(p >= prev - 1e-12 && p - prev < 0.005, `${c.toFixed(1)} C`);
+      prev = p;
+    }
+  });
+
+  it("fuel: an empty tank at rest below R, the reserve on R, half on 1/2, full on 1/1", () => {
+    const f = SMALL_GAUGES.fuel;
+    const rest = restAngle(f.scale, f.needle);
+    const angle = (x) => needleAngle(f.scale, f.needle, fuelGaugePosition(x, FUEL_POINTS));
+    assert.equal(FUEL_RESERVE, LOW_FUEL.on, "on R where the low-fuel lamp comes on");
+    assert.ok(Math.abs(angle(0) - rest) < 1e-9);
+    assert.ok(Math.abs(angle(-1) - rest) < 1e-9);
+    assert.equal(fuelGaugePosition(FUEL_RESERVE, FUEL_POINTS), 0);
+    assert.ok(angle(0.05) > rest && angle(0.05) < valueToAngle(f.scale, 0), "between rest and R");
+    assert.equal(fuelGaugePosition(0.5, FUEL_POINTS), 0.5);
+    assert.equal(fuelGaugePosition(1, FUEL_POINTS), 1);
+    assert.equal(fuelGaugePosition(2, FUEL_POINTS), 1);
+    let prev = -Infinity;
+    for (let x = 0; x <= 1.0001; x += 0.001) {
+      const p = fuelGaugePosition(x, FUEL_POINTS);
+      assert.ok(p > prev, x.toFixed(3));
+      prev = p;
+    }
+    // Shared default: the level itself.
+    assert.equal(fuelGaugePosition(0.37), 0.37);
+    assert.equal(fuelGaugePosition(1.2), 1);
+  });
+
+  it("small gauges: rise from rest at ignition-on, the temperature needle only once the engine is warm, sink back at ignition-off", () => {
+    const needle = (kind) => {
+      const c = SMALL_GAUGES[kind];
+      return { restAngle: restAngle(c.scale, c.needle), maxAngle: endStopAngle(c.scale, c.needle), angleFor: (v) => needleAngle(c.scale, c.needle, v), setAngle() {} };
+    };
+    const motion = createGaugeMotion({ fuel: { needle: needle("fuel") }, temp: { needle: needle("temp") } }, { thermal: THERMAL, tempPoints: TEMP_POINTS, fuelPoints: FUEL_POINTS });
+    const [fuel, temp] = motion.items;
+    const rest = { fuel: fuel.needle.restAngle, temp: temp.needle.restAngle };
+    assert.equal(fuel.sim.x, rest.fuel);
+    assert.equal(temp.sim.x, rest.temp);
+    let now = 0;
+    const run = (frame, ms) => {
+      for (let end = now + ms; now < end; now += 1000 / 60) motion.setFrame(frame, now);
+    };
+    const frame = (over) => ({ source: "mod", ignition: 2, fuel: 0.5, waterTemp: 20, ...over });
+    run(frame({ ignition: 0 }), 2000);
+    assert.equal(fuel.sim.x, rest.fuel);
+    run(frame({}), 1000);
+    assert.ok(fuel.sim.x > rest.fuel && fuel.sim.x < 269, `fuel rising from rest: ${fuel.sim.x}`);
+    assert.equal(temp.sim.x, rest.temp, "cold engine: the temperature needle stays put");
+    run(frame({ waterTemp: 59 }), 30000);
+    assert.ok(Math.abs(fuel.sim.x - 270) < 0.01, "fuel on 1/2");
+    assert.equal(temp.sim.x, rest.temp);
+    run(frame({ waterTemp: 90 }), 30000);
+    assert.ok(Math.abs(temp.sim.x + 270) < 0.01, "temperature in the middle");
+    run(frame({ ignition: 0, waterTemp: 90 }), 30000);
+    assert.equal(fuel.sim.x, rest.fuel);
+    assert.equal(temp.sim.x, rest.temp);
+    // Fuel 0 and no signal: at rest too.
+    assert.deepEqual(gaugeInputs({ source: "mod", ignition: 2, fuel: 0, waterTemp: 20 }, TEMP_POINTS, FUEL_POINTS), { fuel: FUEL_POINTS[0][1], temp: TEMP_POINTS[0][1] });
+    assert.deepEqual(gaugeInputs(null, TEMP_POINTS, FUEL_POINTS), { fuel: null, temp: null });
   });
 });
 
@@ -272,9 +365,11 @@ describe("Avensis layout", () => {
         assert.ok(clearOfDials(c, r), `${kind} ${icon.icon} in view`);
         assert.ok(Math.hypot(c.x - g.cx, c.y - g.cy) + r < g.r, `${kind} ${icon.icon} on the face`);
       }
-      // The needle pivots at the centre and sweeps its whole travel (to the end stop) in view.
+      // The needle pivots at the centre and sweeps its whole travel (from its rest position below the scale to the end stop) in view.
       const end = valueToAngle(cfg.scale, 1) + Math.sign(cfg.scale.endAngle - cfg.scale.startAngle) * cfg.needle.overshoot;
-      const from = cfg.scale.startAngle;
+      assert.equal(end, endStopAngle(cfg.scale, cfg.needle));
+      const from = restAngle(cfg.scale, cfg.needle);
+      assert.ok(Math.abs(from - cfg.scale.startAngle) > 0, `${kind} rests below the scale`);
       for (let i = 0; i <= 40; i++) {
         const a = from + ((end - from) * i) / 40;
         for (const r of [0, cfg.needle.length / 2, cfg.needle.length]) {
@@ -282,6 +377,31 @@ describe("Avensis layout", () => {
           assert.ok(clearOfDials(p, (cfg.needle.baseWidth * g.r) / 2), `${kind} needle at ${a} deg`);
           assert.ok(onStage(p, 4));
         }
+      }
+      // At rest the needle lies clear of the labels and the pictogram.
+      const half = (cfg.needle.baseWidth * g.r) / 2;
+      const tip = at(g, cfg.needle.length, from);
+      /** Distance from point p to the needle at rest (pivot to tip), stage units. */
+      const toNeedle = (p) => {
+        const dx = tip.x - g.cx, dy = tip.y - g.cy;
+        const t = Math.max(0, Math.min(1, ((p.x - g.cx) * dx + (p.y - g.cy) * dy) / (dx * dx + dy * dy)));
+        return Math.hypot(p.x - (g.cx + t * dx), p.y - (g.cy + t * dy));
+      };
+      for (const l of cfg.legends) {
+        // Glyph box: cap height 0.72 of the size, about 0.62 of the size wide per character.
+        const w = 0.62 * l.size * l.text.length * g.r, h = 0.72 * l.size * g.r;
+        const c = { x: g.cx + l.x * g.r, y: g.cy + l.y * g.r - h / 2 };
+        // Nearest the needle (sampled along it) comes to the glyph box.
+        let gap = Infinity;
+        for (let i = 0; i <= 200; i++) {
+          const p = { x: g.cx + ((tip.x - g.cx) * i) / 200, y: g.cy + ((tip.y - g.cy) * i) / 200 };
+          gap = Math.min(gap, Math.hypot(Math.max(0, Math.abs(p.x - c.x) - w / 2), Math.max(0, Math.abs(p.y - c.y) - h / 2)));
+        }
+        assert.ok(gap > half, `${kind} needle at rest clear of ${l.text} (${gap.toFixed(1)})`);
+      }
+      for (const icon of cfg.icons) {
+        const c = { x: g.cx + icon.x * g.r, y: g.cy + icon.y * g.r };
+        assert.ok(toNeedle(c) > extent[icon.icon] * icon.size * g.r + half, `${kind} needle at rest clear of the ${icon.icon} pictogram`);
       }
       const inner = Math.max(...cfg.ticks.map((t) => t.rOuter - t.length));
       assert.ok(cfg.needle.length > inner && cfg.needle.length < inner + 0.05, "the needle tip just reaches the inner ends of the ticks");

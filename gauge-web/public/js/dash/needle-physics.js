@@ -246,17 +246,30 @@ export function tempGaugePosition(celsius, points) {
 }
 
 /**
- * What the fuel and temperature gauges should show (0..1), or null for the
- * rest pin. Both are on the ignition circuit (null ignition counts as on
- * while a source is alive).
+ * Fuel level (fraction of the tank, clamped to 0..1) to gauge position: the
+ * fraction itself, or piecewise linear through a style's [fraction,
+ * position] points like tempGaugePosition (e.g. a reserve mark above the
+ * empty tank, or an empty tank below the scale).
+ * @param {number} fraction @param {readonly (readonly number[])[] | null} [points]
+ */
+export function fuelGaugePosition(fraction, points = null) {
+  const f = Math.min(1, Math.max(0, fraction));
+  return points ? tempGaugePosition(f, points) : f;
+}
+
+/**
+ * What the fuel and temperature gauges should show (usually 0..1), or null
+ * for the rest pin. Both are on the ignition circuit (null ignition counts as
+ * on while a source is alive).
  * @param {{ source: string|null, ignition?: number|null, fuel?: number, waterTemp?: number } | null} frame
  * @param {readonly (readonly number[])[]} tempPoints  the style's temperature scale (tempGaugePosition)
+ * @param {readonly (readonly number[])[] | null} [fuelPoints]  the style's fuel scale (fuelGaugePosition; default linear)
  * @returns {{ fuel: number|null, temp: number|null }}
  */
-export function gaugeInputs(frame, tempPoints) {
+export function gaugeInputs(frame, tempPoints, fuelPoints = null) {
   if (!frame || frame.source == null) return { fuel: null, temp: null };
   if (frame.ignition != null && frame.ignition < 2) return { fuel: null, temp: null };
-  const fuel = Number.isFinite(frame.fuel) ? Math.min(1, Math.max(0, /** @type {number} */ (frame.fuel))) : null;
+  const fuel = Number.isFinite(frame.fuel) ? fuelGaugePosition(/** @type {number} */ (frame.fuel), fuelPoints) : null;
   const temp = Number.isFinite(frame.waterTemp) ? tempGaugePosition(/** @type {number} */ (frame.waterTemp), tempPoints) : null;
   return { fuel, temp };
 }

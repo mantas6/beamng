@@ -306,14 +306,20 @@ red ticks at 30 and 50 km/h and the temperature gauge three at H.
   with only a faint glow under it (a little more round the needles, a soft
   halo round the LCDs), drawn once into bitmaps, so it costs nothing while
   the needles move; its strength is `GLOW` in `lighting.js`.
-- **Needles**: stepper motors. They rest exactly at zero with no stop pin,
-  move smoothly without overshoot or bounce (the tachometer quickly, the
-  speedometer more calmly) and return to zero with the ignition off; the
-  speedometer is electronic, so it needs the ignition too. The fuel and
-  temperature needles move slowly (a few seconds across the scale) and go
-  back to their low end with the ignition off. The temperature needle
-  settles in the middle across the normal running range (about 82-104 °C)
-  and reaches the red ticks only when the engine overheats.
+- **Needles**: stepper motors. The big dials' needles rest exactly at zero
+  with no stop pin, move smoothly without overshoot or bounce (the
+  tachometer quickly, the speedometer more calmly) and return to zero with
+  the ignition off; the speedometer is electronic, so it needs the ignition
+  too. The fuel and temperature needles move slowly (a few seconds across
+  the scale) and, as on the real car, rest a little beyond the low end of
+  their scale (12°, past R and past the last cold tick): with the ignition
+  off or no signal, with an empty tank and with a cold engine. Switched on,
+  they rise from there to their readings. The temperature needle stays at
+  rest until the coolant reaches about 60 °C, then climbs through the cold
+  end, settles in the middle across the normal running range (about
+  82-104 °C) and reaches the red ticks only when the engine overheats. The
+  fuel needle is on R at the reserve (a tenth of the tank, where the
+  low-fuel lamp comes on), on 1/2 at half a tank and on 1/1 when full.
 - **LCDs**: amber back-lit seven-segment panels, drawn as shapes. In the
   speedometer the outside temperature (`ambientTemp`, whole °C; dashes when
   the source cannot report it, e.g. OutGauge) and below it the odometer
