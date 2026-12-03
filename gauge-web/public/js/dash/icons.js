@@ -95,12 +95,13 @@ export const ICONS = {
   },
   // Vehicle with skid marks: traction / stability control
   skid(g) {
+    // Car seen from behind, high in the box, so the two skid marks below it can be large enough to read
     svgEl("path", {
-      d: "M-30,-4L-24,-21Q-22,-27 -15,-27H15Q22,-27 24,-21L30,-4H33V12H-33V-4Z M-17,-21H17L21,-8H-21Z",
+      d: "M-32,-14L-26,-31Q-24,-37 -17,-37H17Q24,-37 26,-31L32,-14H36V4H-36V-14Z M-18,-30H18L22,-17H-22Z",
       "fill-rule": "evenodd", ...solid,
     }, g);
-    svgEl("path", { d: "M-29,12H-17V20H-29ZM17,12H29V20H17Z", ...solid }, g);
-    svgEl("path", { d: "M-20,26C-30,32 -12,38 -22,46M20,26C10,32 28,38 18,46", ...line(4.5) }, g);
+    svgEl("path", { d: "M-32,4H-19V12H-32ZM19,4H32V12H19Z", ...solid }, g);
+    svgEl("path", { d: "M-24,19C-36,27 -12,35 -24,46M24,19C12,27 36,35 24,46", ...line(6.5), "stroke-linecap": "round" }, g);
   },
   glow(g) {
     svgEl("path", { d: coilPath(), ...line(5.5), "stroke-linecap": "round" }, g);

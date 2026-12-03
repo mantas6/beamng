@@ -2,6 +2,7 @@
 import {
   bandPath, generateNumerals, generateTicks, numeralCentre, numeralHalfSize, polar, tickPath, valueToAngle, windowGeometry,
 } from "./geometry.js";
+import { bakeGlow } from "./bake.js";
 import { useIcon } from "./icons.js";
 import { createNeedle } from "./needle.js";
 import { r3, svgEl } from "./svg.js";
@@ -24,6 +25,8 @@ import { r3, svgEl } from "./svg.js";
  * @property {import("./needle.js").Needle} needle
  * @property {Record<string, DialWindow>} windows
  * @property {(id: string, level: number|boolean) => void} setLamp  brightness 0..1 (or on/off)
+ * @property {(glow: { mark: string, red: string, needle: string, font: string }) => Promise<void>} bakeGlow
+ *   pre-compose the night glow of the print and the needle (colours of the lit look)
  */
 
 /**
@@ -50,22 +53,24 @@ export function createDefs(defs) {
   gradient(defs, "gw-face-shade", "radialGradient", { cx: 0.5, cy: 0.5, r: 0.5 }, [
     [0.86, "transparent"], [0.97, "var(--face-shade)"], [1, "var(--face-shade)"],
   ]);
-  // Night: light from the bulbs behind the face spills around the printed ring
-  gradient(defs, "gw-face-glow", "radialGradient", { cx: 0.5, cy: 0.5, r: 0.5 }, [
-    [0.45, "transparent"], [0.78, "var(--face-glow)"], [0.93, "transparent"],
-  ]);
-  gradient(defs, "gw-face-sheen", "linearGradient", { x1: 0.15, y1: 0, x2: 0.55, y2: 0.75 }, [
-    [0, "var(--face-sheen)"], [0.6, "transparent"],
+  // Night: light from the bulbs behind the face spills around the printed ring, stronger low down where the bulbs sit
+  gradient(defs, "gw-face-glow", "radialGradient", { cx: 0.5, cy: 0.56, r: 0.52 }, [
+    [0.45, "transparent"], [0.8, "var(--face-glow)"], [0.95, "transparent"],
   ]);
   // Rim lip lit from above: dark on top, catching light at the bottom.
   gradient(defs, "gw-rim", "linearGradient", { x1: 0, y1: 0, x2: 0, y2: 1 }, [
     [0, "var(--rim-dark)"], [0.55, "var(--rim-dark)"], [1, "var(--rim-light)"],
   ]);
-  gradient(defs, "gw-hub", "radialGradient", { cx: 0.45, cy: 0.42, r: 0.6, fx: 0.38, fy: 0.3 }, [
-    [0, "var(--hub-light)"], [0.5, "var(--hub-mid)"], [1, "var(--hub-dark)"],
+  // Hub cap: a short matte cylinder; its rounded edge catches a little light at the top.
+  gradient(defs, "gw-hub-side", "linearGradient", { x1: 0, y1: 0, x2: 0, y2: 1 }, [
+    [0, "var(--hub-light)"], [0.45, "var(--hub-dark)"], [1, "var(--hub-dark)"],
   ]);
-  gradient(defs, "gw-hub-ring", "linearGradient", { x1: 0, y1: 0, x2: 0, y2: 1 }, [
-    [0, "var(--hub-light)"], [0.5, "var(--hub-dark)"], [1, "var(--hub-dark)"],
+  gradient(defs, "gw-hub-top", "linearGradient", { x1: 0, y1: 0, x2: 0, y2: 1 }, [
+    [0, "var(--hub-mid)"], [1, "var(--hub-dark)"],
+  ]);
+  // Needles are lit from the hub at night, so they are brightest at the root (one colour by day).
+  gradient(defs, "gw-needle", "linearGradient", { x1: 0, y1: 1, x2: 0, y2: 0 }, [
+    [0.1, "var(--needle-root)"], [0.6, "var(--needle)"],
   ]);
   gradient(defs, "gw-window-lip", "linearGradient", { x1: 0, y1: 0, x2: 0, y2: 1 }, [
     [0, "var(--rim-dark)"], [1, "var(--window-lip)"],
@@ -86,18 +91,21 @@ export function createDefs(defs) {
  * @param {DialConfig} config
  * @param {Circle} place
  * @param {string} idPrefix  unique per drawn dial (for clip paths)
+ * @param {string|null} light  daylight bitmap for the face (bake.js faceLight), if any
  * @returns {Dial}
  */
-export function renderDial(parent, defs, config, place, idPrefix) {
+export function renderDial(parent, defs, config, place, idPrefix, light) {
   const R = place.r;
   const g = svgEl("g", { class: `dial dial-${config.kind}`, transform: `translate(${place.cx} ${place.cy})` }, parent);
 
   // Face
   svgEl("circle", { class: "dial-rim", r: R + 3, fill: "none", stroke: "url(#gw-rim)", "stroke-width": 6 }, g);
   svgEl("circle", { r: R, fill: "url(#gw-face)" }, g);
+  if (light) svgEl("image", { class: "face-light", href: light, x: -R, y: -R, width: 2 * R, height: 2 * R, preserveAspectRatio: "none" }, g);
   svgEl("circle", { r: R, fill: "url(#gw-face-shade)" }, g);
-  svgEl("circle", { r: R, fill: "url(#gw-face-glow)" }, g);
-  svgEl("circle", { r: R, fill: "url(#gw-face-sheen)" }, g);
+  svgEl("circle", { class: "face-glow", r: R, fill: "url(#gw-face-glow)" }, g);
+  // Night glow of the print, pre-composed by bakeGlow()
+  const markGlow = svgEl("image", { class: "mark-glow", x: -R, y: -R, width: 2 * R, height: 2 * R, preserveAspectRatio: "none" }, g);
 
   const { scale } = config;
   const angleOf = (/** @type {number} */ v) => valueToAngle(scale, v);
@@ -123,8 +131,6 @@ export function renderDial(parent, defs, config, place, idPrefix) {
     const plain = mine.filter((t) => !tinted(t));
     const rOut = def.rOuter * R, rIn = (def.rOuter - def.length) * R;
     const width = def.width * R;
-    // Night back-lighting: a wider, faint copy under each tick (transparent by day)
-    svgEl("path", { class: "tick-halo", d: tickPath(mine, rOut + 1, rIn - 1), "stroke-width": r3(width + 3) }, g);
     if (plain.length) svgEl("path", { class: `tick ${def.cls ?? ""}`, d: tickPath(plain, rOut, rIn), "stroke-width": r3(width) }, g);
     for (const z of config.zones.filter((zz) => zz.tintTicks)) {
       const inZone = mine.filter((t) => t.value >= z.from && t.value <= z.to);
@@ -138,8 +144,11 @@ export function renderDial(parent, defs, config, place, idPrefix) {
   for (const num of n ? generateNumerals(scale, n) : []) {
     const { halfW, halfH } = numeralHalfSize(num.text, size, ls);
     const c = numeralCentre(num.angle, n.rOuter * R, halfW, halfH);
+    // textLength pins the width to the Helvetica metrics the layout assumes, so a wider fallback font
+    // is narrowed a little instead of running into the ticks
     const t = svgEl("text", {
       class: "numeral", x: r3(c.x - (ls * size) / 2), y: r3(c.y + halfH), "font-size": r3(size), "letter-spacing": `${ls}em`,
+      textLength: r3(2 * halfW + ls * size), lengthAdjust: "spacingAndGlyphs",
     }, g);
     t.textContent = num.text;
   }
@@ -162,6 +171,8 @@ export function renderDial(parent, defs, config, place, idPrefix) {
     const x = rect.x - place.cx, y = rect.y - place.cy;
     const wg = svgEl("g", { class: `counter counter-${win.id}` }, g);
     svgEl("rect", { x: r3(x - 3), y: r3(y - 3), width: r3(rect.w + 6), height: r3(rect.h + 6), rx: 4, fill: "url(#gw-window-lip)" }, wg);
+    // The lower edge of the cut-out in the face catches the light.
+    svgEl("path", { class: "counter-ledge", d: `M${r3(x - 1)},${r3(y + rect.h + 3.8)}h${r3(rect.w + 2)}` }, wg);
     svgEl("rect", { class: "counter-well", x: r3(x), y: r3(y), width: r3(rect.w), height: r3(rect.h), rx: 2 }, wg);
     for (const cell of rect.cells) {
       if (cell.tenths) svgEl("rect", { class: "counter-tenths", x: r3(cell.x - place.cx + 1.5), y: r3(y + 1.5), width: r3(cell.w - 3), height: r3(rect.h - 3) }, wg);
@@ -202,13 +213,17 @@ export function renderDial(parent, defs, config, place, idPrefix) {
 
   const needle = createNeedle(svgEl("g", { class: "needle-layer" }, g), scale, nd, R);
 
-  // Hub cap: bevelled ring, domed top, small highlight
+  // Hub cap: matte black, flat-topped, with a narrow rounded edge
   const hr = config.hub * R;
   const k = Math.min(1, R / 300); // shadow offsets shrink on small gauges
-  svgEl("circle", { class: "hub-shadow", cx: 4 * k, cy: 8 * k, r: hr + 2 * k }, g);
-  svgEl("circle", { r: hr, fill: "url(#gw-hub-ring)" }, g);
-  svgEl("circle", { r: hr * 0.84, fill: "url(#gw-hub)" }, g);
-  svgEl("ellipse", { class: "hub-glint", cx: -hr * 0.3, cy: -hr * 0.42, rx: hr * 0.32, ry: hr * 0.14, transform: "rotate(-25)" }, g);
+  svgEl("circle", { class: "hub-shadow", cx: 3 * k, cy: 7 * k, r: hr + 2.5 * k }, g);
+  svgEl("circle", { r: hr, fill: "url(#gw-hub-side)" }, g);
+  const top = hr - Math.max(2, hr * 0.07);
+  svgEl("circle", { r: top, fill: "url(#gw-hub-top)" }, g);
+  svgEl("circle", { class: "hub-edge", r: top, "stroke-width": Math.max(1, hr * 0.012) }, g);
+
+  /** The printed parts of the face, for the night glow. */
+  const printed = g.querySelectorAll(":scope > .zone, :scope > .tick, :scope > .numeral, :scope > .legend, :scope > .face-icon");
 
   return {
     config,
@@ -216,11 +231,54 @@ export function renderDial(parent, defs, config, place, idPrefix) {
     element: g,
     needle,
     windows,
+    async bakeGlow(glow) {
+      const markup = glowMarkup(printed, defs, glow);
+      const url = await bakeGlow({ x: -R, y: -R, w: 2 * R, h: 2 * R }, markup, { scale: R > 200 ? 0.7 : 1.2, blur: [R * 0.011, R * 0.035], clipR: R });
+      markGlow.setAttribute("href", url);
+      await needle.bakeGlow(glow.needle);
+    },
     setLamp(id, level) {
       const lit = lamps[id];
       if (lit) setLevel(lit, Number(level));
     },
   };
+}
+
+/** @param {string} s */
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+/**
+ * Standalone SVG markup of the printed parts in the lit colours (page CSS does
+ * not apply inside the baked image, so colours and fonts are spelled out).
+ * @param {Iterable<Element>} printed @param {Element} defs
+ * @param {{ mark: string, red: string, font: string }} glow
+ */
+function glowMarkup(printed, defs, glow) {
+  const ser = new XMLSerializer();
+  const symbols = new Set();
+  let out = "";
+  for (const el of printed) {
+    const red = el.classList.contains("zone-red");
+    const colour = red ? glow.red : glow.mark;
+    const a = (/** @type {string} */ name) => el.getAttribute(name);
+    if (el.classList.contains("zone")) out += `<path d="${a("d")}" fill="${colour}"/>`;
+    else if (el.classList.contains("tick")) out += `<path d="${a("d")}" fill="none" stroke="${colour}" stroke-width="${a("stroke-width")}"/>`;
+    else if (el.tagName === "text") {
+      const weight = el.classList.contains("numeral") ? 500 : 400;
+      const fit = a("textLength") ? ` textLength="${a("textLength")}" lengthAdjust="spacingAndGlyphs"` : "";
+      out += `<text x="${a("x")}" y="${a("y")}"${fit} font-size="${a("font-size")}" letter-spacing="${a("letter-spacing") ?? 0}" text-anchor="middle" ` +
+        `font-weight="${weight}" font-family='${glow.font}' fill="${colour}">${esc(el.textContent ?? "")}</text>`;
+    } else if (el.tagName === "use") {
+      const href = a("href") ?? "";
+      symbols.add(href.slice(1));
+      out += `<use href="${href}" x="${a("x")}" y="${a("y")}" width="${a("width")}" height="${a("height")}" color="${colour}"/>`;
+    }
+  }
+  const defsMarkup = [...symbols].map((id) => {
+    const sym = defs.querySelector(`#${id}`);
+    return sym ? ser.serializeToString(sym) : "";
+  }).join("");
+  return `<defs>${defsMarkup}</defs>${out}`;
 }
 
 /**
@@ -229,14 +287,15 @@ export function renderDial(parent, defs, config, place, idPrefix) {
  * @param {Element} defs
  * @param {Variant} variant
  * @param {{ tach: Circle, speedo: Circle }} dials
+ * @param {string|null} light
  */
-export function renderVariant(parent, defs, variant, dials) {
+export function renderVariant(parent, defs, variant, dials, light) {
   const group = svgEl("g", { class: "variant", "data-variant": variant.name }, parent);
   return {
     name: variant.name,
     group,
-    tach: renderDial(group, defs, variant.tach, dials.tach, `v${variant.name}-tach`),
-    speedo: renderDial(group, defs, variant.speedo, dials.speedo, `v${variant.name}-speedo`),
+    tach: renderDial(group, defs, variant.tach, dials.tach, `v${variant.name}-tach`, light),
+    speedo: renderDial(group, defs, variant.speedo, dials.speedo, `v${variant.name}-speedo`, light),
   };
 }
 

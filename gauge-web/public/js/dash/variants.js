@@ -162,7 +162,7 @@ const SMALL_NEEDLE = {
  * @returns {DialConfig}
  */
 function small(kind, ends, zones, ticks, icon) {
-  const letter = { y: -0.17, size: 0.24 };
+  const letter = { y: -0.15, size: 0.27 };
   return {
     id: kind,
     kind,
@@ -170,7 +170,7 @@ function small(kind, ends, zones, ticks, icon) {
     ticks,
     numerals: null,
     legends: [{ text: ends[0], x: -0.66, ...letter }, { text: ends[1], x: 0.66, ...letter }],
-    icons: [{ icon, x: 0, y: 0.5, size: 0.46 }],
+    icons: [{ icon, x: 0, y: 0.5, size: 0.5 }],
     zones,
     windows: [],
     lamps: [],
@@ -183,12 +183,14 @@ function small(kind, ends, zones, ticks, icon) {
 /** Fuel (E / half / F) and coolant temperature (C / H, red at the hot end). Shared by both variants. */
 export const SMALL_GAUGES = Object.freeze({
   fuel: small("fuel", ["E", "F"], [], [
-    { every: 0.5, rOuter: 0.93, length: 0.2, width: 0.06, cls: "major" },
-    { every: 0.25, rOuter: 0.93, length: 0.12, width: 0.045, cls: "minor" },
+    { every: 0.5, rOuter: 0.93, length: 0.22, width: 0.065, cls: "major" },
+    { every: 0.25, rOuter: 0.93, length: 0.14, width: 0.05, cls: "minor" },
+    { every: 0.125, rOuter: 0.93, length: 0.08, width: 0.035, cls: "minor" },
   ], "fuel"),
   temp: small("temp", ["C", "H"], [{ from: 0.8, to: 1, cls: "zone-red", rOuter: 0.95, width: 0.1, tintTicks: true }], [
-    { every: 1, rOuter: 0.93, length: 0.2, width: 0.06, cls: "major" },
-    { every: 0.5, rOuter: 0.93, length: 0.12, width: 0.045, cls: "minor" },
+    { every: 1, rOuter: 0.93, length: 0.22, width: 0.065, cls: "major" },
+    { every: 0.5, rOuter: 0.93, length: 0.14, width: 0.05, cls: "minor" },
+    { every: 0.25, rOuter: 0.93, length: 0.08, width: 0.035, cls: "minor" },
   ], "temp"),
 });
 

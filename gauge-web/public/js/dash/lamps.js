@@ -26,17 +26,21 @@
 export const LAMP_DEFS = Object.freeze([
   { id: "signalL", icon: "arrow", color: "green", slot: ["signals", "left"] },
   { id: "signalR", icon: "arrow", color: "green", slot: ["signals", "right"], mirror: true },
-  { id: "lowBeam", icon: "lowBeam", color: "green", slot: ["topLeft", 2] },
-  { id: "highBeam", icon: "highBeam", color: "blue", slot: ["topLeft", 1] },
+  // Headlamps, top left
   { id: "fog", icon: "fog", color: "green", slot: ["topLeft", 0] },
+  { id: "highBeam", icon: "highBeam", color: "blue", slot: ["topLeft", 1] },
+  { id: "lowBeam", icon: "lowBeam", color: "green", slot: ["topLeft", 2] },
+  // Amber system faults, top right
+  { id: "tc", icon: "skid", color: "amber", slot: ["topRight", 0] },
   { id: "abs", icon: "abs", color: "amber", slot: ["topRight", 1] },
-  { id: "tc", icon: "skid", color: "amber", slot: ["topRight", 2] },
-  { id: "handbrake", icon: "parkingBrake", color: "red", slot: ["bottomLeft", 1] },
-  { id: "battery", icon: "battery", color: "red", slot: ["bottomLeft", 2] },
+  { id: "checkEngine", icon: "engine", color: "amber", slot: ["topRight", 2] },
+  // Engine start lamps, bottom left: lit with the ignition on until the engine runs
   { id: "oil", icon: "oil", color: "red", slot: ["bottomLeft", 0] },
-  { id: "checkEngine", icon: "engine", color: "amber", slot: ["besideFuel", "left"] },
-  { id: "lowFuel", icon: "fuel", color: "amber", slot: ["besideFuel", "right"] },
-  { id: "glow", icon: "glow", color: "amber", slot: ["bottomRight", 1], only: "6k", synthesised: true },
+  { id: "glow", icon: "glow", color: "amber", slot: ["bottomLeft", 1], only: "6k", synthesised: true },
+  { id: "battery", icon: "battery", color: "red", slot: ["bottomLeft", 2] },
+  // Parking brake and low fuel, bottom right
+  { id: "handbrake", icon: "parkingBrake", color: "red", slot: ["bottomRight", 0] },
+  { id: "lowFuel", icon: "fuel", color: "amber", slot: ["bottomRight", 2] },
 ]);
 
 /** Every lamp `resolveLamps` reports, ECONOMY included. */

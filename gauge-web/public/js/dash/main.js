@@ -1,5 +1,6 @@
 // @ts-check
 import { connectStream } from "../stream.js";
+import { faceLight } from "./bake.js";
 import { autoHide, shortcutAllowed } from "./controls.js";
 import { createCounter } from "./counters.js";
 import { createDefs, renderDial, renderVariant } from "./dial.js";
@@ -29,10 +30,11 @@ const SAVE_EVERY_MS = 2000;
 const params = parseParams(location.search);
 const svg = /** @type {SVGSVGElement} */ (/** @type {unknown} */ (document.getElementById("stage")));
 svg.setAttribute("viewBox", `0 0 ${STAGE.width} ${STAGE.height}`);
-applyPalette(svg, DAY);
+applyPalette(document.documentElement, DAY);
 
 const defs = svgEl("defs", {}, svg);
 createDefs(defs);
+const light = faceLight();
 createIconDefs(defs);
 createLampDefs(defs);
 svgEl("rect", { class: "panel", width: STAGE.width, height: STAGE.height }, svg);
@@ -41,8 +43,8 @@ const dialLayer = svgEl("g", { class: "dials" }, svg);
 const slotLayer = svgEl("g", { class: "slots" }, svg);
 
 const views = {
-  "6k": renderVariant(dialLayer, defs, VARIANTS["6k"], DIALS),
-  "8k": renderVariant(dialLayer, defs, VARIANTS["8k"], DIALS),
+  "6k": renderVariant(dialLayer, defs, VARIANTS["6k"], DIALS, light),
+  "8k": renderVariant(dialLayer, defs, VARIANTS["8k"], DIALS, light),
 };
 const allViews = Object.values(views);
 const counters = allViews.map((v) => ({
@@ -54,8 +56,8 @@ const counters = allViews.map((v) => ({
 /** Small gauges: the slot is the outer edge of the rim, which sits 6 units outside the face. */
 const faceIn = (/** @type {{ cx: number, cy: number, r: number }} */ slot) => ({ cx: slot.cx, cy: slot.cy, r: slot.r - 7 });
 const gauges = {
-  fuel: renderDial(slotLayer, defs, SMALL_GAUGES.fuel, faceIn(SLOTS.fuel), "fuel"),
-  temp: renderDial(slotLayer, defs, SMALL_GAUGES.temp, faceIn(SLOTS.temp), "temp"),
+  fuel: renderDial(slotLayer, defs, SMALL_GAUGES.fuel, faceIn(SLOTS.fuel), "fuel", light),
+  temp: renderDial(slotLayer, defs, SMALL_GAUGES.temp, faceIn(SLOTS.temp), "temp", light),
 };
 const panel = createLampPanel(slotLayer, SLOTS);
 /** Every lamp, ECONOMY (on the 8k tachometer face) included, fades like a bulb. */
@@ -63,6 +65,13 @@ const bulbs = createBulbs(Object.fromEntries(LAMP_IDS.map((id) => [
   id,
   id === "economy" ? (/** @type {number} */ level) => allViews.forEach((v) => v.tach.setLamp("economy", level)) : (/** @type {number} */ level) => panel.set(id, level),
 ])));
+
+/** Brightness of the back-lighting for the baked glow layers; they are not painted at all while dark. @param {number} level */
+function setIllum(level) {
+  svg.style.setProperty("--illum", String(Math.round(level * 1000) / 1000));
+  svg.classList.toggle("lit", level > 0);
+  svg.classList.toggle("dark", level < 1);
+}
 
 /** Dash illumination: blends the DAY and NIGHT palettes over a short incandescent fade; idle once settled. */
 const illumination = {
@@ -77,15 +86,19 @@ const illumination = {
     const target = this.on ? 1 : 0;
     if (this.level === target) return;
     this.level = bulbStep(this.level, this.on, dt, ILLUMINATION_FADE);
-    applyPalette(svg, mixPalette(DAY, NIGHT, this.level));
+    applyPalette(document.documentElement, mixPalette(DAY, NIGHT, this.level));
+    setIllum(this.level);
   },
   /** @param {boolean} on */
   snap(on) {
     this.on = on;
     this.level = on ? 1 : 0;
-    applyPalette(svg, on ? NIGHT : DAY);
+    applyPalette(document.documentElement, on ? NIGHT : DAY);
+    setIllum(this.level);
   },
 };
+
+setIllum(0);
 
 /** @type {"6k"|"8k"|null} */
 let shown = null;
@@ -104,9 +117,15 @@ const painted = (/** @type {string} */ name, /** @type {number} */ now) => name 
 
 if (params.slots) drawSlotOutlines();
 
+/** Night glow of every face and needle, baked once in the lit colours; until it is ready the dash is lit without it. */
+const glowColours = { mark: NIGHT.mark, red: NIGHT.red, needle: NIGHT.needle, font: NIGHT.font };
+const bakeStart = performance.now();
+const glowReady = Promise.all([...allViews.flatMap((v) => [v.tach, v.speedo]), gauges.fuel, gauges.temp].map((d) => d.bakeGlow(glowColours)))
+  .then(() => performance.now() - bakeStart, (e) => console.warn("night glow unavailable:", e));
+
 // Handle for later steps and for poking at the page from the console.
 /** @type {Record<string, unknown>} */
-const handle = { views, gauges, panel, bulbs, illumination, show, slotLayer, svg, params };
+const handle = { views, gauges, panel, bulbs, illumination, show, slotLayer, svg, params, glowReady };
 Object.assign(window, { gaugeWeb: handle });
 
 /** Single-letter shortcuts; more are added in live mode. @type {Record<string, () => void>} */
@@ -324,7 +343,6 @@ function drawSlotOutlines() {
   circle(SLOTS.temp);
   circle(SLOTS.fuel);
   Object.values(SLOTS.signals).forEach(circle);
-  Object.values(SLOTS.besideFuel).forEach(circle);
   Object.values(SLOTS.lamps).flat().forEach(circle);
   Object.values(SLOTS.strips).forEach(rect);
 }

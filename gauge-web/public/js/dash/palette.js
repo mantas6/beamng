@@ -14,18 +14,17 @@ export const DAY = Object.freeze({
   faceCentre: "#141414",
   faceEdge: "#0a0a0a",
   faceShade: "rgba(0, 0, 0, 0.75)",
-  faceSheen: "rgba(255, 255, 255, 0.05)",
   rimDark: "#000000",
   rimLight: "#2a2a2a",
   mark: "#eee6d2",
   red: "#e5321f",
   needle: "#ff7a1c",
-  needleLight: "#ffb25a",
+  needleRoot: "#ff7a1c",
   needleDark: "#c9520e",
   needleShadow: "#000000", // opaque; the shadow groups carry the opacity
-  hubLight: "#4b4b4b",
-  hubMid: "#1b1b1b",
-  hubDark: "#050505",
+  hubLight: "#3a3a3a",
+  hubMid: "#191919",
+  hubDark: "#0b0b0b",
   pin: "#2c2c2c",
   window: "#020202",
   windowLip: "#262626",
@@ -45,11 +44,10 @@ export const DAY = Object.freeze({
   lampAmberUnlit: "#13100a",
   lampGreenUnlit: "#09120c",
   lampBlueUnlit: "#090c15",
-  // Back-lighting halos, only visible at night
-  markHalo: "rgba(170, 255, 200, 0)",
-  needleHalo: "rgba(255, 90, 30, 0)",
+  // Light from the bulbs behind the face, only at night
   faceGlow: "rgba(120, 255, 170, 0)",
-  font: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+  // Helvetica Neue on the Mac; metric-compatible clones elsewhere. Numerals are laid out for these metrics.
+  font: '"Helvetica Neue", Helvetica, Arial, "Nimbus Sans", "Nimbus Sans L", "Liberation Sans", Arimo, "TeX Gyre Heros", sans-serif',
 });
 
 /**
@@ -64,16 +62,15 @@ export const NIGHT = Object.freeze({
   faceCentre: "#060706",
   faceEdge: "#020302",
   faceShade: "rgba(0, 0, 0, 0.8)",
-  faceSheen: "rgba(255, 255, 255, 0)",
   rimLight: "#0c0c0c",
   mark: "#dcfbe6",
   red: "#ff3a24",
   needle: "#ff6a1e",
-  needleLight: "#ffa060",
-  needleDark: "#e0480e",
-  hubLight: "#262626",
-  hubMid: "#0e0e0e",
-  hubDark: "#020202",
+  needleRoot: "#ffa868",
+  needleDark: "#f2561a",
+  hubLight: "#1c1c1c",
+  hubMid: "#0c0c0c",
+  hubDark: "#040404",
   pin: "#111111",
   windowLip: "#101010",
   drumDigit: "#d6f7e1",
@@ -84,9 +81,7 @@ export const NIGHT = Object.freeze({
   lampAmberUnlit: "#090703",
   lampGreenUnlit: "#030805",
   lampBlueUnlit: "#030509",
-  markHalo: "rgba(150, 255, 190, 0.1)",
-  needleHalo: "rgba(255, 80, 25, 0.3)",
-  faceGlow: "rgba(120, 255, 170, 0.045)",
+  faceGlow: "rgba(120, 255, 170, 0.05)",
 });
 
 /** @param {string} c @returns {[number, number, number, number]|null} r, g, b, alpha */

@@ -1,5 +1,6 @@
 // @ts-check
 import { needleAngle, needlePath, restAngle } from "./geometry.js";
+import { bakeGlow } from "./bake.js";
 import { svgEl } from "./svg.js";
 
 /**
@@ -11,6 +12,7 @@ import { svgEl } from "./svg.js";
  * @property {number} restAngle
  * @property {number} maxAngle                    the end stop
  * @property {() => number} angle                 last angle set
+ * @property {(colour: string) => Promise<void>} bakeGlow  pre-compose the night glow around the needle
  */
 
 /** Smallest angle change written to the DOM, deg (about 0.1 stage units at the tip). */
@@ -43,9 +45,14 @@ export function createNeedle(parent, scale, shape, R) {
     rotors.push(rot);
   }
   const rot = svgEl("g", { class: "needle" }, parent);
-  svgEl("path", { class: "needle-body", d }, rot);
-  // Stamped needles have a crease along the pointer: shade its right half.
+  // Lit translucent plastic at night: a pre-composed glow that turns with the needle (a bitmap, no filter)
   const L = shape.length * R, b = (shape.baseWidth * R) / 2, t = (shape.tipWidth * R) / 2;
+  const blur = R * 0.014, m = blur * 3.5;
+  const half = (Math.max(shape.baseWidth, shape.tailWidth) * R) / 2 + m;
+  const box = { x: -half, y: -L - t - m, w: 2 * half, h: L + t + shape.tail * R + 2 * m };
+  const glow = svgEl("image", { class: "needle-glow", x: box.x, y: box.y, width: box.w, height: box.h, preserveAspectRatio: "none" }, rot);
+  svgEl("path", { class: "needle-body", d, fill: "url(#gw-needle)" }, rot);
+  // Stamped needles have a crease along the pointer: shade its right half.
   svgEl("path", { class: "needle-facet", d: `M0,${-L - t * 0.6}L${t},${-L + t}L${b},0L0,0Z` }, rot);
   rotors.push(rot);
 
@@ -67,5 +74,8 @@ export function createNeedle(parent, scale, shape, R) {
     restAngle: rest,
     maxAngle: scale.endAngle + shape.overshoot,
     angle: () => current,
+    async bakeGlow(colour) {
+      glow.setAttribute("href", await bakeGlow(box, `<path d="${d}" fill="${colour}"/>`, { scale: R > 200 ? 1 : 2, blur: [blur * 0.5, blur * 1.5] }));
+    },
   };
 }

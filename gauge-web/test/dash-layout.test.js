@@ -5,7 +5,7 @@ import { DIALS, SLOTS, STAGE } from "../public/js/dash/layout.js";
 import { parseParams } from "../public/js/dash/params.js";
 
 const circles = [
-  SLOTS.temp, SLOTS.fuel, ...Object.values(SLOTS.signals), ...Object.values(SLOTS.besideFuel), ...Object.values(SLOTS.lamps).flat(),
+  SLOTS.temp, SLOTS.fuel, ...Object.values(SLOTS.signals), ...Object.values(SLOTS.lamps).flat(),
 ];
 const rects = Object.values(SLOTS.strips);
 
@@ -57,6 +57,26 @@ describe("layout", () => {
       assert.ok(!used.has(place), `${l.id} shares a slot`);
       used.add(place);
     }
+  });
+
+  it("balances the corner lamps and keeps them symmetric", () => {
+    for (const variant of ["6k", "8k"]) {
+      const lamps = LAMP_DEFS.filter((l) => (!l.only || l.only === variant) && l.slot[0] in SLOTS.lamps);
+      const count = (corner) => lamps.filter((l) => l.slot[0] === corner).length;
+      const counts = Object.fromEntries(Object.keys(SLOTS.lamps).map((c) => [c, count(c)]));
+      for (const [corner, n] of Object.entries(counts)) assert.ok(n >= 2 && n <= 3, `${variant} ${corner}: ${n}`);
+      assert.ok(Math.abs(counts.topLeft - counts.topRight) <= (variant === "8k" ? 0 : 1), `${variant} top ${JSON.stringify(counts)}`);
+      assert.ok(Math.abs(counts.bottomLeft - counts.bottomRight) <= (variant === "8k" ? 0 : 1), `${variant} bottom ${JSON.stringify(counts)}`);
+      // A corner with two lamps uses its outer cells, so mirrored corners line up.
+      for (const [corner, n] of Object.entries(counts)) {
+        if (n === 2) assert.deepEqual(lamps.filter((l) => l.slot[0] === corner).map((l) => l.slot[1]).sort(), [0, 2], `${variant} ${corner}`);
+      }
+    }
+  });
+
+  it("keeps the red warnings in the bottom corners, apart from the green and blue indicators", () => {
+    for (const l of LAMP_DEFS.filter((d) => d.color === "red")) assert.match(l.slot[0], /^bottom/, l.id);
+    for (const l of LAMP_DEFS.filter((d) => d.color === "green" || d.color === "blue")) assert.doesNotMatch(l.slot[0], /^bottom/, l.id);
   });
 });
 

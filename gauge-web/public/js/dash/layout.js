@@ -9,7 +9,7 @@
  *   |          /      \                                /      \               |
  *   |         |  tach  |                              |  speedo |             |
  *   |          \______/                                \______/               |
- *   +-lamps.bottomLeft-[strip]-(lamp)-( fuel )-(lamp)-[strip]-lamps.bottomRight+
+ *   +-lamps.bottomLeft-[strip]-------( fuel )-------[strip]-lamps.bottomRight-+
  */
 
 /** @typedef {{ cx: number, cy: number, r: number }} Circle */
@@ -27,9 +27,12 @@ export const DIALS = Object.freeze({
 });
 
 /** Radius of a warning-lamp cell (the pictogram fills most of it). */
-export const LAMP_R = 36;
+export const LAMP_R = 40;
 
-/** Three lamp cells on a diagonal across a stage corner, following the dial's curve. */
+/**
+ * Three lamp cells on a diagonal across a stage corner, following the dial's
+ * curve. A corner with two lamps uses the outer two cells.
+ */
 const corner = (/** @type {number} */ sx, /** @type {number} */ sy) =>
   Object.freeze([[48, 170], [109, 109], [170, 48]].map(([x, y]) =>
     Object.freeze({ cx: sx < 0 ? STAGE.width - x : x, cy: sy < 0 ? STAGE.height - y : y, r: LAMP_R })));
@@ -41,17 +44,12 @@ const corner = (/** @type {number} */ sx, /** @type {number} */ sy) =>
  */
 export const SLOTS = Object.freeze({
   /** Small gauges in the gaps above and below where the dials meet. */
-  temp: Object.freeze({ cx: 800, cy: 145, r: 125 }),
-  fuel: Object.freeze({ cx: 800, cy: 855, r: 125 }),
+  temp: Object.freeze({ cx: 800, cy: 145, r: 134 }),
+  fuel: Object.freeze({ cx: 800, cy: 855, r: 134 }),
   /** Turn-signal arrows, flanking the temperature gauge. */
   signals: Object.freeze({
     left: Object.freeze({ cx: 640, cy: 60, r: 38 }),
     right: Object.freeze({ cx: 960, cy: 60, r: 38 }),
-  }),
-  /** Lamps flanking the fuel gauge, mirroring the turn signals. */
-  besideFuel: Object.freeze({
-    left: Object.freeze({ cx: 640, cy: 940, r: 38 }),
-    right: Object.freeze({ cx: 960, cy: 940, r: 38 }),
   }),
   /** Warning-lamp cells in the four corners, listed from the side edge to the top/bottom edge. */
   lamps: Object.freeze({
