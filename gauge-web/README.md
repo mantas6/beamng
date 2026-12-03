@@ -8,7 +8,7 @@ server receives telemetry from the game over UDP and streams it to any browser
 on the local network, so the cluster can run full-screen on a second device
 such as a laptop or tablet.
 
-![The petrol (8k) cluster at night, with the low beam, a turn signal and the ECONOMY lamp lit](docs/dashboard.png)
+![The petrol (8k) cluster at night, with the low beam and a turn signal lit](docs/dashboard.png)
 
 > Status: the server, demo drive, debug page, settings dialog, OutGauge input
 > and the receiving side of the gauge-web mod work and are tested. **The mod
@@ -217,7 +217,6 @@ red band starts at about 121 °C (`TEMP_POINTS` in `needle-physics.js`).
 | Parking brake | bottom-right corner | red | `handbrake` | yes |
 | Low fuel | bottom-right corner | amber | `lowFuel`, else derived from the fuel level | derived |
 | Glow plugs (6k only) | bottom-left corner, between oil and charge | amber | **synthesised** | synthesised only with a known ignition, so not with OutGauge |
-| ECONOMY (8k only) | on the tachometer | green | **synthesised** | yes |
 
 The lamps are grouped by what they mean: headlamps top left, system faults
 top right, the lamps that light from ignition-on until the engine runs bottom
@@ -227,15 +226,10 @@ in the two bottom corners.
 The mod and the demo report every lamp bit; lamps a car does not have arrive
 as unknown. Unknown lamps stay dark, except that an unknown low-fuel lamp is
 derived from the fuel level (on below 10 %, off again above 13 %). The game has
-no glow-plug or economy signal, so those two are synthesised in the browser:
-
-- **Glow plugs** (diesel cluster): lit when the ignition is switched on with
-  the engine stopped, for 8 s at -10 °C coolant down to 0.8 s at 70 °C and
-  above, and out as soon as the engine runs or the ignition is switched off.
-- **ECONOMY** (petrol cluster): the real lamp is a vacuum switch, lit at light
-  load. Here it lights after 0.6 s of driving above 20 km/h at no more than 30 %
-  throttle with the engine running, and goes out at once above 42 % throttle,
-  below 12 km/h or when the engine stops; the gaps keep it from flickering.
+no glow-plug signal, so that lamp (diesel cluster) is synthesised in the
+browser: lit when the ignition is switched on with the engine stopped, for 8 s
+at -10 °C coolant down to 0.8 s at 70 °C and above, and out as soon as the
+engine runs or the ignition is switched off.
 
 With the ignition off or at accessory only the turn signals / hazards and the
 headlamp indicators can light, as on the real car; with no signal nothing
@@ -402,8 +396,7 @@ Static mode has no controls, status line or keys other than `D`.
 | `odometer=<km>`, `trip=<km>` | counter readings, e.g. `odometer=323166.4&trip=30.7` (fractions show drums mid-roll) |
 | `fuel=<0..1>`, `temp=<deg C>` | small gauge readings (omitted: needle on its pin) |
 | `ignition=0\|1\|2\|3` | ignition position; below 2 the tachometer and small gauges rest (default: unknown, counts as on) |
-| `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc`, `glow` (6k), `economy` (8k) |
-| `economy=1` | light the ECONOMY lamp (8k), same as adding it to `lamps` |
+| `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc`, `glow` (6k) |
 | `night=1` | illumination on (night look) |
 | `slots=1` | outline the layout slots (works live too) |
 

@@ -12,7 +12,6 @@ import { LAMP_IDS } from "./lamps.js";
  * @property {number} speed           km/h
  * @property {number|null} maxRpm     feeds `auto` variant selection
  * @property {string|null} fuelType   feeds `auto` variant selection
- * @property {boolean} economy        light the ECONOMY lamp (8k)
  * @property {number|null} fuel       0..1; null leaves the fuel gauge on its pin
  * @property {number|null} temp       coolant deg C; null leaves the gauge on its pin
  * @property {0|1|2|3|null} ignition  null: as a source that cannot report it (on)
@@ -52,7 +51,6 @@ export function parseParams(search) {
   const ign = num(q.get("ignition"), null);
   const fuel = num(q.get("fuel"), null);
   const lamps = lampList(q.get("lamps"), LAMP_IDS);
-  if (flag(q.get("economy")) && !lamps.includes("economy")) lamps.push("economy");
   return {
     static: flag(q.get("static")),
     variant: variant === "6k" || variant === "8k" ? variant : "auto",
@@ -60,7 +58,6 @@ export function parseParams(search) {
     speed: num(q.get("speed"), 0) ?? 0,
     maxRpm: num(q.get("maxRpm"), null),
     fuelType: q.get("fuelType") || null,
-    economy: lamps.includes("economy"),
     fuel: fuel === null ? null : Math.min(1, Math.max(0, fuel)),
     temp: num(q.get("temp"), null),
     ignition: ign === 0 || ign === 1 || ign === 2 || ign === 3 ? ign : null,

@@ -24,7 +24,6 @@ import { r3, svgEl } from "./svg.js";
  * @property {SVGElement} element
  * @property {import("./needle.js").Needle} needle
  * @property {Record<string, DialWindow>} windows
- * @property {(id: string, level: number|boolean) => void} setLamp  brightness 0..1 (or on/off)
  * @property {(glow: { mark: string, red: string, needle: string, font: string }) => Promise<void>} bakeGlow
  *   pre-compose the night glow of the print and the needle (colours of the lit look)
  */
@@ -80,7 +79,6 @@ export function createDefs(defs) {
     [0, "rgba(0,0,0,0.92)"], [0.14, "rgba(0,0,0,0.55)"], [0.32, "rgba(0,0,0,0.14)"], [0.5, "rgba(0,0,0,0)"],
     [0.68, "rgba(0,0,0,0.1)"], [0.86, "rgba(0,0,0,0.45)"], [1, "rgba(0,0,0,0.85)"],
   ]);
-  gradient(defs, "gw-lamp-glow", "radialGradient", {}, [[0, "var(--lamp-glow)"], [1, "transparent"]]);
 }
 
 /**
@@ -188,21 +186,6 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
     windows[win.id] = { rect, layer, element: wg };
   }
 
-  /** @type {Record<string, SVGElement>} */
-  const lamps = {};
-  for (const l of config.lamps) {
-    const lg = svgEl("g", { class: `lamp ${l.cls}` }, g);
-    const lens = {
-      x: r3((l.x - l.w / 2) * R), y: r3((l.y - l.h / 2) * R), width: r3(l.w * R), height: r3(l.h * R), rx: r3(l.h * R * 0.18),
-    };
-    svgEl("rect", { class: "lamp-lens", ...lens }, lg);
-    // Lit layer, faded by opacity only
-    const lit = svgEl("g", { class: "lamp-lit", opacity: 0, display: "none" }, lg);
-    svgEl("ellipse", { class: "lamp-glow", cx: l.x * R, cy: l.y * R, rx: l.w * R * 1.3, ry: l.h * R * 2.2, fill: "url(#gw-lamp-glow)" }, lit);
-    svgEl("rect", { class: "lamp-lens-lit", ...lens }, lit);
-    lamps[l.id] = lit;
-  }
-
   // Stop pin, just below the needle's rest position
   const nd = config.needle;
   const pinR = 0.013 * R, rho = config.stopPin * R, L = nd.length * R;
@@ -236,10 +219,6 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
       const url = await bakeGlow({ x: -R, y: -R, w: 2 * R, h: 2 * R }, markup, { scale: R > 200 ? 0.7 : 1.2, blur: [R * 0.011, R * 0.035], clipR: R });
       markGlow.setAttribute("href", url);
       await needle.bakeGlow(glow.needle);
-    },
-    setLamp(id, level) {
-      const lit = lamps[id];
-      if (lit) setLevel(lit, Number(level));
     },
   };
 }

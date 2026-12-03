@@ -60,11 +60,8 @@ const gauges = {
   temp: renderDial(slotLayer, defs, SMALL_GAUGES.temp, faceIn(SLOTS.temp), "temp", light),
 };
 const panel = createLampPanel(slotLayer, SLOTS);
-/** Every lamp, ECONOMY (on the 8k tachometer face) included, fades like a bulb. */
-const bulbs = createBulbs(Object.fromEntries(LAMP_IDS.map((id) => [
-  id,
-  id === "economy" ? (/** @type {number} */ level) => allViews.forEach((v) => v.tach.setLamp("economy", level)) : (/** @type {number} */ level) => panel.set(id, level),
-])));
+/** Every lamp fades like a bulb. */
+const bulbs = createBulbs(Object.fromEntries(LAMP_IDS.map((id) => [id, (/** @type {number} */ level) => panel.set(id, level)])));
 
 /** Brightness of the back-lighting for the baked glow layers; they are not painted at all while dark. @param {number} level */
 function setIllum(level) {

@@ -32,9 +32,6 @@ export const DAY = Object.freeze({
   drumDivider: "#151515",
   tenthsBg: "#e8e1cf",
   tenthsDigit: "#121212",
-  lampGreenOff: "#14261a",
-  lampGreenOn: "#47e57a",
-  lampGlow: "rgba(71, 229, 122, 0.35)",
   // Warning lamps: lit colours, and the nearly invisible unlit pictograms behind the smoked lens
   lampRed: "#ff2e1f",
   lampAmber: "#ffa31a",
@@ -76,7 +73,6 @@ export const NIGHT = Object.freeze({
   drumDigit: "#d6f7e1",
   tenthsBg: "#c9e8d3",
   tenthsDigit: "#050505",
-  lampGreenOff: "#0a150d",
   lampRedUnlit: "#090403",
   lampAmberUnlit: "#090703",
   lampGreenUnlit: "#030805",

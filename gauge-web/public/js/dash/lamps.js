@@ -19,8 +19,7 @@
  */
 
 /**
- * Every lamp in a slot. ECONOMY is the lamp printed on the 8k tachometer face
- * and is not listed here (no slot), but `resolveLamps` drives it too.
+ * Every lamp, each in a slot.
  * @type {readonly LampDef[]}
  */
 export const LAMP_DEFS = Object.freeze([
@@ -43,8 +42,8 @@ export const LAMP_DEFS = Object.freeze([
   { id: "lowFuel", icon: "fuel", color: "amber", slot: ["bottomRight", 2] },
 ]);
 
-/** Every lamp `resolveLamps` reports, ECONOMY included. */
-export const LAMP_IDS = Object.freeze([...LAMP_DEFS.map((l) => l.id), "economy"]);
+/** Every lamp `resolveLamps` reports. */
+export const LAMP_IDS = Object.freeze(LAMP_DEFS.map((l) => l.id));
 
 /** Wired past the ignition switch on a real car: turn signals / hazards and the headlamp indicators. */
 const UNSWITCHED = new Set(["signalL", "signalR", "lowBeam", "highBeam"]);
@@ -62,16 +61,6 @@ export const LOW_FUEL = Object.freeze({ on: 0.1, off: 0.13 });
  */
 export const GLOW = Object.freeze({ coldC: -10, coldS: 8, hotC: 70, hotS: 0.8 });
 
-/**
- * Synthesised ECONOMY lamp (8k). The real one is a manifold-vacuum switch: lit
- * at light load while driving. It lights after the "on" conditions have held
- * for `onDelayS` and goes out at once when an "off" threshold is crossed; the
- * gaps between the thresholds stop it flickering.
- */
-export const ECONOMY = Object.freeze({
-  onKmh: 20, offKmh: 12, onThrottle: 0.3, offThrottle: 0.42, onDelayS: 0.6,
-});
-
 /** Engine counts as running above this when the source cannot say. */
 const RUNNING_RPM = 300;
 
@@ -81,13 +70,11 @@ const RUNNING_RPM = 300;
  * @property {boolean|null} ignitionOn  null: unknown (no frame yet, or no signal)
  * @property {number} glowUntil         ms
  * @property {boolean} lowFuel
- * @property {boolean} economy
- * @property {number|null} economySince ms the "on" conditions have held since
  */
 
 /** @returns {LampMemory} */
 export function initialLampMemory() {
-  return { ignitionOn: null, glowUntil: -Infinity, lowFuel: false, economy: false, economySince: null };
+  return { ignitionOn: null, glowUntil: -Infinity, lowFuel: false };
 }
 
 /** @param {number} c deg C @returns {number} s */
@@ -102,8 +89,6 @@ export function glowSeconds(c) {
  * @property {number|null} [ignition]
  * @property {boolean|null} [engineRunning]
  * @property {number} [rpm]
- * @property {number} [speed]
- * @property {number} [throttle]
  * @property {number} [fuel]
  * @property {number} [waterTemp]
  * @property {Record<string, boolean|null>} [lamps]
@@ -150,18 +135,6 @@ export function resolveLamps(frame, variant, now, memory) {
   if (!ignitionOn || running) next.glowUntil = -Infinity;
   next.ignitionOn = ignitionOn;
   lamps.glow = variant === "6k" && now < next.glowUntil;
-
-  // ECONOMY: light load while moving, with threshold and time hysteresis.
-  const speed = frame.speed ?? 0, throttle = frame.throttle ?? 0;
-  if (!powered || !running || speed < ECONOMY.offKmh || throttle > ECONOMY.offThrottle) {
-    next.economy = false;
-    next.economySince = null;
-  } else if (!memory.economy) {
-    const onCond = speed >= ECONOMY.onKmh && throttle <= ECONOMY.onThrottle;
-    next.economySince = onCond ? memory.economySince ?? now : null;
-    next.economy = onCond && now - /** @type {number} */ (next.economySince) >= ECONOMY.onDelayS * 1000;
-  }
-  lamps.economy = variant === "8k" && next.economy;
 
   return { lamps, memory: next };
 }

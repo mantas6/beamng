@@ -82,12 +82,11 @@ describe("layout", () => {
 
 describe("page params", () => {
   it("parses the static mode", () => {
-    const p = parseParams("?static=1&variant=6k&rpm=3200&speed=87.5&economy=1");
+    const p = parseParams("?static=1&variant=6k&rpm=3200&speed=87.5");
     assert.equal(p.static, true);
     assert.equal(p.variant, "6k");
     assert.equal(p.rpm, 3200);
     assert.equal(p.speed, 87.5);
-    assert.equal(p.economy, true);
     assert.equal(p.rest, false);
   });
 
@@ -117,7 +116,5 @@ describe("page params", () => {
     assert.equal(parseParams("?fuel=7").fuel, 1);
     assert.equal(parseParams("?ignition=5").ignition, null);
     assert.deepEqual(parseParams("?lamps=all").lamps, [...LAMP_IDS]);
-    assert.deepEqual(parseParams("?economy=1").lamps, ["economy"]);
-    assert.equal(parseParams("?lamps=economy").economy, true);
   });
 });

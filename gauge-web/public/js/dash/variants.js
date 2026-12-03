@@ -36,14 +36,6 @@
  * @property {number} [hook]       length of the inward hooks at both ends
  * @property {boolean} [tintTicks] draw the ticks inside the zone in the zone colour
  *
- * @typedef {object} LampDef
- * @property {string} id
- * @property {number} x            centre
- * @property {number} y            centre
- * @property {number} w
- * @property {number} h
- * @property {string} cls          CSS class giving the lit colour
- *
  * @typedef {object} FaceIconDef
  * A pictogram printed on the face (see icons.js).
  * @property {string} icon
@@ -61,7 +53,6 @@
  * @property {LegendDef[]} legends
  * @property {ZoneDef[]} zones
  * @property {WindowDef[]} windows
- * @property {LampDef[]} lamps
  * @property {NeedleShape} needle
  * @property {number} hub          hub cap radius
  * @property {number} stopPin      radius of the stop pin's position
@@ -83,8 +74,8 @@ const TACH_NEEDLE = {
 /** @type {NeedleShape} */
 const SPEEDO_NEEDLE = { ...TACH_NEEDLE, length: 0.885, tail: 0.125, baseWidth: 0.04, tipWidth: 0.011, tailWidth: 0.075 };
 
-/** @param {number} max @param {ZoneDef[]} zones @param {LampDef[]} lamps @param {LegendDef[]} extraLegends */
-function tach(max, zones, lamps = [], extraLegends = []) {
+/** @param {number} max @param {ZoneDef[]} zones */
+function tach(max, zones) {
   return /** @type {DialConfig} */ ({
     id: `tach-${max / 1000}k`,
     kind: "tach",
@@ -94,10 +85,9 @@ function tach(max, zones, lamps = [], extraLegends = []) {
       { every: 500, rOuter: 0.935, length: 0.085, width: 0.026, cls: "minor" },
     ],
     numerals: { every: 1000, divisor: 1000, size: 0.2, rOuter: 0.745 },
-    legends: [{ text: "x1000r/min", x: 0, y: -0.33, size: 0.068, letterSpacing: -0.01 }, ...extraLegends],
+    legends: [{ text: "x1000r/min", x: 0, y: -0.33, size: 0.068, letterSpacing: -0.01 }],
     zones,
     windows: [],
-    lamps,
     needle: TACH_NEEDLE,
     hub: 0.17,
     stopPin: 0.6,
@@ -121,7 +111,6 @@ function speedo(max) {
       { id: "odometer", x: -0.27, y: -0.33, w: 0.54, h: 0.1, cells: 6 },
       { id: "trip", x: -0.18, y: 0.22, w: 0.36, h: 0.1, cells: 4, tenths: 1 },
     ],
-    lamps: [],
     needle: SPEEDO_NEEDLE,
     hub: 0.135,
     stopPin: 0.6,
@@ -139,12 +128,7 @@ export const VARIANTS = Object.freeze({
   "8k": {
     name: "8k",
     label: "petrol",
-    tach: tach(
-      8000,
-      [{ from: 6500, to: 8000, cls: "zone-red", rOuter: 0.95, width: 0.022, tintTicks: true }],
-      [{ id: "economy", x: 0, y: 0.6, w: 0.11, h: 0.05, cls: "lamp-green" }],
-      [{ text: "ECONOMY", x: 0, y: 0.5, size: 0.055, letterSpacing: 0.06 }],
-    ),
+    tach: tach(8000, [{ from: 6500, to: 8000, cls: "zone-red", rOuter: 0.95, width: 0.022, tintTicks: true }]),
     speedo: speedo(240),
   },
 });
@@ -173,7 +157,6 @@ function small(kind, ends, zones, ticks, icon) {
     icons: [{ icon, x: 0, y: 0.5, size: 0.5 }],
     zones,
     windows: [],
-    lamps: [],
     needle: SMALL_NEEDLE,
     hub: 0.17,
     stopPin: 0.56,

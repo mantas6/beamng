@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  BULB, ECONOMY, GLOW, LAMP_IDS, LOW_FUEL, bulbStep, glowSeconds, illuminationWanted, initialLampMemory, resolveLamps,
+  BULB, GLOW, LAMP_IDS, LOW_FUEL, bulbStep, glowSeconds, illuminationWanted, initialLampMemory, resolveLamps,
 } from "../public/js/dash/lamps.js";
 
 const RAW = ["signalL", "signalR", "hazard", "lowBeam", "highBeam", "fog", "handbrake", "oil", "battery", "checkEngine", "lowFuel", "abs", "tc"];
@@ -10,7 +10,7 @@ const allBits = (value) => Object.fromEntries(RAW.map((k) => [k, value]));
 /** A mod-like frame: everything known, engine running, parked. */
 function frame(over = {}) {
   return {
-    source: "mod", ignition: 2, engineRunning: true, rpm: 800, speed: 0, throttle: 0, fuel: 0.5, waterTemp: 85,
+    source: "mod", ignition: 2, engineRunning: true, rpm: 800, fuel: 0.5, waterTemp: 85,
     ...over,
     lamps: { ...allBits(false), ...over.lamps },
   };
@@ -111,46 +111,6 @@ describe("glow plug (synthesised, 6k)", () => {
 
   it("does not light with the engine already running", () => {
     assert.equal(run([[0, off], [100, on({ engineRunning: true })]])[1].glow, false);
-  });
-});
-
-describe("economy (synthesised, 8k)", () => {
-  const drive = (speed, throttle, over = {}) => frame({ speed, throttle, rpm: 2000, ...over });
-
-  it("lights after the light-load conditions held for the on delay", () => {
-    const d = ECONOMY.onDelayS * 1000;
-    const out = run([[0, drive(60, 0.1)], [d - 10, drive(60, 0.1)], [d + 10, drive(60, 0.1)]], "8k").map((l) => l.economy);
-    assert.deepEqual(out, [false, false, true]);
-  });
-
-  it("has hysteresis on throttle and speed and does not flicker", () => {
-    const d = ECONOMY.onDelayS * 1000 + 10;
-    const mid = (ECONOMY.onThrottle + ECONOMY.offThrottle) / 2;
-    const midKmh = (ECONOMY.onKmh + ECONOMY.offKmh) / 2;
-    const out = run([
-      [0, drive(60, 0.1)], [d, drive(60, 0.1)],
-      [d + 1, drive(60, mid)], // between thresholds: stays on
-      [d + 2, drive(midKmh, 0.1)], // slowing, still above the off speed: stays on
-      [d + 3, drive(60, ECONOMY.offThrottle + 0.01)], // off at once
-      [d + 4, drive(60, mid)], // between thresholds: stays off
-      [d + 5, drive(midKmh, 0.1)],
-    ], "8k").map((l) => l.economy);
-    assert.deepEqual(out, [false, true, true, true, false, false, false]);
-  });
-
-  it("restarts the on delay when interrupted, and needs a running engine and the 8k variant", () => {
-    const d = ECONOMY.onDelayS * 1000;
-    const out = run([[0, drive(60, 0.1)], [d / 2, drive(60, 0.9)], [d + 10, drive(60, 0.1)], [d * 1.5, drive(60, 0.1)]], "8k");
-    assert.deepEqual(out.map((l) => l.economy), [false, false, false, false]);
-    assert.equal(run([[0, drive(60, 0)], [d + 10, drive(60, 0, { engineRunning: false, rpm: 0 })]], "8k")[1].economy, false);
-    assert.equal(run([[0, drive(60, 0)], [d + 10, drive(60, 0)]], "6k")[1].economy, false);
-    assert.equal(run([[0, drive(60, 0, { ignition: 0 })], [d + 10, drive(60, 0, { ignition: 0 })]], "8k")[1].economy, false);
-  });
-
-  it("treats rpm as running when the source cannot report the engine state", () => {
-    const d = ECONOMY.onDelayS * 1000 + 10;
-    const f = drive(80, 0, { ignition: null, engineRunning: null });
-    assert.equal(run([[0, f], [d, f]], "8k")[1].economy, true);
   });
 });
 

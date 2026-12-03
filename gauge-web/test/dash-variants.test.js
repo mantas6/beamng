@@ -50,7 +50,6 @@ describe("variant configs", () => {
     assert.equal(VARIANTS["8k"].speedo.scale.max, 240);
     assert.equal(VARIANTS["6k"].tach.zones[0].from, 5000);
     assert.equal(VARIANTS["8k"].tach.zones[0].from, 6500);
-    assert.deepEqual(VARIANTS["8k"].tach.lamps.map((l) => l.id), ["economy"]);
     assert.deepEqual(VARIANTS["6k"].speedo.windows.map((w) => w.id), ["odometer", "trip"]);
   });
 });
