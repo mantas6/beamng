@@ -201,18 +201,27 @@ body {
   stroke-dasharray: 8 6;
 }
 
-.debug-link {
-  position: fixed;
-  right: 6px;
-  bottom: 4px;
-  font: 12px system-ui, sans-serif;
-  color: #777;
-  text-decoration: none;
+/* Connection status line and DEMO tag in the edge strips */
+.strip-text {
+  fill: var(--mark);
+  font-size: 21px;
+  letter-spacing: 0.08em;
   opacity: 0;
-  transition: opacity 0.3s;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
 }
 
-.debug-link:hover,
-.debug-link:focus-visible {
-  opacity: 1;
+.strip-text.shown {
+  opacity: 0.38;
+}
+
+.demo-tag {
+  font-weight: 500;
+  letter-spacing: 0.3em;
+}
+
+/* No cursor over the dashboard while driving (see js/dash/controls.js). */
+body.idle,
+body.idle * {
+  cursor: none;
 }

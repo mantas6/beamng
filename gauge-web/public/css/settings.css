@@ -1,0 +1,583 @@
+/* On-screen controls and the settings dialog of the dashboard page. */
+
+.controls,
+.settings {
+  --ui-bg: #121416;
+  --ui-raised: #1b1e21;
+  --ui-field: #0b0c0d;
+  --ui-fg: #e4e2dc;
+  --ui-muted: #8d9297;
+  --ui-line: #2b2f33;
+  --ui-accent: #ff8a2a; /* the needle orange */
+  --ui-accent-fg: #160b02;
+  --ui-focus: #ffb25a;
+  --ui-on: #7ee081;
+  --ui-bad: #ff6b5b;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Controls: top-right, faded out while driving */
+.controls {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+
+.controls.shown {
+  opacity: 1;
+  pointer-events: auto;
+  transition-duration: 0.15s;
+}
+
+.control {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  background: rgba(20, 22, 24, 0.72);
+  color: #d8d4ca;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.control:hover {
+  background: rgba(40, 43, 46, 0.85);
+  color: #fff;
+}
+
+.control svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.control .gear-teeth {
+  stroke-width: 3.2;
+  stroke-dasharray: 3.38 3.38;
+  stroke-linecap: butt;
+}
+
+.control .icon-exit,
+.control.on .icon-enter {
+  display: none;
+}
+
+.control.on .icon-exit {
+  display: inline;
+}
+
+.controls :focus-visible,
+.settings :focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+/* Dialog */
+.settings {
+  width: min(42rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-bg);
+  color: var(--ui-fg);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-user-select: text;
+  user-select: text;
+  overscroll-behavior: contain;
+}
+
+.settings::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.sheet {
+  padding: 0 1.25rem 1.25rem;
+}
+
+.sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -1.25rem;
+  padding: 0.75rem 0.75rem 0.75rem 1.25rem;
+  background: var(--ui-bg);
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.sheet-head h1 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.close {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--ui-raised);
+  color: var(--ui-fg);
+}
+
+.close svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.settings section,
+.settings-form {
+  padding: 1rem 0 1.1rem;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.settings section:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.settings h2 {
+  margin: 0 0 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-accent);
+}
+
+.settings h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ui-muted);
+}
+
+.settings p {
+  margin: 0.4rem 0;
+}
+
+.hint,
+.sub {
+  color: var(--ui-muted);
+  font-size: 0.85rem;
+}
+
+.sub {
+  margin-top: 0.8rem;
+}
+
+.note {
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--ui-accent);
+  background: var(--ui-raised);
+  border-radius: 0 6px 6px 0;
+  font-size: 0.9rem;
+}
+
+.settings a {
+  color: var(--ui-focus);
+}
+
+.settings code,
+.settings kbd {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.85em;
+}
+
+.settings .on,
+.settings .ok {
+  color: var(--ui-on);
+}
+
+.settings .bad,
+.settings .error {
+  color: var(--ui-bad);
+}
+
+.settings .muted {
+  color: var(--ui-muted);
+}
+
+.settings .error:empty,
+.settings .ok:empty {
+  display: none;
+}
+
+/* Status */
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.2rem 1rem;
+  margin: 0 0 0.75rem;
+}
+
+.facts dt {
+  color: var(--ui-muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.sources {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.sources th,
+.sources td {
+  padding: 0.3rem 0.5rem 0.3rem 0;
+  text-align: left;
+  border-bottom: 1px solid var(--ui-line);
+  vertical-align: top;
+}
+
+.sources thead th {
+  color: var(--ui-muted);
+  font-weight: 500;
+  font-size: 0.8rem;
+}
+
+.sources tbody th {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.sources tr.active th::after {
+  content: "active";
+  margin-left: 0.5rem;
+  padding: 0 0.35rem;
+  border-radius: 4px;
+  background: var(--ui-on);
+  color: #06200a;
+  font-size: 0.7rem;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+
+.sources .num {
+  text-align: right;
+  padding-right: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.urls {
+  margin: 0.2rem 0 0;
+  padding-left: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+/* Fields */
+.settings fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.settings legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.settings fieldset.group {
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.9rem 0.6rem;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+}
+
+.group legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 0.4rem;
+}
+
+.group legend + * {
+  clear: left;
+}
+
+.tag {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: var(--ui-raised);
+  color: var(--ui-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.field {
+  margin: 0.6rem 0;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+
+.row .field:first-child {
+  flex: 1 1 12rem;
+}
+
+.settings input[type="text"] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 22rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: var(--ui-field);
+  color: var(--ui-fg);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings input.port {
+  width: 7rem;
+}
+
+.settings input[aria-invalid="true"] {
+  border-color: var(--ui-bad);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2rem;
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--ui-accent);
+}
+
+/* Segmented radio groups */
+.settings fieldset.segmented {
+  margin-top: 0.6rem;
+}
+
+.segmented legend {
+  font-weight: 500;
+  font-size: 0.9rem;
+  margin-bottom: 0.3rem;
+}
+
+.segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.segments label {
+  position: relative;
+  cursor: pointer;
+}
+
+.segments label + label {
+  border-left: 1px solid var(--ui-line);
+}
+
+.segments input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.segments span {
+  display: block;
+  padding: 0.45rem 0.95rem;
+  background: var(--ui-field);
+  color: var(--ui-muted);
+}
+
+.segments input:checked + span {
+  background: var(--ui-accent);
+  color: var(--ui-accent-fg);
+  font-weight: 600;
+}
+
+.segments input:focus-visible + span {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: -3px;
+}
+
+/* Install command */
+.command {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  margin: 0.3rem 0;
+}
+
+.command code {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  background: var(--ui-field);
+  border: 1px solid var(--ui-line);
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
+}
+
+/* Buttons */
+.settings button:not(.close),
+.settings .button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: var(--ui-raised);
+  color: var(--ui-fg);
+  font: inherit;
+  font-size: 0.92rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.settings button:not(.close):hover,
+.settings .button:hover {
+  border-color: #474c52;
+}
+
+.settings button.small {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.settings button.primary {
+  min-width: 6rem;
+  border-color: var(--ui-accent);
+  background: var(--ui-accent);
+  color: var(--ui-accent-fg);
+  font-weight: 600;
+}
+
+.settings button:disabled {
+  border-color: var(--ui-line);
+  background: var(--ui-raised);
+  color: var(--ui-muted);
+  cursor: default;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem 1rem;
+  margin-top: 0.9rem;
+}
+
+.actions p {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.keys dd {
+  margin: 0;
+  color: var(--ui-muted);
+}
+
+.keys kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0 0.35em;
+  border: 1px solid var(--ui-line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--ui-raised);
+  text-align: center;
+}
+
+/* Phone-sized screens: the dialog becomes a full-screen sheet */
+@media (max-width: 560px) {
+  .settings {
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 100dvh;
+    height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .sheet {
+    padding: 0 max(1rem, env(safe-area-inset-right)) max(1.25rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  }
+
+  .sheet-head {
+    margin: 0 calc(-1 * max(1rem, env(safe-area-inset-right))) 0 calc(-1 * max(1rem, env(safe-area-inset-left)));
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+  }
+
+  .settings input[type="text"] {
+    font-size: 16px; /* no zoom on focus in iOS Safari */
+  }
+}

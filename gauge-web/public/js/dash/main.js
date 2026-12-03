@@ -1,5 +1,6 @@
 // @ts-check
 import { connectStream } from "../stream.js";
+import { autoHide, shortcutAllowed } from "./controls.js";
 import { createCounter } from "./counters.js";
 import { createDefs, renderDial, renderVariant } from "./dial.js";
 import { createIconDefs } from "./icons.js";
@@ -11,7 +12,10 @@ import { gaugeInputs, needleInputs } from "./needle-physics.js";
 import { createDistanceTracker, drumPositions } from "./odometer.js";
 import { DAY, NIGHT, applyPalette, mixPalette } from "./palette.js";
 import { parseParams } from "./params.js";
+import { fullscreen, keepScreenAwake } from "./screen.js";
 import { scriptFrame } from "./script.js";
+import { createSettingsDialog } from "./settings-dialog.js";
+import { connectionMessage, createStatusDelay, createStripText } from "./status-line.js";
 import { svgEl } from "./svg.js";
 import { SMALL_GAUGES, VARIANTS, chooseVariant, createVariantSelector } from "./variants.js";
 
@@ -105,9 +109,13 @@ if (params.slots) drawSlotOutlines();
 const handle = { views, gauges, panel, bulbs, illumination, show, slotLayer, svg, params };
 Object.assign(window, { gaugeWeb: handle });
 
+/** Single-letter shortcuts; more are added in live mode. @type {Record<string, () => void>} */
+const shortcuts = { d: () => (location.href = "debug.html") };
 addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === "d") location.href = "debug.html";
+  const action = shortcuts[e.key.toLowerCase()];
+  if (!action || !shortcutAllowed(e)) return;
+  e.preventDefault();
+  action();
 });
 
 /** localStorage may be missing or throw (private mode, blocked); work without it. */
@@ -195,9 +203,17 @@ function runLive() {
     save();
   };
   for (const v of allViews) v.speedo.windows.trip.element.addEventListener("click", resetTrip);
-  addEventListener("keydown", (e) => {
-    if ((e.key === "t" || e.key === "T") && !e.ctrlKey && !e.metaKey && !e.altKey) resetTrip();
-  });
+  shortcuts.t = resetTrip;
+
+  /** @type {import("../stream.js").StreamState|null} */
+  let streamState = null;
+  const dialog = setupControls(resetTrip, () => streamState);
+
+  // Dim status texts in the bottom edge strips, under the dial hubs; live data only.
+  const statusLayer = svgEl("g", { class: "status" }, svg);
+  const statusLine = params.script ? null : createStripText(statusLayer, SLOTS.strips.bottomLeft, "middle", "status-line");
+  const demoTag = params.script ? null : createStripText(statusLayer, SLOTS.strips.bottomRight, "middle", "demo-tag");
+  const statusDelay = createStatusDelay();
 
   /** @param {any} f */
   function onFrame(f) {
@@ -211,6 +227,7 @@ function runLive() {
     bulbs.setStates(resolved.lamps);
     lastFrame = f;
     illumination.on = illuminationWanted(illuminationSetting, f);
+    demoTag?.set(f?.source === "demo" ? "DEMO" : null);
   }
 
   if (params.script) {
@@ -220,6 +237,7 @@ function runLive() {
     connectStream({
       onFrame,
       onSettings(s) {
+        dialog.applySettings(s);
         const display = /** @type {any} */ (s)?.display;
         if (display?.variant) show(selector.setSetting(display.variant));
         if (display?.illumination) {
@@ -228,7 +246,9 @@ function runLive() {
         }
       },
       onState(state) {
+        streamState = state;
         if (state !== "open") onFrame(null);
+        dialog.renderStatus();
       },
     });
   }
@@ -240,6 +260,7 @@ function runLive() {
     gaugeMotion.render(now);
     bulbs.render(now);
     illumination.render(now);
+    statusLine?.set(statusDelay.update(connectionMessage(streamState, lastFrame), now));
     const pos = tracker.positions(now);
     for (const c of counters) {
       if (!isPainted(c.name)) continue;
@@ -249,6 +270,47 @@ function runLive() {
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
+}
+
+/**
+ * Gear and fullscreen buttons (auto-hiding), the settings dialog, their keys,
+ * double-click for fullscreen and the screen wake lock.
+ * @param {() => void} resetTrip
+ * @param {() => string|null} streamState
+ */
+function setupControls(resetTrip, streamState) {
+  const controls = /** @type {HTMLElement} */ (document.getElementById("controls"));
+  const gear = /** @type {HTMLButtonElement} */ (document.getElementById("settings-button"));
+  const fsButton = /** @type {HTMLButtonElement} */ (document.getElementById("fullscreen-button"));
+  const dialog = createSettingsDialog({
+    dialog: /** @type {HTMLDialogElement} */ (document.getElementById("settings")),
+    opener: gear,
+    streamState,
+    resetTrip,
+    fullscreen,
+    wakeLock: keepScreenAwake(),
+  });
+  controls.hidden = false;
+  autoHide(controls, { paused: () => dialog.isOpen });
+  gear.addEventListener("click", () => dialog.open());
+  shortcuts.s = () => dialog.open();
+  if (fullscreen.supported) {
+    shortcuts.f = () => fullscreen.toggle();
+    fsButton.addEventListener("click", () => fullscreen.toggle());
+    fullscreen.onChange(() => {
+      const on = fullscreen.active();
+      fsButton.classList.toggle("on", on);
+      fsButton.setAttribute("aria-label", on ? "Leave fullscreen" : "Enter fullscreen");
+    });
+    // The trip counter keeps its own click (a double-click there resets the trip twice, harmlessly).
+    svg.addEventListener("dblclick", (e) => {
+      if (allViews.some((v) => v.speedo.windows.trip.element.contains(/** @type {Node} */ (e.target)))) return;
+      fullscreen.toggle();
+    });
+  } else {
+    fsButton.hidden = true;
+  }
+  return dialog;
 }
 
 /** Debug overlay (`?slots=1`): outlines of the reserved layout slots. */

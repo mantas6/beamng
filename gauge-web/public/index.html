@@ -3,12 +3,168 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="gauge-web">
+  <meta name="application-name" content="gauge-web">
   <title>gauge-web</title>
   <link rel="stylesheet" href="css/dash.css">
+  <link rel="stylesheet" href="css/settings.css">
 </head>
 <body>
   <svg id="stage" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Instrument cluster"></svg>
-  <a class="debug-link" href="debug.html" title="Debug page (key D)">debug</a>
+
+  <div class="controls" id="controls" hidden>
+    <button type="button" class="control" id="fullscreen-button" aria-label="Enter fullscreen" title="Fullscreen (F)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="icon-exit" d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/></svg>
+    </button>
+    <button type="button" class="control" id="settings-button" aria-label="Settings" aria-haspopup="dialog" title="Settings (S)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle class="gear-teeth" cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="5.6"/></svg>
+    </button>
+  </div>
+
+  <dialog id="settings" class="settings" aria-labelledby="settings-title">
+    <div class="sheet">
+      <header class="sheet-head">
+        <h1 id="settings-title">Settings</h1>
+        <button type="button" class="close" data-close aria-label="Close settings" title="Close (Esc)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+
+      <section aria-labelledby="h-status">
+        <h2 id="h-status">Status</h2>
+        <dl class="facts">
+          <dt>Server</dt><dd id="st-stream">-</dd>
+          <dt>Active source</dt><dd id="st-active">-</dd>
+        </dl>
+        <div class="table-wrap">
+          <table class="sources">
+            <thead><tr><th scope="col">Source</th><th scope="col">Listener</th><th scope="col" class="num">Packets/s</th></tr></thead>
+            <tbody id="st-sources"></tbody>
+          </table>
+        </div>
+        <p class="sub">Open this dashboard at</p>
+        <ul class="urls" id="st-urls"></ul>
+      </section>
+
+      <section aria-labelledby="h-display">
+        <h2 id="h-display">Display</h2>
+        <p class="hint">Applied at once, on every open dashboard.</p>
+        <fieldset class="segmented" id="display-variant">
+          <legend>Dials</legend>
+          <div class="segments">
+            <label><input type="radio" name="variant" value="auto"><span>Auto</span></label>
+            <label><input type="radio" name="variant" value="6k"><span>Diesel 6k</span></label>
+            <label><input type="radio" name="variant" value="8k"><span>Petrol 8k</span></label>
+          </div>
+        </fieldset>
+        <p class="hint">Auto picks 6k for cars with a rev limit up to 5500 r/min (or diesels when it is unknown), 8k otherwise. OutGauge has no rev limit: choose by hand.</p>
+        <fieldset class="segmented" id="display-illumination">
+          <legend>Illumination</legend>
+          <div class="segments">
+            <label><input type="radio" name="illumination" value="auto"><span>Auto</span></label>
+            <label><input type="radio" name="illumination" value="on"><span>On</span></label>
+            <label><input type="radio" name="illumination" value="off"><span>Off</span></label>
+          </div>
+        </fieldset>
+        <p class="hint">Auto lights the dash with the headlamps (mod and demo only).</p>
+        <p class="error" id="display-error" role="alert"></p>
+      </section>
+
+      <form id="form-connection" class="settings-form" novalidate aria-labelledby="h-connection">
+        <h2 id="h-connection">Game connection</h2>
+
+        <fieldset class="group">
+          <legend>BeamNG mod <span class="tag">recommended</span></legend>
+          <label class="check"><input type="checkbox" name="mod.enabled"><span>Receive mod packets</span></label>
+          <div class="field">
+            <label for="f-mod-port">UDP port</label>
+            <input id="f-mod-port" name="mod.port" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" class="port">
+          </div>
+          <div class="field">
+            <label for="f-mod-host">Address the game sends to</label>
+            <input id="f-mod-host" name="mod.targetHost" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="f-mod-host-hint">
+            <p class="hint" id="f-mod-host-hint">Leave it at 127.0.0.1 when the game runs on the same machine as this server; otherwise enter this server's address.</p>
+          </div>
+          <p class="sub" id="install-label">Install command for the saved values</p>
+          <div class="command">
+            <code id="install-command" aria-labelledby="install-label"></code>
+            <button type="button" class="small" id="copy-command">Copy</button>
+          </div>
+          <p class="hint">Run it in the gauge-web folder on the machine with the game. Re-run it after changing the port or the address, then restart the game.</p>
+        </fieldset>
+
+        <fieldset class="group">
+          <legend>OutGauge</legend>
+          <label class="check"><input type="checkbox" name="outgauge.enabled"><span>Receive OutGauge packets</span></label>
+          <div class="field">
+            <label for="f-og-port">UDP port</label>
+            <input id="f-og-port" name="outgauge.port" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" class="port">
+          </div>
+          <p class="hint">In the game: <b>Options</b>, the OutGauge settings (with the protocol / UDP output options); enable OutGauge.<br>
+            Set its IP to 127.0.0.1 (same machine) or this server's address, and its port to <span id="og-port-hint">4444</span>.</p>
+        </fieldset>
+
+        <fieldset class="group">
+          <legend>Demo</legend>
+          <label class="check"><input type="checkbox" name="demo" aria-describedby="demo-hint"><span>Simulated drive</span></label>
+          <p class="hint" id="demo-hint">Shown only while neither the mod nor OutGauge sends data.</p>
+        </fieldset>
+
+        <div class="actions">
+          <p class="error" role="alert" data-error></p>
+          <p class="ok" role="status" data-ok></p>
+          <button type="submit" class="primary" disabled>Save</button>
+        </div>
+      </form>
+
+      <form id="form-server" class="settings-form" novalidate aria-labelledby="h-server">
+        <h2 id="h-server">Server</h2>
+        <p class="note">Changes here take effect only after the server is restarted. <code>--host</code>, <code>--port</code> and <code>PORT</code> override them for a run.</p>
+        <div class="row">
+          <div class="field">
+            <label for="f-http-host">Listen address</label>
+            <input id="f-http-host" name="http.host" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="f-http-host-hint">
+          </div>
+          <div class="field">
+            <label for="f-http-port">Web port</label>
+            <input id="f-http-port" name="http.port" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" class="port">
+          </div>
+        </div>
+        <p class="hint" id="f-http-host-hint">0.0.0.0 accepts connections from every network interface.</p>
+        <p class="hint" id="server-running"></p>
+        <div class="actions">
+          <p class="error" role="alert" data-error></p>
+          <p class="ok" role="status" data-ok></p>
+          <button type="submit" class="primary" disabled>Save</button>
+        </div>
+      </form>
+
+      <section aria-labelledby="h-dashboard">
+        <h2 id="h-dashboard">Dashboard</h2>
+        <div class="buttons">
+          <button type="button" id="reset-trip">Reset trip</button>
+          <button type="button" id="toggle-fullscreen">Enter fullscreen</button>
+          <a class="button" href="debug.html">Debug page</a>
+        </div>
+        <p class="ok" role="status" id="dashboard-ok"></p>
+        <p class="hint" id="wake-lock"></p>
+        <h3>Keys</h3>
+        <dl class="keys">
+          <dt><kbd>S</kbd></dt><dd>settings</dd>
+          <dt><kbd>F</kbd></dt><dd>fullscreen (or double-click)</dd>
+          <dt><kbd>T</kbd></dt><dd>reset trip (or click it)</dd>
+          <dt><kbd>D</kbd></dt><dd>debug page</dd>
+          <dt><kbd>Esc</kbd></dt><dd>close this dialog</dd>
+        </dl>
+      </section>
+    </div>
+  </dialog>
+
   <script type="module" src="js/dash/main.js"></script>
 </body>
 </html>
