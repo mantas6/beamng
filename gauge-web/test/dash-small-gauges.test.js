@@ -5,7 +5,8 @@ import {
   advanceThermal, createThermalSim, gaugeInputs as gaugeInputsFor, setThermalTarget, tempGaugePosition as tempPositionFor,
 } from "../public/js/dash/needle-physics.js";
 import { mixPalette, parseColor } from "../public/js/dash/palette.js";
-import { SMALL_GAUGES } from "../public/js/dash/styles/carina/faces.js";
+import { endStopAngle, generateTicks, needleAngle, polar, restAngle, scaleDirection } from "../public/js/dash/geometry.js";
+import { SECTOR, SMALL_GAUGES, TEMP_RED } from "../public/js/dash/styles/carina/faces.js";
 import { DAY, NIGHT } from "../public/js/dash/styles/carina/palette.js";
 import { TEMP_POINTS, THERMAL } from "../public/js/dash/styles/carina/tuning.js";
 
@@ -65,9 +66,12 @@ describe("thermal gauges", () => {
 });
 
 describe("temperature mapping", () => {
-  it("starts at the cold stop, plateaus below mid-scale and reaches H", () => {
-    assert.equal(tempGaugePosition(-20), 0);
-    assert.equal(tempGaugePosition(50), 0);
+  const coldStop = -SMALL_GAUGES.temp.needle.restBelow / Math.abs(SMALL_GAUGES.temp.scale.endAngle - SMALL_GAUGES.temp.scale.startAngle);
+
+  it("lies on the cold stop below C, plateaus below mid-scale and reaches H", () => {
+    assert.equal(TEMP_POINTS[0][1], coldStop, "the mapping starts at the needle's cold stop");
+    for (const c of [-20, 20, 35, NaN]) assert.equal(tempGaugePosition(c), coldStop, String(c));
+    assert.equal(tempGaugePosition(55), 0);
     assert.ok(tempGaugePosition(65) > 0.1);
     const normal = [80, 85, 90, 95, 100].map(tempGaugePosition);
     assert.ok(Math.max(...normal) - Math.min(...normal) < 0.08, "plateau");
@@ -75,18 +79,99 @@ describe("temperature mapping", () => {
     assert.ok(tempGaugePosition(115) > 0.6);
     assert.equal(tempGaugePosition(TEMP_POINTS.at(-1)[0]), 1);
     assert.equal(tempGaugePosition(150), 1);
-    assert.equal(tempGaugePosition(NaN), 0);
   });
 
-  it("is monotonic and puts the hot end in the red band", () => {
+  it("is monotonic and passes the red mark only when overheating", () => {
     let prev = -1;
     for (let c = 0; c <= 140; c += 0.5) {
       const p = tempGaugePosition(c);
       assert.ok(p >= prev);
       prev = p;
     }
-    const red = SMALL_GAUGES.temp.zones[0];
-    assert.ok(tempGaugePosition(124) >= red.from && tempGaugePosition(105) < red.from);
+    assert.ok(tempGaugePosition(126) >= TEMP_RED && tempGaugePosition(110) < TEMP_RED);
+  });
+});
+
+describe("sector gauge faces", () => {
+  const { fuel, temp } = SMALL_GAUGES;
+  const face = 1; // everything is in face radii
+  const inFace = (p, margin, what) => assert.ok(Math.hypot(p.x, p.y) <= face - margin, `${what} at ${JSON.stringify(p)}`);
+  const fromPivot = (g, r, angle) => {
+    const p = polar(r, angle);
+    return { x: g.pivot.x + p.x, y: g.pivot.y + p.y };
+  };
+
+  it("pivot off to the hub's side, mirror images of each other", () => {
+    assert.ok(fuel.pivot.x > 0.3 && fuel.pivot.y === 0, "fuel hub right of centre");
+    assert.deepEqual(temp.pivot, { x: -fuel.pivot.x, y: 0 });
+    assert.equal(fuel.hub, temp.hub);
+    assert.ok(fuel.hub > 0.18 && fuel.hub < 0.25);
+    assert.equal(fuel.hubFinish, "grey");
+    assert.equal(fuel.stopPin, null);
+    // Fuel: E lower left, F upper left, read clockwise; temperature the other way round on the right
+    assert.deepEqual([fuel.scale.startAngle, fuel.scale.endAngle], [-90 - SECTOR.halfSpan, -90 + SECTOR.halfSpan]);
+    assert.deepEqual([temp.scale.startAngle, temp.scale.endAngle], [90 + SECTOR.halfSpan, 90 - SECTOR.halfSpan]);
+    assert.equal(scaleDirection(fuel.scale), 1);
+    assert.equal(scaleDirection(temp.scale), -1);
+  });
+
+  it("have broad end marks on a thin arc, quarter ticks on the fuel gauge and a red mark below H", () => {
+    const ticks = (g) => generateTicks(g.scale, g.ticks).map((t) => [t.value, g.ticks[t.def].cls]);
+    assert.deepEqual(ticks(fuel), [[0, "major"], [0.25, "minor"], [0.5, "minor"], [0.75, "minor"], [1, "major"]]);
+    assert.deepEqual(ticks(temp), [[0, "major"], [TEMP_RED, "zone-red"], [1, "major"]]);
+    assert.ok(TEMP_RED > 0.9 && TEMP_RED < 0.95);
+    for (const g of [fuel, temp]) {
+      assert.deepEqual(g.zones.map((z) => [z.from, z.to, z.cls]), [[0, 1, "zone-mark"]]);
+      const [major] = g.ticks;
+      assert.ok(major.width > 2 * g.zones[0].width && major.length > 0.1);
+      assert.deepEqual(g.legends.map((l) => l.text), g === fuel ? ["E", "F"] : ["C", "H"]);
+      assert.equal(g.numerals, null);
+    }
+  });
+
+  it("keep scale, letters and pictogram inside the face, the letters beside their marks", () => {
+    for (const g of [fuel, temp]) {
+      for (const angle of [g.scale.startAngle, g.scale.endAngle, (g.scale.startAngle + g.scale.endAngle) / 2]) {
+        inFace(fromPivot(g, SECTOR.arc, angle), 0.1, `${g.id} scale`);
+      }
+      const side = Math.sign(g.pivot.x);
+      for (const [i, l] of g.legends.entries()) {
+        const half = (l.size * 0.7) / 2, cap = l.size * 0.717;
+        for (const [dx, dy] of [[-half, 0], [half, 0], [-half, -cap], [half, -cap]]) inFace({ x: l.x + dx, y: l.y + dy }, 0.08, `${g.id} ${l.text}`);
+        // On the scale's side of the pivot, above the top mark or below the bottom one
+        const mark = fromPivot(g, SECTOR.arc - SECTOR.mark.length / 2, i === 0 ? g.scale.startAngle : g.scale.endAngle);
+        assert.ok(side * (l.x - g.pivot.x) < 0 && Math.abs(l.x - mark.x) < 0.2, `${g.id} ${l.text} x`);
+        assert.ok(i === 0 ? l.y - cap > mark.y : l.y < mark.y, `${g.id} ${l.text} y`);
+      }
+      const [icon] = g.icons;
+      assert.ok(Math.abs(icon.y) < 0.05 && Math.abs(icon.x - g.legends[0].x) < 1e-9, `${g.id} icon at mid height under the letters`);
+      for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) inFace({ x: icon.x + (dx * icon.size) / 2, y: icon.y + (dy * icon.size) / 2 }, 0.1, `${g.id} icon`);
+    }
+  });
+
+  it("sweep from the rest stop to the end stop without leaving the face", () => {
+    for (const g of [fuel, temp]) {
+      const n = g.needle;
+      const rest = restAngle(g.scale, n), end = endStopAngle(g.scale, n);
+      for (let i = 0; i <= 40; i++) {
+        const a = rest + ((end - rest) * i) / 40;
+        inFace(fromPivot(g, n.length + n.tipWidth / 2, a), 0.05, `${g.id} needle tip at ${a}`);
+      }
+      assert.ok(n.tail < g.hub, "the tail hides under the hub cap");
+      // The tip reaches the inner end of the marks
+      assert.ok(Math.abs(n.length - (SECTOR.arc - SECTOR.mark.length)) < 0.03);
+    }
+  });
+
+  it("rest like the real gauges: fuel on E, temperature on its cold stop below C", () => {
+    assert.equal(restAngle(fuel.scale, fuel.needle), fuel.scale.startAngle);
+    assert.equal(needleAngle(fuel.scale, fuel.needle, 0), fuel.scale.startAngle);
+    const coldStop = restAngle(temp.scale, temp.needle);
+    assert.equal(coldStop - temp.scale.startAngle, 10, "10 degrees below C, away from the scale");
+    assert.equal(needleAngle(temp.scale, temp.needle, tempGaugePosition(20)), coldStop);
+    assert.equal(needleAngle(temp.scale, temp.needle, tempGaugePosition(55)), temp.scale.startAngle);
+    assert.equal(needleAngle(fuel.scale, fuel.needle, 1), fuel.scale.endAngle);
+    assert.equal(needleAngle(temp.scale, temp.needle, tempGaugePosition(128)), temp.scale.endAngle);
   });
 });
 

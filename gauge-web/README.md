@@ -201,19 +201,31 @@ trip is not affected.
 
 ### Fuel and temperature gauges
 
-The two small gauges between the dials work like the real thermal (bimetal)
-gauges: slow and heavily damped, without overshoot. They are modelled as two
-lags in series (heater coil 1.0 s, then bimetal and needle 1.8 s for the
-temperature; 2.0 s and 3.6 s for the slower fuel gauge), so the temperature
-needle takes about 7 s and the fuel needle about 14 s to cover most of a
-change. They are on the ignition circuit: with the ignition off or no signal
-they sink slowly onto their pins, and climb slowly to the reading when it comes
-on (an unknown ignition, as from OutGauge, counts as on).
+On the real car the fuel and temperature gauges share one round dial as two
+sector gauges side by side. Here each is one half of that dial in its own
+round face between the big dials, temperature at the top and fuel at the
+bottom, in the real proportions: the needle pivots off to one side under a
+large matte grey hub cap and reads on a short scale on the far side, a thin
+arc between a broad mark at each end. The fuel gauge has its hub on the right,
+E at the bottom and F at the top of the scale on the left, thin ticks at the
+quarters and the pump pictogram at mid height; the temperature gauge is its
+mirror image, with C and H, a short red mark just below H and the thermometer.
+
+They work like the real thermal (bimetal) gauges: slow and heavily damped,
+without overshoot. They are modelled as two lags in series (heater coil 1.0 s,
+then bimetal and needle 1.8 s for the temperature; 2.0 s and 3.6 s for the
+slower fuel gauge), so the temperature needle takes about 7 s and the fuel
+needle about 14 s to cover most of a change. They are on the ignition circuit:
+with the ignition off or no signal they sink slowly back, the fuel needle onto
+E and the temperature needle onto its cold stop just below C, and climb slowly
+to the reading when it comes on (an unknown ignition, as from OutGauge, counts
+as on).
 
 The temperature scale is deliberately not linear, like the original: the
-needle leaves the cold stop at 50 °C, sits nearly still a little below the
-middle across the normal 80-100 °C range, and reaches H at about 128 °C; the
-red band starts at about 121 °C (`TEMP_POINTS` in `styles/carina/tuning.js`).
+needle stays on the cold stop below C up to 35 °C, reaches C at 55 °C, sits
+nearly still a little below the middle across the normal 80-100 °C range,
+passes the red mark at about 125 °C and reaches H at about 128 °C
+(`TEMP_POINTS` in `styles/carina/tuning.js`).
 
 ### Warning and indicator lamps
 
@@ -487,7 +499,7 @@ Static mode has no controls, status line or keys other than `D`.
 | `rpm=<n>`, `speed=<km/h>` | needle values (clamped at the end stops) |
 | `rest=1` | needles on their stop pins, as with no signal |
 | `odometer=<km>`, `trip=<km>` | counter readings, e.g. `odometer=323166.4&trip=30.7` (fractions show drums mid-roll) |
-| `fuel=<0..1>`, `temp=<deg C>` | small gauge readings (omitted: needle on its pin) |
+| `fuel=<0..1>`, `temp=<deg C>` | small gauge readings (omitted: needle at rest) |
 | `ignition=0\|1\|2\|3` | ignition position; below 2 the tachometer and small gauges rest (the Avensis also goes dark and rests its speedometer) (default: unknown, counts as on) |
 | `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc`, `glow` (6k); on the Avensis also `airbag`, `vsc`, `trcOff`, `seatbelt`, `door`, `fuelFilter` (6k), `oilLevel` (6k) |
 | `ambient=<deg C>` | outside air temperature (Avensis LCD; omitted: unknown, shown as dashes) |

@@ -19,6 +19,11 @@
   opacity: calc(var(--illum, 0) * 0.55);
 }
 
+/* The grain of the grey hub caps fades with the room light */
+.style-carina .hub-grain {
+  opacity: calc(0.6 - 0.35 * var(--illum, 0));
+}
+
 .style-carina .needle-glow {
   opacity: calc(var(--illum, 0) * 0.7);
 }
