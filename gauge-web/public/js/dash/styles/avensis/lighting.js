@@ -1,8 +1,7 @@
 // @ts-check
-import { ILLUMINATION_FADE, bulbStep } from "../../lamps.js";
 import { mixPalette } from "../../palette.js";
 import { DARK, GROUPS, LIT } from "./palette.js";
-import { LAMPS_DIMMED, brightness, powerLevels, stepPower } from "./power.js";
+import { powerLevels, stepPower } from "./power.js";
 
 /**
  * Strength of the baked glow (index.js bakes it, css/styles/avensis.css shows
@@ -38,23 +37,14 @@ export function createLighting(root, setVars) {
   const state = {
     /** Power sequence progress, 0 dark .. 1 lit. */
     p: 0,
-    /** Dimming, 0 full brightness .. 1 dimmed. */
-    dim: 0,
     on: false,
-    night: false,
     /** @type {number|null} */
     last: null,
   };
 
   function apply() {
-    const lv = powerLevels(state.p);
-    const b = brightness(state.dim);
-    const needles = lv.needles * b, marks = lv.marks * b;
-    setVars({
-      ...group(GROUPS.needles, needles),
-      ...group(GROUPS.marks, marks),
-      ...group(GROUPS.lamps, brightness(state.dim, LAMPS_DIMMED)),
-    });
+    const { needles, marks } = powerLevels(state.p);
+    setVars({ ...group(GROUPS.needles, needles), ...group(GROUPS.marks, marks) });
     root.style.setProperty("--needle-light", String(Math.round(needles * 1000) / 1000));
     root.style.setProperty("--mark-light", String(Math.round(marks * 1000) / 1000));
     root.classList.toggle("needles-lit", needles > 0);
@@ -73,24 +63,18 @@ export function createLighting(root, setVars) {
     setPower(on) {
       state.on = on;
     },
-    /** Illumination wanted: dims the lit cluster. @param {boolean} night */
-    setNight(night) {
-      state.night = night;
-    },
     /** @param {number} now ms */
     render(now) {
       const dt = state.last === null ? 0 : now - state.last;
       state.last = now;
       const p = stepPower(state.p, state.on, dt);
-      const dim = state.dim === (state.night ? 1 : 0) ? state.dim : bulbStep(state.dim, state.night, dt, ILLUMINATION_FADE);
-      if (p === state.p && dim === state.dim) return;
+      if (p === state.p) return;
       state.p = p;
-      state.dim = dim;
       apply();
     },
-    /** Jump straight to a state (static mode). @param {boolean} on @param {boolean} night */
-    snap(on, night) {
-      Object.assign(state, { on, night, p: on ? 1 : 0, dim: night ? 1 : 0 });
+    /** Jump straight to a state (static mode). @param {boolean} on */
+    snap(on) {
+      Object.assign(state, { on, p: on ? 1 : 0 });
       apply();
     },
   };

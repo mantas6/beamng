@@ -300,9 +300,9 @@ red ticks at 30 and 50 km/h and the temperature gauge three at H.
   (markings, needles and LCDs practically invisible). Switched on (or with a
   source that cannot report the ignition, such as OutGauge), the needles
   light first and the markings and LCDs fade up a moment later, 0.7 s in
-  all; switched off, the same in reverse. The illumination (`auto` with the
-  headlamps, or `on`) only dims the lit cluster, as the real one dims with
-  the lights on; it never lights a dark one. The lit print stays sharp
+  all; switched off, the same in reverse. Lit, it is always at full
+  brightness: the headlamps and the illumination setting (`auto`, `on`,
+  `off`) change nothing on this dashboard. The lit print stays sharp
   with only a faint glow under it (a little more round the needles, a soft
   halo round the LCDs), drawn once into bitmaps, so it costs nothing while
   the needles move; its strength is `GLOW` in `lighting.js`.
@@ -369,7 +369,8 @@ Press `S` or the gear button. It has five sections:
   opened at.
 - **Display**: dashboard (the cluster design: Toyota Carina E or Toyota
   Avensis II (T25)), dials
-  (Auto / Diesel 6k / Petrol 8k) and illumination (Auto / On / Off). These
+  (Auto / Diesel 6k / Petrol 8k) and illumination (Auto / On / Off; the
+  Avensis does not use it, and a note under the choice says so). These
   apply at once, on every open dashboard; a new dashboard fades in.
 - **Game connection**: OutGauge and the mod on/off and their UDP ports, the
   address the mod sends to with the matching install command, and demo mode.
@@ -411,7 +412,7 @@ change. Change them with the settings dialog or the API.
 | `demo` | `false` | run the demo drive | at once |
 | `display.style` | `carina` | dashboard style: `carina` (Toyota Carina E) or `avensis` (Toyota Avensis II (T25)) | at once |
 | `display.variant` | `auto` | `auto`, `6k` or `8k` | at once |
-| `display.illumination` | `auto` | `auto`, `on` or `off` | at once |
+| `display.illumination` | `auto` | `auto`, `on` or `off` (Carina only; the Avensis ignores it) | at once |
 
 The two UDP ports must differ while both are enabled. A UDP listener that
 cannot open its port (e.g. another program uses it) reports the error in the
@@ -506,7 +507,7 @@ Static mode has no controls, status line or keys other than `D`.
 | `ambient=<deg C>` | outside air temperature (Avensis LCD; omitted: unknown, shown as dashes) |
 | `clock=HH:MM` | fixed time for the Avensis clock, for reproducible screenshots (omitted: this device's time) |
 | `lcd=odo\|trip` | what the Avensis speedometer LCD shows below the temperature (default `odo`) |
-| `night=1` | illumination on (night look) |
+| `night=1` | illumination on (night look; no effect on the Avensis) |
 | `slots=1` | outline the layout slots (works live too) |
 | `devstyle=1` | also load the crude test style `dev` (`style=dev`; live, key `Y` toggles it), for checking style switching |
 
@@ -570,7 +571,7 @@ sans-serif they are narrowed slightly instead of running into the ticks.
     gauge centres from the real cluster's proportions, lamp cells),
     `faces.js` (dial and small gauge faces),
     `lamps.js` (lamp placement and the bulb check), `palette.js` (dark and
-    lit colours), `power.js` (power-on sequence and dimming, pure),
+    lit colours), `power.js` (power-on sequence, pure),
     `lighting.js` (applies it; glow strength), `lcds.js` (the LCD panels),
     `readouts.js` (what they show, pure), `tuning.js` (needle tuning,
     temperature scale);
@@ -586,8 +587,10 @@ the contract is in `public/js/dash/styles/contract.js`. To add one:
    `layout` and `mount(ctx)` returning a StyleInstance, optionally
    `lampRules` (e.g. a bulb check; `carina/` and `avensis/` are examples).
    Keep data and maths in DOM-free modules next to it.
-2. `public/js/dash/styles/list.js`: add `{ id, label }`. The server then
-   accepts `display.style: "<id>"` and the settings dialog offers it.
+2. `public/js/dash/styles/list.js`: add `{ id, label }` (and
+   `illumination: false` if it ignores the illumination wish, so the
+   settings dialog says so). The server then accepts
+   `display.style: "<id>"` and the settings dialog offers it.
 3. `public/js/dash/styles/registry.js`: import it and add it to `BUILT_IN`
    (`test/dash-styles.test.js` fails until the list and the registry agree).
 4. `public/css/styles/<id>.css` with every rule scoped under `.style-<id>`,

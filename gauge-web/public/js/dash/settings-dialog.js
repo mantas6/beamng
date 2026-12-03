@@ -17,7 +17,7 @@ const SOURCE_NAMES = { mod: "BeamNG mod", outgauge: "OutGauge", demo: "Demo" };
  * @param {() => void} opts.resetTrip
  * @param {{ supported: boolean, active: () => boolean, toggle: () => Promise<void>, onChange: (fn: () => void) => void }} opts.fullscreen
  * @param {{ state: () => string }} opts.wakeLock
- * @param {readonly { id: string, label: string }[]} opts.styles  the dashboard styles to offer
+ * @param {readonly import("./styles/list.js").StyleInfo[]} opts.styles  the dashboard styles to offer
  */
 export function createSettingsDialog({ dialog, opener, streamState, resetTrip, fullscreen, wakeLock, styles }) {
   const $ = (/** @type {string} */ sel) => /** @type {HTMLElement} */ (dialog.querySelector(sel));
@@ -179,6 +179,7 @@ export function createSettingsDialog({ dialog, opener, streamState, resetTrip, f
       const radio = /** @type {HTMLInputElement|null} */ (dialog.querySelector(`input[name=${name}][value="${settings.display[name]}"]`));
       if (radio && !radio.checked) radio.checked = true;
     }
+    $("#illumination-unused").hidden = styles.find((s) => s.id === settings.display.style)?.illumination !== false;
   }
 
   /** New settings from the server (event stream or a save). @param {any} next */

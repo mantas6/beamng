@@ -44,8 +44,8 @@ function storeReadout(value) {
  * LCD, the fuel and temperature gauges beside and below them, partly behind
  * them, warning lamps between the dials, above the small gauges and on the
  * tachometer face.
- * Self-lit: dark without power, lit with a short power-on sequence, dimmed
- * with the illumination; a synthesised bulb check at ignition-on.
+ * Self-lit: dark without power, lit with a short power-on sequence, always at
+ * full brightness; a synthesised bulb check at ignition-on.
  * @type {import("../contract.js").DashStyle}
  */
 export default {
@@ -160,9 +160,8 @@ export default {
       setLamps(lamps) {
         bulbs.setStates(lamps);
       },
-      setNight(on) {
-        lighting.setNight(on);
-      },
+      // The contract requires it; the lit cluster does not change with the illumination.
+      setNight() {},
       render(now, distance) {
         motion.render(now, (name) => variants.painted(name, now));
         gaugeMotion.render(now);
@@ -171,7 +170,7 @@ export default {
         lcds.setDistance(distance.total, distance.trip);
         if (now >= nextClockAt) updateClock(now);
       },
-      snap(frame, { lamps, night, clock, readout }, distance) {
+      snap(frame, { lamps, clock, readout }, distance) {
         const needles = needleInputs(/** @type {any} */ (frame), { speedNeedsPower: SPEED_NEEDS_POWER });
         for (const v of allViews) {
           if (needles.rpm === null) v.tach.needle.rest();
@@ -186,7 +185,7 @@ export default {
           else gauges[kind].needle.setValue(value);
         }
         bulbs.snap(lamps);
-        lighting.snap(powered(frame), night);
+        lighting.snap(powered(frame));
         lcds.setReadout(readout ?? "odo");
         lcds.setAmbient(frame?.ambientTemp);
         lcds.setDistance(distance.total, distance.trip);

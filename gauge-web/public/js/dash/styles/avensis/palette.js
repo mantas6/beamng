@@ -26,6 +26,11 @@ const BASE = Object.freeze({
   lampAmberUnlit: "#050404",
   lampGreenUnlit: "#040504",
   lampBlueUnlit: "#040405",
+  // Lit warning lamps: always at full strength (lamp-panel.js fades each bulb)
+  lampRed: "#ff2e1f",
+  lampAmber: "#ffa31a",
+  lampGreen: "#3ee27c",
+  lampBlue: "#3f86ff",
   font: FONT_STACK,
 });
 
@@ -41,10 +46,6 @@ export const DARK = Object.freeze({
   lcdBgEdge: "#070605",
   lcdSeg: "#0a0907",
   lcdGhost: "rgba(10, 9, 7, 0)",
-  lampRed: "#1a0806",
-  lampAmber: "#1a1206",
-  lampGreen: "#071a0d",
-  lampBlue: "#070d1a",
 });
 
 /** With power: amber-orange markings, red ticks, orange-red needles, amber back-lit LCDs with dark segments. */
@@ -59,15 +60,10 @@ export const LIT = Object.freeze({
   lcdBgEdge: "#e98a1c",
   lcdSeg: "#241205",
   lcdGhost: "rgba(36, 18, 5, 0.045)",
-  lampRed: "#ff2e1f",
-  lampAmber: "#ffa31a",
-  lampGreen: "#3ee27c",
-  lampBlue: "#3f86ff",
 });
 
 /** Which entries follow which light level (the rest stay fixed). */
 export const GROUPS = Object.freeze({
   needles: Object.freeze(["needle", "needleRoot"]),
   marks: Object.freeze(["mark", "red", "lcdBg", "lcdBgEdge", "lcdSeg", "lcdGhost"]),
-  lamps: Object.freeze(["lampRed", "lampAmber", "lampGreen", "lampBlue"]),
 });

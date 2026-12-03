@@ -9,7 +9,8 @@ import { LAMP_DEFS, LAMP_RULES, PUMP_CELL } from "../public/js/dash/styles/avens
 import { DIALS, GAUGES, LAYOUT, PROPORTIONS, RIM, SLOTS } from "../public/js/dash/styles/avensis/layout.js";
 import { GLOW } from "../public/js/dash/styles/avensis/lighting.js";
 import { DARK, GROUPS, LIT } from "../public/js/dash/styles/avensis/palette.js";
-import { DIMMED, POWER, brightness, powerLevels, powered, stepPower } from "../public/js/dash/styles/avensis/power.js";
+import { STYLES } from "../public/js/dash/styles/list.js";
+import { POWER, powerLevels, powered, stepPower } from "../public/js/dash/styles/avensis/power.js";
 import {
   clockTime, formatAmbient, formatClock, formatOdometer, formatTrip, msToNextMinute, nextReadout,
 } from "../public/js/dash/styles/avensis/readouts.js";
@@ -117,12 +118,6 @@ describe("Avensis lighting", () => {
     assert.equal(stepPower(0.4, true, 0), 0.4);
   });
 
-  it("dims, never darkens completely, with the illumination", () => {
-    assert.equal(brightness(0), 1);
-    assert.equal(brightness(1), DIMMED);
-    assert.ok(DIMMED > 0.3 && DIMMED < 0.8);
-  });
-
   it("keeps the print crisp: a faint, wide glow under it, a little more round the needles", () => {
     assert.ok(GLOW.marks.opacity > 0 && GLOW.marks.opacity <= 0.2, "barely visible");
     for (const b of GLOW.marks.blur) assert.ok(b >= 0.02, "no tight blur hugging the print");
@@ -135,6 +130,15 @@ describe("Avensis lighting", () => {
     assert.deepEqual(Object.keys(DARK).sort(), Object.keys(LIT).sort());
     for (const keys of Object.values(GROUPS)) for (const k of keys) assert.ok(k in LIT, k);
     for (const k of ["panel", "mark", "font"]) assert.ok(k in LIT, k);
+  });
+
+  it("is fully lit with power whatever the illumination: lamps fixed, the setting marked unused", () => {
+    for (const k of ["lampRed", "lampAmber", "lampGreen", "lampBlue"]) {
+      assert.equal(DARK[k], LIT[k], k);
+      for (const keys of Object.values(GROUPS)) assert.ok(!keys.includes(k), k);
+    }
+    assert.equal(STYLES.find((s) => s.id === "avensis")?.illumination, false);
+    assert.equal(STYLES.find((s) => s.id === "carina")?.illumination, undefined);
   });
 });
 
