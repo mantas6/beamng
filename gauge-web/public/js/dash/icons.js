@@ -35,15 +35,17 @@ function letters(g, text, size, y) {
 }
 
 /**
- * Oil can with a drop falling from the spout, scaled by `k` about the origin and moved down by `dy`.
+ * Oil can seen from the side, in outline: a low bowl whose bottom sweeps up into
+ * a thin spout on the right, a cap on top, a loop handle on the left and a small
+ * drop under the spout tip. Scaled by `k` about the origin and moved down by `dy`.
  * @param {Element} g @param {number} [k] @param {number} [dy]
  */
 function oilCan(g, k = 1, dy = 0) {
   const can = k === 1 && dy === 0 ? g : svgEl("g", { transform: `translate(0 ${dy}) scale(${k})` }, g);
-  svgEl("path", { d: "M-24,-6H10L38,-21L42,-16L14,6V18H-24Z", ...solid }, can);
-  svgEl("path", { d: "M-14,-6V-13H-4V-6M-18,-15H0", ...line(5) }, can);
-  svgEl("path", { d: "M-24,-1L-42,-12V4L-24,12", ...line(5.5) }, can);
-  svgEl("path", { d: "M41,-4C41,-4 35,6 35,10A6,6 0 0 0 47,10C47,6 41,-4 41,-4Z", ...solid }, can);
+  svgEl("path", { d: "M45,-16L24,-5H-28V11Q-28,19 -20,19H-6C8,19 16,4 24,-5", ...line(7), "stroke-linecap": "round" }, can);
+  svgEl("path", { d: "M-28,-4C-32,-16 -47,-16 -47,-7C-47,1 -38,5 -28,5", ...line(7) }, can);
+  svgEl("path", { d: "M-8,-5V-12M-16,-13.5H0", ...line(7) }, can);
+  svgEl("path", { d: "M44,-8C44,-8 39,-1 39,2A5,5 0 0 0 49,2C49,-1 44,-8 44,-8Z", ...solid }, can);
 }
 
 /** Fuel pump with hose, moved right by `dx`. @param {Element} g @param {number} [dx] */
