@@ -141,15 +141,18 @@ function settle(sim, angle) {
 /**
  * What each instrument should show for a frame: a reading, or null for the
  * rest pin. The tachometer is electric and needs the ignition on (or a source
- * that cannot report it, ignition null); the speedometer shows wheel speed
- * regardless of the ignition. Without a frame or source both fall to rest.
+ * that cannot report it, ignition null); by default the speedometer shows
+ * wheel speed regardless of the ignition (a mechanical or eddy-current
+ * movement), with `speedNeedsPower` it rests too (an electronic one). Without
+ * a frame or source both fall to rest.
  * @param {{ source: string|null, rpm: number, speed: number, ignition: number|null } | null} frame
+ * @param {{ speedNeedsPower?: boolean }} [opts]
  * @returns {{ rpm: number|null, speed: number|null }}
  */
-export function needleInputs(frame) {
+export function needleInputs(frame, { speedNeedsPower = false } = {}) {
   if (!frame || frame.source == null) return { rpm: null, speed: null };
   const powered = frame.ignition == null || frame.ignition >= 2;
-  return { rpm: powered ? frame.rpm : null, speed: frame.speed };
+  return { rpm: powered ? frame.rpm : null, speed: powered || !speedNeedsPower ? frame.speed : null };
 }
 
 /*

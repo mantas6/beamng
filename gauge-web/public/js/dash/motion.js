@@ -14,10 +14,13 @@ import {
  * Frames advance the simulation to their arrival time before changing the
  * targets, so the motion is the same whatever the display refresh rate.
  *
+ * The needles turn clockwise (their scales run clockwise).
+ *
  * @param {{ name: string, tach: { needle: import("./needle.js").Needle }, speedo: { needle: import("./needle.js").Needle } }[]} views
  * @param {{ tach: NeedleTuning, speedo: NeedleTuning }} tuning  the style's
+ * @param {{ speedNeedsPower?: boolean }} [inputs]  which needles need the ignition (needleInputs)
  */
-export function createNeedleMotion(views, tuning) {
+export function createNeedleMotion(views, tuning, inputs = {}) {
   const items = views.flatMap((view) =>
     /** @type {const} */ (["tach", "speedo"]).map((kind) => {
       const needle = view[kind].needle;
@@ -48,7 +51,7 @@ export function createNeedleMotion(views, tuning) {
      */
     setFrame(frame, now) {
       advanceTo(now);
-      const input = needleInputs(frame);
+      const input = needleInputs(frame, inputs);
       for (const it of items) {
         setTarget(it.sim, driveAngle(it.kind === "tach" ? input.rpm : input.speed, it.needle, it.tuning), it.params);
       }
@@ -75,7 +78,11 @@ export function createNeedleMotion(views, tuning) {
 export function createGaugeMotion(gauges, { thermal, tempPoints }) {
   const items = /** @type {const} */ (["fuel", "temp"]).map((kind) => {
     const needle = gauges[kind].needle;
-    return { kind, needle, tuning: thermal[kind], sim: createThermalSim(needle.restAngle - thermal[kind].preload) };
+    // A scale may run either way round: the needle rests at one stop and the other is the end stop.
+    const dir = needle.maxAngle < needle.restAngle ? -1 : 1;
+    const lo = Math.min(needle.restAngle, needle.maxAngle), hi = Math.max(needle.restAngle, needle.maxAngle);
+    const parked = needle.restAngle - dir * thermal[kind].preload;
+    return { kind, needle, tuning: thermal[kind], parked, lo, hi, sim: createThermalSim(parked) };
   });
   /** @type {number|null} */
   let last = null;
@@ -89,7 +96,7 @@ export function createGaugeMotion(gauges, { thermal, tempPoints }) {
 
   /** Reading -> angle; no reading pulls the needle past the pin with the preload. */
   const angleFor = (/** @type {typeof items[number]} */ it, /** @type {number|null} */ value) =>
-    value === null ? it.needle.restAngle - it.tuning.preload : it.needle.angleFor(value);
+    value === null ? it.parked : it.needle.angleFor(value);
 
   return {
     items,
@@ -102,7 +109,7 @@ export function createGaugeMotion(gauges, { thermal, tempPoints }) {
     /** @param {number} now ms */
     render(now) {
       advanceTo(now);
-      for (const it of items) it.needle.setAngle(Math.min(it.needle.maxAngle, Math.max(it.needle.restAngle, it.sim.x)));
+      for (const it of items) it.needle.setAngle(Math.min(it.hi, Math.max(it.lo, it.sim.x)));
     },
   };
 }

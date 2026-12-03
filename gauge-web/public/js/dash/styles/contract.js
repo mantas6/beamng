@@ -48,6 +48,8 @@
  * @property {string} id
  * @property {StyleLayout} layout
  * @property {(ctx: StyleContext) => StyleInstance} mount
+ * @property {import("../lamps.js").LampRules} [lampRules]
+ *   optional lamp behaviour the style opts into (e.g. a synthesised bulb check)
  */
 
 /**
@@ -83,6 +85,8 @@
  * @typedef {object} SnapState
  * @property {Record<string, boolean>} lamps  lamp id -> lit
  * @property {boolean} night                  illumination wanted
+ * @property {string|null} [clock]            fixed time of day "HH:MM" for a clock (null: the device's)
+ * @property {"odo"|"trip"|null} [readout]    distance shown by a switchable readout (null: the style's choice)
  */
 
 /**

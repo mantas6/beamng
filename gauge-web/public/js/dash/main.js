@@ -114,9 +114,11 @@ function runStatic() {
     speed: params.speed,
     fuel: params.fuel ?? NaN,
     waterTemp: params.temp ?? NaN,
+    ambientTemp: params.ambient,
   };
   const lamps = Object.fromEntries(params.lamps.map((id) => [id, true]));
-  style().snap(frame, { lamps, night: params.night }, createDistanceTracker({ total: params.odometer, trip: params.trip }));
+  const state = { lamps, night: params.night, clock: params.clock, readout: params.readout };
+  style().snap(frame, state, createDistanceTracker({ total: params.odometer, trip: params.trip }));
 }
 
 function runLive() {
@@ -191,7 +193,7 @@ function runLive() {
     view.setFrame(f, now);
     tracker.update(f, now);
     if (f) view.showVariant(selector.update(f));
-    const resolved = resolveLamps(f, selector.current, now, lampMemory);
+    const resolved = resolveLamps(f, selector.current, now, lampMemory, switcher.mounted?.style.lampRules);
     lampMemory = resolved.memory;
     lamps = resolved.lamps;
     view.setLamps(lamps);

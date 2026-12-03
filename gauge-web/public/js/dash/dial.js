@@ -1,6 +1,6 @@
 // @ts-check
 import {
-  bandPath, generateNumerals, generateTicks, numeralCentre, numeralHalfSize, polar, tickPath, valueToAngle, windowGeometry,
+  bandPath, generateNumerals, generateTicks, numeralCentre, numeralHalfSize, polar, scaleDirection, tickPath, valueToAngle, windowGeometry,
 } from "./geometry.js";
 import { bakeGlow } from "./bake.js";
 import { useIcon } from "./icons.js";
@@ -26,9 +26,13 @@ import { r3, svgEl } from "./svg.js";
  * @typedef {object} NumeralDef
  * @property {number} every
  * @property {number} [divisor]
+ * @property {number} [from]       first value (default: the scale's min)
+ * @property {number} [to]         last value (default: the scale's max)
  * @property {number} size         font size
  * @property {number} rOuter       radius the outer corner of each numeral touches
  * @property {number} [letterSpacing]  em
+ * @property {boolean} [italic]
+ * @property {number} [weight]     font weight (default: the stylesheet's)
  *
  * @typedef {object} LegendDef
  * @property {string} text
@@ -36,6 +40,8 @@ import { r3, svgEl } from "./svg.js";
  * @property {number} y            baseline
  * @property {number} size
  * @property {number} [letterSpacing]  em
+ * @property {boolean} [italic]
+ * @property {number} [weight]     font weight (default: the stylesheet's)
  *
  * @typedef {object} ZoneDef
  * Coloured band along the outer edge of a value range.
@@ -46,6 +52,7 @@ import { r3, svgEl } from "./svg.js";
  * @property {number} width
  * @property {number} [hook]       length of the inward hooks at both ends
  * @property {boolean} [tintTicks] draw the ticks inside the zone in the zone colour
+ * @property {boolean} [band]      draw the band (default true; false: only tint the ticks)
  *
  * @typedef {object} FaceIconDef
  * A pictogram printed on the face (see icons.js).
@@ -59,14 +66,14 @@ import { r3, svgEl } from "./svg.js";
  * @property {"tach"|"speedo"|"fuel"|"temp"} kind
  * @property {Scale} scale
  * @property {TickClass[]} ticks   longest first
- * @property {NumeralDef|null} numerals
+ * @property {NumeralDef|NumeralDef[]|null} numerals  one set, or several (e.g. large and small numerals)
  * @property {FaceIconDef[]} [icons]
  * @property {LegendDef[]} legends
  * @property {ZoneDef[]} zones
  * @property {WindowDef[]} windows
  * @property {NeedleShape} needle
- * @property {number} hub          hub cap radius
- * @property {number} stopPin      radius of the stop pin's position
+ * @property {number} hub          hub cap radius (0: no hub cap)
+ * @property {number|null} stopPin radius of the stop pin's position (null: no stop pin)
  *
  * @typedef {{ name: import("./variants.js").VariantName, label: string, tach: DialConfig, speedo: DialConfig }} Variant
  */
@@ -169,6 +176,7 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
 
   // Coloured zones, under the ticks
   for (const z of config.zones) {
+    if (z.band === false) continue;
     const a0 = angleOf(z.from), a1 = angleOf(z.to);
     const rOut = z.rOuter * R, w = z.width * R;
     let d = bandPath(rOut, rOut - w, a0, a1);
@@ -196,24 +204,27 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
   });
 
   // Upright numerals
-  const n = config.numerals;
-  const size = (n?.size ?? 0) * R, ls = n?.letterSpacing ?? 0;
-  for (const num of n ? generateNumerals(scale, n) : []) {
-    const { halfW, halfH } = numeralHalfSize(num.text, size, ls);
-    const c = numeralCentre(num.angle, n.rOuter * R, halfW, halfH);
-    // textLength pins the width to the Helvetica metrics the layout assumes, so a wider fallback font
-    // is narrowed a little instead of running into the ticks
-    const t = svgEl("text", {
-      class: "numeral", x: r3(c.x - (ls * size) / 2), y: r3(c.y + halfH), "font-size": r3(size), "letter-spacing": `${ls}em`,
-      textLength: r3(2 * halfW + ls * size), lengthAdjust: "spacingAndGlyphs",
-    }, g);
-    t.textContent = num.text;
+  const numeralSets = config.numerals === null ? [] : Array.isArray(config.numerals) ? config.numerals : [config.numerals];
+  for (const n of numeralSets) {
+    const size = n.size * R, ls = n.letterSpacing ?? 0;
+    for (const num of generateNumerals(scale, n)) {
+      const { halfW, halfH } = numeralHalfSize(num.text, size, ls);
+      const c = numeralCentre(num.angle, n.rOuter * R, halfW, halfH);
+      // textLength pins the width to the Helvetica metrics the layout assumes, so a wider fallback font
+      // is narrowed a little instead of running into the ticks
+      const t = svgEl("text", {
+        class: "numeral", x: r3(c.x - (ls * size) / 2), y: r3(c.y + halfH), "font-size": r3(size), "letter-spacing": `${ls}em`,
+        textLength: r3(2 * halfW + ls * size), lengthAdjust: "spacingAndGlyphs", ...fontAttrs(n),
+      }, g);
+      t.textContent = num.text;
+    }
   }
 
   for (const l of config.legends) {
     const ls2 = l.letterSpacing ?? 0;
     const t = svgEl("text", {
       class: "legend", x: r3(l.x * R - (ls2 * l.size * R) / 2), y: r3(l.y * R), "font-size": r3(l.size * R), "letter-spacing": `${ls2}em`,
+      ...fontAttrs(l),
     }, g);
     t.textContent = l.text;
   }
@@ -247,22 +258,27 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
 
   // Stop pin, just below the needle's rest position
   const nd = config.needle;
-  const pinR = 0.013 * R, rho = config.stopPin * R, L = nd.length * R;
-  const halfW = ((nd.baseWidth + (nd.tipWidth - nd.baseWidth) * (rho / L)) * R) / 2;
-  const pinAngle = scale.startAngle - nd.restBelow - ((halfW + pinR) / rho) * (180 / Math.PI);
-  const pin = polar(rho, pinAngle);
-  svgEl("circle", { class: "stop-pin", cx: r3(pin.x), cy: r3(pin.y), r: r3(pinR) }, g);
+  if (config.stopPin !== null) {
+    const pinR = 0.013 * R, rho = config.stopPin * R, L = nd.length * R;
+    const halfW = ((nd.baseWidth + (nd.tipWidth - nd.baseWidth) * (rho / L)) * R) / 2;
+    const dir = scaleDirection(scale);
+    const pinAngle = scale.startAngle - dir * nd.restBelow - dir * ((halfW + pinR) / rho) * (180 / Math.PI);
+    const pin = polar(rho, pinAngle);
+    svgEl("circle", { class: "stop-pin", cx: r3(pin.x), cy: r3(pin.y), r: r3(pinR) }, g);
+  }
 
   const needle = createNeedle(svgEl("g", { class: "needle-layer" }, g), scale, nd, R);
 
   // Hub cap: matte black, flat-topped, with a narrow rounded edge
-  const hr = config.hub * R;
-  const k = Math.min(1, R / 300); // shadow offsets shrink on small gauges
-  svgEl("circle", { class: "hub-shadow", cx: 3 * k, cy: 7 * k, r: hr + 2.5 * k }, g);
-  svgEl("circle", { r: hr, fill: "url(#gw-hub-side)" }, g);
-  const top = hr - Math.max(2, hr * 0.07);
-  svgEl("circle", { r: top, fill: "url(#gw-hub-top)" }, g);
-  svgEl("circle", { class: "hub-edge", r: top, "stroke-width": Math.max(1, hr * 0.012) }, g);
+  if (config.hub > 0) {
+    const hr = config.hub * R;
+    const k = Math.min(1, R / 300); // shadow offsets shrink on small gauges
+    svgEl("circle", { class: "hub-shadow", cx: 3 * k, cy: 7 * k, r: hr + 2.5 * k }, g);
+    svgEl("circle", { r: hr, fill: "url(#gw-hub-side)" }, g);
+    const top = hr - Math.max(2, hr * 0.07);
+    svgEl("circle", { r: top, fill: "url(#gw-hub-top)" }, g);
+    svgEl("circle", { class: "hub-edge", r: top, "stroke-width": Math.max(1, hr * 0.012) }, g);
+  }
 
   /** The printed parts of the face, for the night glow. */
   const printed = g.querySelectorAll(":scope > .zone, :scope > .tick, :scope > .numeral, :scope > .legend, :scope > .face-icon");
@@ -280,6 +296,19 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
       await needle.bakeGlow(glow.needle);
     },
   };
+}
+
+/**
+ * Font attributes of a numeral or legend definition; none unless asked for, so the stylesheet decides.
+ * @param {{ italic?: boolean, weight?: number }} def
+ * @returns {Record<string, string|number>}
+ */
+function fontAttrs({ italic, weight }) {
+  /** @type {Record<string, string|number>} */
+  const out = {};
+  if (weight !== undefined) out["font-weight"] = weight;
+  if (italic) out["font-style"] = "italic";
+  return out;
 }
 
 /** @param {string} s */
@@ -302,10 +331,11 @@ function glowMarkup(printed, defs, glow) {
     if (el.classList.contains("zone")) out += `<path d="${a("d")}" fill="${colour}"/>`;
     else if (el.classList.contains("tick")) out += `<path d="${a("d")}" fill="none" stroke="${colour}" stroke-width="${a("stroke-width")}"/>`;
     else if (el.tagName === "text") {
-      const weight = el.classList.contains("numeral") ? 500 : 400;
+      const weight = a("font-weight") ?? (el.classList.contains("numeral") ? 500 : 400);
       const fit = a("textLength") ? ` textLength="${a("textLength")}" lengthAdjust="spacingAndGlyphs"` : "";
+      const italic = a("font-style") ? ` font-style="${a("font-style")}"` : "";
       out += `<text x="${a("x")}" y="${a("y")}"${fit} font-size="${a("font-size")}" letter-spacing="${a("letter-spacing") ?? 0}" text-anchor="middle" ` +
-        `font-weight="${weight}" font-family='${glow.font}' fill="${colour}">${esc(el.textContent ?? "")}</text>`;
+        `font-weight="${weight}"${italic} font-family='${glow.font}' fill="${colour}">${esc(el.textContent ?? "")}</text>`;
     } else if (el.tagName === "use") {
       const href = a("href") ?? "";
       symbols.add(href.slice(1));

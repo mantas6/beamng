@@ -24,6 +24,9 @@ import { DEFAULT_STYLE, DEV_STYLE_ID, STYLE_IDS } from "./styles/list.js";
  * @property {boolean} slots          outline the reserved layout slots
  * @property {number} odometer        km, total counter
  * @property {number} trip            km, trip counter
+ * @property {number|null} ambient    outside air temperature, deg C (frame.ambientTemp); null: unknown
+ * @property {string|null} clock      fixed time of day "HH:MM" for styles with a clock; null: the device's
+ * @property {"odo"|"trip"|null} readout  which distance a style with a switchable readout shows
  * @property {boolean} script         play the scripted needle test sequence instead of live data
  */
 
@@ -35,6 +38,13 @@ function num(x, fallback) {
   if (x === null || x.trim() === "") return fallback;
   const n = Number(x);
   return Number.isFinite(n) ? n : fallback;
+}
+
+/** "H:MM" or "HH:MM", 24-hour, as "HH:MM"; anything else null. @param {string|null} x */
+function clockTime(x) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(x?.trim() ?? "");
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return `${m[1].padStart(2, "0")}:${m[2]}`;
 }
 
 /** @param {string|null} x @param {readonly string[]} known */
@@ -57,6 +67,7 @@ export function parseParams(search) {
   const ign = num(q.get("ignition"), null);
   const fuel = num(q.get("fuel"), null);
   const lamps = lampList(q.get("lamps"), LAMP_IDS);
+  const lcd = q.get("lcd");
   return {
     static: flag(q.get("static")),
     style: styles.includes(style) ? style : DEFAULT_STYLE,
@@ -75,6 +86,9 @@ export function parseParams(search) {
     slots: flag(q.get("slots")),
     odometer: Math.max(0, num(q.get("odometer"), 0) ?? 0),
     trip: Math.max(0, num(q.get("trip"), 0) ?? 0),
+    ambient: num(q.get("ambient"), null),
+    clock: clockTime(q.get("clock")),
+    readout: lcd === "odo" || lcd === "trip" ? lcd : null,
     script: flag(q.get("script")),
   };
 }

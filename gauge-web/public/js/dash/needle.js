@@ -1,5 +1,5 @@
 // @ts-check
-import { needleAngle, needlePath, restAngle } from "./geometry.js";
+import { endStopAngle, needleAngle, needlePath, restAngle } from "./geometry.js";
 import { bakeGlow } from "./bake.js";
 import { svgEl } from "./svg.js";
 
@@ -10,7 +10,7 @@ import { svgEl } from "./svg.js";
  * @property {() => void} rest                    onto the stop pin
  * @property {(value: number) => number} angleFor value -> angle mapping used by setValue
  * @property {number} restAngle
- * @property {number} maxAngle                    the end stop
+ * @property {number} maxAngle                    the end stop (below restAngle on an anticlockwise scale)
  * @property {() => number} angle                 last angle set
  * @property {(colour: string) => Promise<void>} bakeGlow  pre-compose the night glow around the needle
  */
@@ -38,7 +38,7 @@ export function createNeedle(parent, scale, shape, R) {
   /** @type {Element[]} */
   const rotors = [];
   const k = Math.min(1, R / 300); // shorter shadows on the small gauges
-  for (const s of SHADOWS) {
+  for (const s of shape.shadow === false ? [] : SHADOWS) {
     const offset = svgEl("g", { class: "needle-shadow", transform: `translate(${s.dx * k} ${s.dy * k})`, opacity: s.opacity }, parent);
     const rot = svgEl("g", {}, offset);
     svgEl("path", { d, "stroke-width": s.widen * k }, rot);
@@ -53,7 +53,7 @@ export function createNeedle(parent, scale, shape, R) {
   const glow = svgEl("image", { class: "needle-glow", x: box.x, y: box.y, width: box.w, height: box.h, preserveAspectRatio: "none" }, rot);
   svgEl("path", { class: "needle-body", d, fill: "url(#gw-needle)" }, rot);
   // Stamped needles have a crease along the pointer: shade its right half.
-  svgEl("path", { class: "needle-facet", d: `M0,${-L - t * 0.6}L${t},${-L + t}L${b},0L0,0Z` }, rot);
+  if (shape.facet !== false) svgEl("path", { class: "needle-facet", d: `M0,${-L - t * 0.6}L${t},${-L + t}L${b},0L0,0Z` }, rot);
   rotors.push(rot);
 
   const rest = restAngle(scale, shape);
@@ -72,7 +72,7 @@ export function createNeedle(parent, scale, shape, R) {
     rest: () => setAngle(rest),
     angleFor: (value) => needleAngle(scale, shape, value),
     restAngle: rest,
-    maxAngle: scale.endAngle + shape.overshoot,
+    maxAngle: endStopAngle(scale, shape),
     angle: () => current,
     async bakeGlow(colour) {
       glow.setAttribute("href", await bakeGlow(box, `<path d="${d}" fill="${colour}"/>`, { scale: R > 200 ? 1 : 2, blur: [blur * 0.5, blur * 1.5] }));

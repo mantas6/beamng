@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { LAMP_IDS } from "../public/js/dash/lamps.js";
+import { CHECK_ONLY_IDS, LAMP_IDS } from "../public/js/dash/lamps.js";
 import { STAGE } from "../public/js/dash/stage.js";
 import { LAMP_DEFS, lampPlaces, lampSlot } from "../public/js/dash/styles/carina/lamps.js";
 import { DIALS, LAYOUT, SLOTS } from "../public/js/dash/styles/carina/layout.js";
@@ -52,7 +52,8 @@ describe("Carina layout", () => {
   });
 
   it("gives every lamp signal exactly one pictogram, each in its own slot", () => {
-    assert.deepEqual(LAMP_DEFS.map((l) => l.id).sort(), [...LAMP_IDS].sort());
+    // The lamps that light only in another style's bulb check are not on this cluster.
+    assert.deepEqual(LAMP_DEFS.map((l) => l.id).sort(), LAMP_IDS.filter((id) => !CHECK_ONLY_IDS.includes(id)).sort());
     const used = new Set();
     for (const l of LAMP_DEFS) {
       const place = lampSlot(l);
@@ -135,6 +136,19 @@ describe("page params", () => {
     assert.equal(parseParams("?devstyle=1&style=dev").style, "dev");
     assert.equal(parseParams("?devstyle=1").devstyle, true);
     assert.equal(parseParams("").devstyle, false);
+  });
+
+  it("parses the outside temperature, a fixed clock and the readout", () => {
+    const p = parseParams("?ambient=-3.6&clock=7:05&lcd=trip");
+    assert.equal(p.ambient, -3.6);
+    assert.equal(p.clock, "07:05");
+    assert.equal(p.readout, "trip");
+    const d = parseParams("?clock=24:00&lcd=x");
+    assert.equal(d.ambient, null);
+    assert.equal(d.clock, null);
+    assert.equal(d.readout, null);
+    assert.equal(parseParams("?clock=23:59").clock, "23:59");
+    assert.equal(parseParams("?clock=1230").clock, null);
   });
 
   it("parses gauges, ignition, lamps and night", () => {

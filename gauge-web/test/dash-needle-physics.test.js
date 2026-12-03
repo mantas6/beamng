@@ -192,6 +192,15 @@ describe("power and readings", () => {
     assert.deepEqual(needleInputs(f(null, "outgauge")), { rpm: 3000, speed: 80 });
   });
 
+  it("can make the speedo need the ignition too (electronic speedometer)", () => {
+    const f = (ignition, source = "mod") => ({ source, ignition, rpm: 3000, speed: 80 });
+    const electric = { speedNeedsPower: true };
+    assert.deepEqual(needleInputs(f(0), electric), { rpm: null, speed: null });
+    assert.deepEqual(needleInputs(f(1), electric), { rpm: null, speed: null });
+    assert.deepEqual(needleInputs(f(2), electric), { rpm: 3000, speed: 80 });
+    assert.deepEqual(needleInputs(f(null, "outgauge"), electric), { rpm: 3000, speed: 80 });
+  });
+
   it("rests everything without a signal", () => {
     assert.deepEqual(needleInputs(null), { rpm: null, speed: null });
     assert.deepEqual(needleInputs({ source: null, ignition: 2, rpm: 3000, speed: 80 }), { rpm: null, speed: null });

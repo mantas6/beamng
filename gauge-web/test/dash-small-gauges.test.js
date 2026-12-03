@@ -119,6 +119,26 @@ describe("gauge inputs", () => {
   });
 });
 
+describe("gauges on anticlockwise scales", () => {
+  it("rest at their start and clamp to the stops either way round", () => {
+    const angles = [];
+    // Scale from 150 deg (empty) anticlockwise to 30 deg (full).
+    const needle = () => ({ restAngle: 150, maxAngle: 30, angleFor: (v) => 150 - 120 * v, setAngle: (a) => angles.push(a) });
+    const thermal = { fuel: { ...THERMAL.fuel, preload: 2 }, temp: { ...THERMAL.temp, preload: 0 } };
+    const motion = createGaugeMotion({ fuel: { needle: needle() }, temp: { needle: needle() } }, { thermal, tempPoints: TEMP_POINTS });
+    const [fuel, temp] = motion.items;
+    assert.equal(fuel.sim.x, 152, "preload pulls past the rest stop, away from the scale");
+    assert.equal(temp.sim.x, 150);
+    motion.render(0);
+    assert.deepEqual(angles, [150, 150], "drawn clamped onto the rest stop");
+    let now = 0;
+    for (; now < 120000; now += 1000 / 60) motion.setFrame({ source: "mod", ignition: 2, fuel: 0.5, waterTemp: 200 }, now);
+    angles.length = 0;
+    motion.render(now);
+    assert.ok(Math.abs(angles[0] - 90) < 0.01 && Math.abs(angles[1] - 30) < 0.01, JSON.stringify(angles));
+  });
+});
+
 describe("palettes", () => {
   it("parse colours", () => {
     assert.deepEqual(parseColor("#ff8000"), [255, 128, 0, 1]);

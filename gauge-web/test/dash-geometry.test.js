@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  bandPath, generateNumerals, generateTicks, needleAngle, needlePath, numeralCentre, polar, restAngle, valueToAngle,
-  windowGeometry,
+  bandPath, endStopAngle, generateNumerals, generateTicks, needleAngle, needlePath, numeralCentre, polar, restAngle, scaleDirection,
+  valueToAngle, windowGeometry,
 } from "../public/js/dash/geometry.js";
 import { VARIANTS } from "../public/js/dash/styles/carina/faces.js";
 
@@ -35,6 +35,19 @@ describe("value to angle", () => {
     assert.equal(needleAngle(scale, needle, -500), -140);
     assert.equal(needleAngle(scale, needle, 6100), valueToAngle(scale, 6100));
     assert.equal(needleAngle(scale, needle, 9000), 141);
+  });
+
+  it("handles scales that run anticlockwise", () => {
+    const ccw = { min: 0, max: 1, startAngle: 150, endAngle: 30 };
+    assert.equal(scaleDirection(ccw), -1);
+    assert.equal(scaleDirection(scale), 1);
+    assert.equal(valueToAngle(ccw, 0.5), 90);
+    assert.equal(restAngle(ccw, needle), 155);
+    assert.equal(endStopAngle(ccw, needle), 24);
+    assert.equal(needleAngle(ccw, needle, -1), 155);
+    assert.equal(needleAngle(ccw, needle, 0.25), 120);
+    assert.equal(needleAngle(ccw, needle, 5), 24);
+    assert.equal(needleAngle(ccw, needle, NaN), 155);
   });
 
   it("rests on non-finite values", () => {
@@ -72,6 +85,13 @@ describe("ticks and numerals", () => {
       ["0", "1", "2", "3", "4", "5", "6"]);
     assert.deepEqual(generateNumerals(VARIANTS["8k"].speedo.scale, VARIANTS["8k"].speedo.numerals).map((n) => n.text).slice(-2),
       ["220", "240"]);
+  });
+
+  it("limits a numeral set to a value range", () => {
+    const s240 = { min: 0, max: 240, startAngle: -120, endAngle: 120 };
+    assert.deepEqual(generateNumerals(s240, { every: 40, from: 20, to: 220 }).map((n) => n.text), ["20", "60", "100", "140", "180", "220"]);
+    assert.deepEqual(generateNumerals(s240, { every: 40, from: 40 }).map((n) => n.value), [40, 80, 120, 160, 200, 240]);
+    assert.deepEqual(generateNumerals(s240, { every: 20, to: 0 }).map((n) => [n.text, n.angle]), [["0", -120]]);
   });
 
   it("pushes numeral boxes inside the given radius", () => {
