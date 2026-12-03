@@ -2,15 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>gauge-web</title>
-  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/dash.css">
 </head>
 <body>
-  <main class="page">
-    <h1>gauge-web</h1>
-    <p>The instrument cluster is coming soon.</p>
-    <p>Meanwhile, the <a href="debug.html">debug page</a> shows the live telemetry the server receives.</p>
-  </main>
+  <svg id="stage" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Instrument cluster"></svg>
+  <a class="debug-link" href="debug.html" title="Debug page (key D)">debug</a>
+  <script type="module" src="js/dash/main.js"></script>
 </body>
 </html>

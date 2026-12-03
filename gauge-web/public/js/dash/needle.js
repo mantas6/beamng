@@ -1,0 +1,67 @@
+// @ts-check
+import { needleAngle, needlePath, restAngle } from "./geometry.js";
+import { svgEl } from "./svg.js";
+
+/**
+ * @typedef {object} Needle
+ * @property {(angle: number) => void} setAngle   degrees, clockwise from 12 o'clock
+ * @property {(value: number) => void} setValue   scale value, clamped at the stops
+ * @property {() => void} rest                    onto the stop pin
+ * @property {(value: number) => number} angleFor value -> angle mapping used by setValue
+ * @property {number} restAngle
+ * @property {number} maxAngle                    the end stop
+ * @property {() => number} angle                 last angle set
+ */
+
+/** Fixed light direction: the shadow falls down and slightly right. */
+const SHADOWS = [
+  { dx: 3, dy: 6, widen: 2, opacity: 0.45 },
+  { dx: 7, dy: 13, widen: 6, opacity: 0.18 },
+];
+
+/**
+ * Draw a needle (with a faked soft shadow) pivoting at the origin of `parent`.
+ * Only the rotate transforms change afterwards, no filters are involved.
+ * @param {Element} parent
+ * @param {import("./geometry.js").Scale} scale
+ * @param {import("./geometry.js").NeedleShape} shape
+ * @param {number} R  dial face radius
+ * @returns {Needle}
+ */
+export function createNeedle(parent, scale, shape, R) {
+  const d = needlePath(shape, R);
+  /** @type {Element[]} */
+  const rotors = [];
+  for (const s of SHADOWS) {
+    const offset = svgEl("g", { class: "needle-shadow", transform: `translate(${s.dx} ${s.dy})`, opacity: s.opacity }, parent);
+    const rot = svgEl("g", {}, offset);
+    svgEl("path", { d, "stroke-width": s.widen }, rot);
+    rotors.push(rot);
+  }
+  const rot = svgEl("g", { class: "needle" }, parent);
+  svgEl("path", { class: "needle-body", d }, rot);
+  // Stamped needles have a crease along the pointer: shade its right half.
+  const L = shape.length * R, b = (shape.baseWidth * R) / 2, t = (shape.tipWidth * R) / 2;
+  svgEl("path", { class: "needle-facet", d: `M0,${-L - t * 0.6}L${t},${-L + t}L${b},0L0,0Z` }, rot);
+  rotors.push(rot);
+
+  const rest = restAngle(scale, shape);
+  let current = NaN;
+  /** @param {number} angle */
+  function setAngle(angle) {
+    if (Math.abs(angle - current) < 0.005) return;
+    current = angle;
+    const t = `rotate(${angle.toFixed(3)})`;
+    for (const el of rotors) el.setAttribute("transform", t);
+  }
+  setAngle(rest);
+  return {
+    setAngle,
+    setValue: (value) => setAngle(needleAngle(scale, shape, value)),
+    rest: () => setAngle(rest),
+    angleFor: (value) => needleAngle(scale, shape, value),
+    restAngle: rest,
+    maxAngle: scale.endAngle + shape.overshoot,
+    angle: () => current,
+  };
+}

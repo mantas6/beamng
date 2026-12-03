@@ -10,7 +10,8 @@ such as a laptop or tablet.
 
 > Status: early development. The server, demo simulator, debug page, OutGauge
 > input and the receiving side of the gauge-web mod work; the mod itself has not
-> yet been run inside the game, and the cluster is being built.
+> yet been run inside the game. The dashboard shows the tachometer and
+> speedometer; the small gauges, warning lamps and counters are being built.
 
 ## Requirements
 
@@ -29,8 +30,15 @@ from another device on the same network. If it cannot be reached from another
 device, allow TCP port 8500 through the firewall of the machine running the
 server.
 
-- `/` - the dashboard
+- `/` - the dashboard (press `D`, or use the hidden link in the bottom-right
+  corner, to reach the debug page)
 - `/debug.html` - live view of every telemetry field, source status and settings
+
+The dashboard is drawn on a fixed 16:10 stage that fills a 16:10 screen and is
+letterboxed on other screens. It has two variants: `6k` (diesel / low range:
+0-6000 r/min, 0-220 km/h) and `8k` (petrol: 0-8000 r/min, 0-240 km/h). With
+`display.variant` set to `auto` it picks `6k` for cars with a rev limit up to
+5500 r/min (or, when the rev limit is unknown, for diesels) and `8k` otherwise.
 
 ## Ports
 
@@ -147,6 +155,26 @@ node scripts/send-mod.js                       # fake mod packets to 127.0.0.1:4
 The sender scripts send synthetic packets with slowly varying values (a
 looping drive with the engine off for the first few seconds), so both UDP
 paths can be tested without the game.
+
+### Dashboard static mode
+
+URL parameters render a fixed state without opening the event stream, for
+screenshots and layout work, e.g. `/?static=1&variant=6k&rpm=3200&speed=87`:
+
+| Parameter | Meaning |
+| --------- | ------- |
+| `static=1` | render once from the parameters, no live data |
+| `variant=6k\|8k\|auto` | dial variant (default `auto`) |
+| `maxRpm=<n>`, `fuelType=<s>` | inputs for `auto` variant selection |
+| `rpm=<n>`, `speed=<km/h>` | needle values (clamped at the end stops) |
+| `rest=1` | needles on their stop pins, as with no signal |
+| `economy=1` | light the ECONOMY lamp (8k) |
+| `slots=1` | outline the layout slots reserved for later gauges and lamps (works live too) |
+
+The dashboard code lives in `public/js/dash/`: `layout.js` (stage geometry and
+reserved slots), `variants.js` (dial configurations and variant selection),
+`geometry.js` (pure dial maths), `dial.js` and `needle.js` (SVG rendering),
+`palette.js` (colours as CSS custom properties) and `main.js`.
 
 `test/mod.test.js` also runs the mod's Lua code through
 `test/lua/gaugeweb_harness.lua` and checks its packets with the Node parser.
