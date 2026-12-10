@@ -24,7 +24,7 @@ import { createUdpListener } from "./udp.js";
  *    52 float     throttle 0..1
  *    56 float     brake 0..1
  *    60 float     clutch 0..1
- *    64 uint32    lampsAvailable (MOD_LAMP bits)
+ *    64 uint32    lampsAvailable (MOD_LAMP bits; unknown bits are ignored)
  *    68 uint32    lampsOn
  *    72 uint32    flags (MOD_FLAG bits)
  *    76 int32     gearIndex (< 0 reverse, 0 neutral)
@@ -52,7 +52,12 @@ export const MOD_AMBIENT_UNKNOWN = -1000;
 
 export const MOD_FLAG = Object.freeze({ WHEELSPEED: 1, AIRSPEED: 2 });
 
-/** Frame lamp -> bit, in bit order. */
+/**
+ * Frame lamp -> bit, in bit order. A lamp added later takes the next free
+ * bit within the same packet version: an older mod leaves its available bit
+ * clear (the lamp is unknown, so dark), and an older server ignores it.
+ * `cruise` came after `ambientTemp`, still in version 2.
+ */
 export const MOD_LAMP = Object.freeze({
   signalL: 1 << 0,
   signalR: 1 << 1,
@@ -67,6 +72,7 @@ export const MOD_LAMP = Object.freeze({
   lowFuel: 1 << 10,
   abs: 1 << 11,
   tc: 1 << 12,
+  cruise: 1 << 13,
 });
 
 /** @param {Buffer} buf @param {number} start @param {number} size */

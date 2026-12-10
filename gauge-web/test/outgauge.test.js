@@ -4,7 +4,7 @@ import { EventEmitter } from "node:events";
 import { describe, it } from "node:test";
 import { DL, OG, createOutGaugeSource, encodeOutGauge, gearName, parseOutGauge } from "../server/sources/outgauge.js";
 import { createUdpListener } from "../server/sources/udp.js";
-import { createHub } from "../server/telemetry.js";
+import { createHub, normalise } from "../server/telemetry.js";
 
 /** Packet built straight from the protocol table, independent of encodeOutGauge. */
 function handBuilt(size = 96) {
@@ -101,7 +101,10 @@ describe("parseOutGauge", () => {
   it("never reports fields OutGauge does not carry", () => {
     const p = parseOutGauge(handBuilt());
     for (const key of ["maxRpm", "idleRpm", "odometer", "ignition", "fuelType", "vehicle", "ambientTemp"]) assert.ok(!(key in p), key);
-    for (const key of ["lowBeam", "fog", "hazard", "checkEngine", "lowFuel"]) assert.ok(!(key in p.lamps), key);
+    for (const key of ["lowBeam", "fog", "hazard", "checkEngine", "lowFuel", "cruise"]) assert.ok(!(key in p.lamps), key);
+    // Every bit set, including the unused pit limiter and spare bits: still no cruise lamp
+    const all = parseOutGauge(encodeOutGauge({ dashLights: 0xffffffff, showLights: 0xffffffff }));
+    assert.equal(normalise(all).lamps.cruise, null);
   });
 
   it("derives engineRunning from the battery lamp", () => {

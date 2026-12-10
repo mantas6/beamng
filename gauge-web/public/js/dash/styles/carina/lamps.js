@@ -38,6 +38,8 @@ export const LAMP_DEFS = Object.freeze([
   // Brake warning (parking brake) and low fuel, bottom right
   { id: "handbrake", icon: "brake", color: "red", slot: ["bottomRight", 0] },
   { id: "lowFuel", icon: "fuel", color: "amber", slot: ["bottomRight", 2] },
+  // Lettered indicator beside the right arrow, over the speedometer; the left legend cell stays free
+  { id: "cruise", icon: "cruise", color: "green", slot: ["legends", "right"] },
 ]);
 
 /**

@@ -71,8 +71,8 @@ whether each UDP port is open.
 The mod (in `mod/`) adds a small UDP protocol to the game that sends
 everything OutGauge lacks: the rev limit and idle rpm, the odometer, the
 ignition position, the fuel type, the vehicle name, the outside air
-temperature and the low beam, fog, hazard, check engine and low fuel lamps.
-Lamps a car does not have (e.g. ABS,
+temperature, the low beam, fog, hazard, check engine and low fuel lamps and
+whether cruise control is engaged. Lamps a car does not have (e.g. ABS,
 traction control) are reported as unknown instead of off. The charge and oil
 lamps light, as on a real dash, when the ignition is on and the engine is not
 running.
@@ -116,7 +116,10 @@ constants at the top of `lua/vehicle/protocols/gaugeweb.lua`.
   the game or press Ctrl+L) so the game sends what the new version expects.
   An older installed mod keeps working, only without the newer values: a mod
   installed before the outside temperature was added (packet version 1)
-  leaves `ambientTemp` unknown.
+  leaves `ambientTemp` unknown, and one installed before the cruise control
+  lamp was added never lights it. The cruise bit was added to the existing
+  lamp bits without a new packet version, so an older gauge-web simply
+  ignores it.
 
 ### OutGauge (no mod needed)
 
@@ -140,6 +143,7 @@ OutGauge cannot provide:
 - the low beam, fog, check engine and low fuel lamps (shown as unknown; low
   fuel is then derived from the fuel level), so `auto` illumination follows
   the high beam only
+- cruise control (OutGauge has no bit for it), so the CRUISE lamp stays dark
 
 ## Using the dashboard
 
@@ -225,6 +229,7 @@ passes the red mark at about 125 °C and reaches H at about 128 °C
 | Lamp | Where | Colour | From | OutGauge |
 | ---- | ----- | ------ | ---- | -------- |
 | Turn signals / hazards | either side of the temperature gauge | green | `signalL`, `signalR` (hazards blink both) | yes |
+| CRUISE (cruise control engaged) | right of the right turn signal, over the speedometer | green | `cruise` | no |
 | Front fog | top-left corner | green | `fog` | no |
 | High beam | top-left corner | blue | `highBeam` | yes |
 | Low beam (lights on) | top-left corner | green | `lowBeam` | no |
@@ -236,10 +241,18 @@ passes the red mark at about 125 °C and reaches H at about 128 °C
 | Brake (parking brake) | bottom-right corner | red | `handbrake` | yes |
 | Low fuel | bottom-right corner | amber | `lowFuel`, else derived from the fuel level | derived |
 
-The lamps are grouped by what they mean: headlamps top left, system faults
-top right, the lamps that light from ignition-on until the engine runs bottom
+The lamps are grouped by what they mean: the turn signals and the lettered
+CRUISE indicator in a row at the top, headlamps top left, system faults top
+right, the lamps that light from ignition-on until the engine runs bottom
 left, and the parking brake and low fuel bottom right; the red warnings sit
 in the two bottom corners.
+
+CRUISE is a word legend in the lettering of the ABS lamp, in green, as on
+Toyota clusters of the 1990s, which used the word rather than the later
+speedometer pictogram. It lights while the game's cruise control holds a set
+speed and goes out when that is cancelled (brake pedal or the cancel key).
+The real lamp of that era followed the cruise main switch, which the game
+does not have. Like the warning lamps it is on the ignition circuit.
 
 The mod and the demo report every lamp bit; lamps a car does not have arrive
 as unknown. Unknown lamps stay dark, except that an unknown low-fuel lamp is
@@ -390,8 +403,10 @@ node scripts/send-mod.js                       # fake mod packets to 127.0.0.1:4
 ```
 
 The sender scripts send synthetic packets with slowly varying values (a
-looping drive with the engine off for the first few seconds), so both UDP
-paths can be tested without the game.
+looping drive with the engine off for the first few seconds; the mod packets
+also engage cruise control near the top speed until the brake comes on), so
+both UDP paths can be tested without the game. The demo drive likewise sets
+cruise control on its steady stretch and cancels it when braking.
 
 `test/mod.test.js` also runs the mod's Lua code through
 `test/lua/gaugeweb_harness.lua` and checks its packets with the Node parser.
@@ -415,7 +430,7 @@ Static mode has no controls, status line or keys other than `D`.
 | `odometer=<km>`, `trip=<km>` | counter readings, e.g. `odometer=323166.4&trip=30.7` (fractions show drums mid-roll) |
 | `fuel=<0..1>`, `temp=<deg C>` | small gauge readings (omitted: needle at rest) |
 | `ignition=0\|1\|2\|3` | ignition position; below 2 the tachometer and small gauges rest (default: unknown, counts as on) |
-| `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc` |
+| `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc`, `cruise` |
 | `night=1` | illumination on (the night look) |
 | `slots=1` | outline the layout slots (works live too) |
 | `devstyle=1` | also load the crude test style `dev` (`style=dev`; live, key `Y` toggles it), for checking style switching |

@@ -12,12 +12,13 @@
  */
 export const LAMP_IDS = Object.freeze([
   "signalL", "signalR", "fog", "highBeam", "lowBeam", "tc", "abs", "checkEngine", "oil", "battery", "handbrake", "lowFuel",
+  "cruise",
 ]);
 
 /** Wired past the ignition switch on a real car: turn signals / hazards and the headlamp indicators. */
 const UNSWITCHED = new Set(["signalL", "signalR", "lowBeam", "highBeam"]);
 /** Lamps taken from the frame's lamp bits as they are. */
-const FROM_FRAME = ["signalL", "signalR", "lowBeam", "highBeam", "fog", "handbrake", "oil", "battery", "checkEngine", "abs", "tc"];
+const FROM_FRAME = ["signalL", "signalR", "lowBeam", "highBeam", "fog", "handbrake", "oil", "battery", "checkEngine", "abs", "tc", "cruise"];
 
 /** Low-fuel lamp derived from the fuel level when the source has no lamp bit (fraction of the tank). */
 export const LOW_FUEL = Object.freeze({ on: 0.1, off: 0.13 });

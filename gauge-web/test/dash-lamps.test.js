@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BULB, LAMP_IDS, LOW_FUEL, bulbStep, illuminationWanted, initialLampMemory, resolveLamps } from "../public/js/dash/lamps.js";
 
-const RAW = ["signalL", "signalR", "hazard", "lowBeam", "highBeam", "fog", "handbrake", "oil", "battery", "checkEngine", "lowFuel", "abs", "tc"];
+const RAW = ["signalL", "signalR", "hazard", "lowBeam", "highBeam", "fog", "handbrake", "oil", "battery", "checkEngine", "lowFuel", "abs", "tc", "cruise"];
 const allBits = (value) => Object.fromEntries(RAW.map((k) => [k, value]));
 
 /** A mod-like frame: everything known, engine running, parked. */
@@ -57,6 +57,18 @@ describe("lamp states", () => {
   it("trusts the bits as given when the ignition is unknown (OutGauge)", () => {
     const lamps = lit(frame({ ignition: null, engineRunning: null, lamps: { ...allBits(null), oil: true, battery: true, abs: false } }));
     assert.deepEqual(litIds(lamps).sort(), ["battery", "oil"]);
+  });
+
+  it("lights CRUISE while cruise control holds a speed, on the ignition circuit", () => {
+    assert.deepEqual(litIds(lit(frame({ lamps: { cruise: true } }))), ["cruise"]);
+    assert.deepEqual(litIds(lit(frame({ lamps: { cruise: false } }))), []);
+    assert.deepEqual(litIds(lit(frame({ lamps: { cruise: null } }))), [], "older mod or OutGauge: dark");
+    const noBit = frame();
+    delete noBit.lamps.cruise;
+    assert.deepEqual(litIds(lit(noBit)), [], "frame without the key: dark");
+    for (const ignition of [0, 1]) assert.equal(lit(frame({ ignition, lamps: { cruise: true } })).cruise, false);
+    assert.equal(lit(frame({ ignition: 3, lamps: { cruise: true } })).cruise, true);
+    assert.equal(lit(frame({ ignition: null, lamps: { cruise: true } })).cruise, true);
   });
 
   it("follows blinking signal bits (hazards blink both)", () => {

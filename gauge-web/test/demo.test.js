@@ -86,4 +86,22 @@ describe("demo model", () => {
     for (const key of Object.keys(frames[0].lamps)) assert.ok(seen(key), `${key} never lit`);
     assert.ok(loop1.some((f) => f.lamps.lowFuel), "diesel shows low fuel");
   });
+
+  it("sets cruise control on the steady stretch and cancels it with the brake", () => {
+    for (const [i, loop] of [loop0, loop1].entries()) {
+      const on = loop.map((f) => f.lamps.cruise);
+      const first = on.indexOf(true);
+      const last = on.lastIndexOf(true);
+      assert.ok(first > 0, `loop ${i}: cruise set`);
+      assert.ok(on.slice(first, last + 1).every(Boolean), `loop ${i}: one stretch`);
+      const stretch = loop.slice(first, last + 1);
+      const speeds = stretch.map((f) => f.speed);
+      assert.ok(Math.min(...speeds) > 60 && Math.max(...speeds) - Math.min(...speeds) < 4, `loop ${i}: steady speed`);
+      for (const f of stretch) {
+        assert.equal(f.brake, 0);
+        assert.equal(f.engineRunning, true);
+      }
+      assert.ok(loop[last + 1].brake > 0, `loop ${i}: cancelled by the brake`);
+    }
+  });
 });

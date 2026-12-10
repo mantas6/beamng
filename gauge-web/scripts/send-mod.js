@@ -23,6 +23,7 @@ runSender({
     if (d.highBeam) on |= L.highBeam;
     else if (d.running) on |= L.lowBeam;
     if (d.fuel < 0.1) on |= L.lowFuel;
+    if (d.cruise) on |= L.cruise;
     const speed = d.kmh / 3.6 + (Math.random() - 0.5) * 0.02;
     return encodeModPacket({
       odometer: START_ODOMETER_M + d.t * 15,

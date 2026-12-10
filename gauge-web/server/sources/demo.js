@@ -81,6 +81,8 @@ function script(lt) {
     lowBeam: lt >= 35 && lt < 68,
     highBeam: lt >= 42 && lt < 52,
     fog: lt >= 47 && lt < 58,
+    // Cruise control set once the speed has settled, cancelled by the brake pedal
+    cruise: lt >= 33 && lt < 54,
   };
 }
 
@@ -251,6 +253,7 @@ export function createDemoModel() {
         lowFuel: ignOn && st.fuel < LOW_FUEL,
         abs: bulbCheck,
         tc: bulbCheck,
+        cruise: st.running && s.cruise,
       },
     };
   }

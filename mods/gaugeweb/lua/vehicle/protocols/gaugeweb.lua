@@ -17,11 +17,12 @@ local GEAR_SIZE = 6
 local FUEL_TYPE_SIZE = 16
 local VEHICLE_SIZE = 48
 
--- Bits of lampsAvailable / lampsOn.
+-- Bits of lampsAvailable / lampsOn. Servers that do not know a bit ignore
+-- it, so new lamps take the next free bit without a new packet version.
 local LAMP = {
   signalL = 1, signalR = 2, hazard = 4, lowBeam = 8, highBeam = 16, fog = 32,
   handbrake = 64, oil = 128, battery = 256, checkEngine = 512, lowFuel = 1024,
-  abs = 2048, tc = 4096,
+  abs = 2048, tc = 4096, cruise = 8192,
 }
 
 -- Bits of flags.
@@ -216,6 +217,10 @@ local function fill(o)
   lamp(LAMP.lowFuel, ev.lowfuel ~= nil, isOn(ev.lowfuel))
   lamp(LAMP.abs, isOn(ev.hasABS), isOn(ev.absActive))
   lamp(LAMP.tc, isOn(ev.hasESC), isOn(ev.esc) or isOn(ev.tcs))
+  -- The game's cruise control works on every car. Its extension sets
+  -- cruiseControlActive when cruise control is set, resumed or cancelled;
+  -- the value does not exist until it is first used, which means off.
+  lamp(LAMP.cruise, true, isOn(ev.cruiseControlActive))
   o.lampsAvailable = available
   o.lampsOn = on
 

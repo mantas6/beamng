@@ -8,7 +8,7 @@ import { parseParams } from "../public/js/dash/params.js";
 import { DEFAULT_STYLE } from "../public/js/dash/styles/list.js";
 
 const circles = [
-  SLOTS.temp, SLOTS.fuel, ...Object.values(SLOTS.signals), ...Object.values(SLOTS.lamps).flat(),
+  SLOTS.temp, SLOTS.fuel, ...Object.values(SLOTS.signals), ...Object.values(SLOTS.legends), ...Object.values(SLOTS.lamps).flat(),
 ];
 const rects = Object.values(SLOTS.strips);
 
@@ -81,6 +81,17 @@ describe("Carina layout", () => {
     for (const l of LAMP_DEFS.filter((d) => d.color === "red")) assert.match(l.slot[0], /^bottom/, l.id);
     for (const l of LAMP_DEFS.filter((d) => d.color === "green" || d.color === "blue")) assert.doesNotMatch(l.slot[0], /^bottom/, l.id);
   });
+
+  it("shows CRUISE as a green legend in the indicator row beside the right arrow", () => {
+    const cruise = LAMP_DEFS.find((l) => l.id === "cruise");
+    assert.equal(cruise.color, "green");
+    assert.equal(cruise.icon, "cruise");
+    const place = lampSlot(cruise);
+    assert.equal(place, SLOTS.legends.right);
+    assert.equal(place.cy, SLOTS.signals.right.cy);
+    assert.equal(place.r, SLOTS.lamps.topRight[0].r, "lettering scaled like the ABS lamp");
+    assert.ok(place.cx > SLOTS.signals.right.cx && place.cx < SLOTS.strips.topRight.x);
+  });
 });
 
 describe("Carina layout for the core", () => {
@@ -148,5 +159,6 @@ describe("page params", () => {
     assert.equal(parseParams("?fuel=7").fuel, 1);
     assert.equal(parseParams("?ignition=5").ignition, null);
     assert.deepEqual(parseParams("?lamps=all").lamps, [...LAMP_IDS]);
+    assert.deepEqual(parseParams("?lamps=cruise,lowBeam").lamps, ["cruise", "lowBeam"]);
   });
 });

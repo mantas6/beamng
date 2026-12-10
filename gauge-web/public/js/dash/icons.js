@@ -51,6 +51,11 @@ export const ICONS = {
   abs(g) {
     ringed(g, "ABS", 20);
   },
+  // Cruise control: the lettered legend of 1990s Toyota clusters, in the lettering of the ABS lamp
+  cruise(g) {
+    const t = svgEl("text", { y: 30 * 0.36, "font-size": 30, "font-weight": 700, "text-anchor": "middle", "letter-spacing": "-0.02em", ...solid }, g);
+    t.textContent = "CRUISE";
+  },
   // Oil can seen from the side, in outline: a low bowl whose bottom sweeps up into a thin spout
   // on the right, a cap on top, a loop handle on the left and a small drop under the spout tip
   oil(g) {

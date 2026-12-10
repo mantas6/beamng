@@ -69,6 +69,7 @@ scenarios[#scenarios + 1] = { "petrol", function()
     signal_L = 1, signal_R = 0, hazard = 0, lowbeam = 1, highbeam = 0, fog = 0,
     parkingbrake = 0, oil = 0, checkengine = 0, lowfuel = 0,
     hasABS = 1, absActive = 0,
+    cruiseControlActive = 1, cruiseControlTarget = 27.8,
   } }
 end }
 
@@ -86,6 +87,7 @@ scenarios[#scenarios + 1] = { "diesel", function()
     signal_L = 0, signal_R = 0, hazard = 1, lowbeam = 0, highbeam = 1, fog = true,
     parkingbrake = 1, oil = false, checkengine = true, lowfuel = true,
     hasABS = 0, absActive = 0, hasESC = true, esc = 0, tcs = 1,
+    cruiseControlActive = false, cruiseControlTarget = 27.8,
   } }
 end }
 

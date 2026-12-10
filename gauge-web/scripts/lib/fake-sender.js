@@ -40,6 +40,8 @@ export function fakeDrive(t) {
     signalL: cycle > 25 && cycle < 30,
     highBeam: cycle > 10 && cycle < 18,
     handbrake: kmh < 1,
+    /** cruise control set near the top speed, cancelled when the brake comes on */
+    cruise: running && cycle >= 19 && cycle <= 32,
   };
 }
 

@@ -55,7 +55,7 @@ export function gearName(gear) {
  *
  * Not available from OutGauge and therefore left out: maxRpm, idleRpm,
  * odometer, ignition, fuelType, vehicle and the lowBeam, fog, hazard,
- * checkEngine and lowFuel lamps.
+ * checkEngine, lowFuel and cruise lamps (OutGauge has no cruise control bit).
  *
  * @param {unknown} buf
  * @returns {PartialFrame|null}
