@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { defaultSettings, mergeSettings, validateSettings } from "../server/settings.js";
 import {
-  FORM_SECTIONS, INSTALL_DEFAULTS, buildPatch, editedPaths, fieldForError, formValues, getPath, installCommand, parseField, reconcile,
+  FORM_SECTIONS, INSTALL_DEFAULTS, buildPatch, editedPaths, fieldForError, formValues, getPath, installCommand, offersStyleChoice, parseField,
+  reconcile,
 } from "../public/js/dash/settings-model.js";
+import { STYLES } from "../public/js/dash/styles/list.js";
 import { connectionMessage, createStatusDelay } from "../public/js/dash/status-line.js";
 
 const { connection, server } = FORM_SECTIONS;
@@ -60,6 +62,15 @@ describe("settings form model", () => {
     assert.equal(fieldForError("outgauge.port and mod.port must be different", connection), "outgauge.port");
     assert.equal(fieldForError("http.port must be an integer from 1 to 65535", connection), null);
     assert.equal(fieldForError("request body must be valid JSON", server), null);
+  });
+});
+
+describe("dashboard style choice", () => {
+  it("is offered only when there is more than one style", () => {
+    assert.equal(offersStyleChoice([]), false);
+    assert.equal(offersStyleChoice([{ id: "a", label: "A" }]), false);
+    assert.equal(offersStyleChoice([{ id: "a", label: "A" }, { id: "b", label: "B" }]), true);
+    assert.equal(offersStyleChoice(STYLES), STYLES.length > 1);
   });
 });
 

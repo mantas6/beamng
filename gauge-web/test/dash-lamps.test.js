@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  BULB, BULB_CHECK, CHECK_ONLY_IDS, LAMP_IDS, LOW_FUEL, bulbStep, illuminationWanted, initialLampMemory, resolveLamps,
-} from "../public/js/dash/lamps.js";
+import { BULB, LAMP_IDS, LOW_FUEL, bulbStep, illuminationWanted, initialLampMemory, resolveLamps } from "../public/js/dash/lamps.js";
 
 const RAW = ["signalL", "signalR", "hazard", "lowBeam", "highBeam", "fog", "handbrake", "oil", "battery", "checkEngine", "lowFuel", "abs", "tc"];
 const allBits = (value) => Object.fromEntries(RAW.map((k) => [k, value]));
@@ -16,15 +14,15 @@ function frame(over = {}) {
   };
 }
 
-const lit = (f) => resolveLamps(f, 0, initialLampMemory()).lamps;
+const lit = (f) => resolveLamps(f, initialLampMemory()).lamps;
 const litIds = (lamps) => Object.keys(lamps).filter((k) => lamps[k]);
 
-/** Feed frames through resolveLamps in order: [ms, frame] pairs. */
-function run(steps, rules = undefined) {
+/** Feed frames through resolveLamps in order. */
+function run(frames) {
   let memory = initialLampMemory();
   const out = [];
-  for (const [t, f] of steps) {
-    const r = resolveLamps(f, t, memory, rules);
+  for (const f of frames) {
+    const r = resolveLamps(f, memory);
     memory = r.memory;
     out.push(r.lamps);
   }
@@ -78,42 +76,10 @@ describe("low fuel", () => {
   it("is derived from the fuel level with hysteresis when the bit is null", () => {
     const f = (fuel, ignition = 2) => frame({ fuel, ignition, lamps: { lowFuel: null } });
     const out = run([
-      [0, f(0.2)], [1, f(LOW_FUEL.on + 0.005)], [2, f(LOW_FUEL.on - 0.005)], [3, f(LOW_FUEL.on + 0.01)],
-      [4, f(LOW_FUEL.off - 0.005)], [5, f(LOW_FUEL.off + 0.005)], [6, f(0.05, 0)],
+      f(0.2), f(LOW_FUEL.on + 0.005), f(LOW_FUEL.on - 0.005), f(LOW_FUEL.on + 0.01),
+      f(LOW_FUEL.off - 0.005), f(LOW_FUEL.off + 0.005), f(0.05, 0),
     ]).map((l) => l.lowFuel);
     assert.deepEqual(out, [false, false, true, true, true, false, false]);
-  });
-});
-
-describe("bulb check (synthesised, opt-in)", () => {
-  const rules = { bulbCheck: ["airbag", "vsc", "abs", "tc"] };
-  const off = frame({ ignition: 0, engineRunning: false, rpm: 0 });
-  const on = (over = {}) => frame({ ignition: 2, engineRunning: false, rpm: 0, ...over });
-  const checked = (lamps) => litIds(lamps).filter((id) => rules.bulbCheck.includes(id)).sort();
-
-  it("lights the listed lamps after a known off -> on edge, the airbag longest", () => {
-    const out = run([[0, off], [100, on()], [100 + BULB_CHECK.ms - 1, on()], [100 + BULB_CHECK.ms, on({ engineRunning: true, rpm: 800 })],
-      [100 + BULB_CHECK.longMs, on()]], rules);
-    assert.deepEqual(checked(out[0]), []);
-    assert.deepEqual(checked(out[1]), ["abs", "airbag", "tc", "vsc"]);
-    assert.deepEqual(checked(out[2]), ["abs", "airbag", "tc", "vsc"]);
-    assert.deepEqual(checked(out[3]), ["airbag"], "the engine starting does not cut the check short");
-    assert.deepEqual(checked(out[4]), []);
-  });
-
-  it("skips lamps the source does not report and ends when the ignition goes off", () => {
-    const noTc = (over) => on({ ...over, lamps: { tc: null } });
-    assert.deepEqual(checked(run([[0, off], [100, noTc()]], rules)[1]), ["abs", "airbag", "vsc"]);
-    const out = run([[0, off], [100, on()], [500, off], [600, off]], rules);
-    assert.deepEqual(checked(out[2]), []);
-  });
-
-  it("never runs without a known edge, nor for styles that do not ask for it", () => {
-    assert.deepEqual(checked(run([[0, on()]], rules)[0]), [], "page opened with the ignition on");
-    const og = (f) => ({ ...f, ignition: null });
-    assert.deepEqual(checked(run([[0, og(off)], [100, og(on())]], rules)[1]), []);
-    assert.deepEqual(checked(run([[0, off], [100, on()]])[1]), []);
-    for (const id of CHECK_ONLY_IDS) assert.equal(run([[0, off], [100, on()]])[1][id], false, id);
   });
 });
 

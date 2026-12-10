@@ -1,5 +1,7 @@
 // @ts-check
-import { FORM_SECTIONS, buildPatch, editedPaths, fieldForError, formValues, installCommand, reconcile } from "./settings-model.js";
+import {
+  FORM_SECTIONS, buildPatch, editedPaths, fieldForError, formValues, installCommand, offersStyleChoice, reconcile,
+} from "./settings-model.js";
 
 const STATUS_POLL_MS = 1000;
 const SOURCE_NAMES = { mod: "BeamNG mod", outgauge: "OutGauge", demo: "Demo" };
@@ -17,7 +19,7 @@ const SOURCE_NAMES = { mod: "BeamNG mod", outgauge: "OutGauge", demo: "Demo" };
  * @param {() => void} opts.resetTrip
  * @param {{ supported: boolean, active: () => boolean, toggle: () => Promise<void>, onChange: (fn: () => void) => void }} opts.fullscreen
  * @param {{ state: () => string }} opts.wakeLock
- * @param {readonly import("./styles/list.js").StyleInfo[]} opts.styles  the dashboard styles to offer
+ * @param {readonly import("./styles/list.js").StyleInfo[]} opts.styles  the dashboard styles to offer (no choice shown for one)
  */
 export function createSettingsDialog({ dialog, opener, streamState, resetTrip, fullscreen, wakeLock, styles }) {
   const $ = (/** @type {string} */ sel) => /** @type {HTMLElement} */ (dialog.querySelector(sel));
@@ -146,7 +148,8 @@ export function createSettingsDialog({ dialog, opener, streamState, resetTrip, f
     return `Saved. Restart the server to listen on ${http.host}:${http.port}.${url}`;
   }
 
-  // Display: applied at once. The style choice is built from the style list.
+  // Display: applied at once. The style choice is built from the style list, and shown only when there is a choice.
+  $("#display-style").hidden = !offersStyleChoice(styles);
   $("#display-style .segments").replaceChildren(...styles.map(({ id, label }) => {
     const option = document.createElement("label");
     const radio = Object.assign(document.createElement("input"), { type: "radio", name: "style", value: id });

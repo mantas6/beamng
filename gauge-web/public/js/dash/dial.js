@@ -26,13 +26,9 @@ import { r3, svgEl } from "./svg.js";
  * @typedef {object} NumeralDef
  * @property {number} every
  * @property {number} [divisor]
- * @property {number} [from]       first value (default: the scale's min)
- * @property {number} [to]         last value (default: the scale's max)
  * @property {number} size         font size
  * @property {number} rOuter       radius the outer corner of each numeral touches
  * @property {number} [letterSpacing]  em
- * @property {boolean} [italic]
- * @property {number} [weight]     font weight (default: the stylesheet's)
  *
  * @typedef {object} LegendDef
  * @property {string} text
@@ -40,8 +36,6 @@ import { r3, svgEl } from "./svg.js";
  * @property {number} y            baseline
  * @property {number} size
  * @property {number} [letterSpacing]  em
- * @property {boolean} [italic]
- * @property {number} [weight]     font weight (default: the stylesheet's)
  *
  * @typedef {object} ZoneDef
  * Coloured band along the outer edge of a value range.
@@ -52,7 +46,6 @@ import { r3, svgEl } from "./svg.js";
  * @property {number} width
  * @property {number} [hook]       length of the inward hooks at both ends
  * @property {boolean} [tintTicks] draw the ticks inside the zone in the zone colour
- * @property {boolean} [band]      draw the band (default true; false: only tint the ticks)
  *
  * @typedef {object} FaceIconDef
  * A pictogram printed on the face (see icons.js).
@@ -66,13 +59,13 @@ import { r3, svgEl } from "./svg.js";
  * @property {"tach"|"speedo"|"fuel"|"temp"} kind
  * @property {Scale} scale
  * @property {TickClass[]} ticks   longest first
- * @property {NumeralDef|NumeralDef[]|null} numerals  one set, or several (e.g. large and small numerals)
+ * @property {NumeralDef|null} numerals
  * @property {FaceIconDef[]} [icons]
  * @property {LegendDef[]} legends
  * @property {ZoneDef[]} zones
  * @property {WindowDef[]} windows
  * @property {NeedleShape} needle
- * @property {number} hub          hub cap radius (0: no hub cap)
+ * @property {number} hub          hub cap radius
  * @property {"black"|"grey"} [hubFinish]  hub cap finish: matte black (default) or textured matte grey
  * @property {number|null} stopPin radius of the stop pin's position (null: no stop pin)
  * @property {{ x: number, y: number }} [pivot]
@@ -98,11 +91,8 @@ import { r3, svgEl } from "./svg.js";
  * @property {(glow: GlowColours, spread?: GlowSpread) => Promise<void>} bakeGlow
  *   pre-compose the night glow of the print and the needle (colours of the lit look)
  *
- * Colours of the baked glow. With `night`, the print's glow is baked a second
- * time in those colours into its own layer (`.mark-glow.mark-glow-night`
- * above the plain `.mark-glow`), for a style that tints the print with the
- * headlamps and cross-fades the two.
- * @typedef {{ mark: string, red: string, needle: string, font: string, night?: { mark: string, red: string } }} GlowColours
+ * Colours of the baked glow.
+ * @typedef {{ mark: string, red: string, needle: string, font: string }} GlowColours
  *
  * Gaussian blurs of the baked glow, merged together, as fractions of the face
  * radius. A tight blur hugs the print (a soft, heavy halo), a wide one only
@@ -217,7 +207,6 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
 
   // Coloured zones, under the ticks
   for (const z of config.zones) {
-    if (z.band === false) continue;
     // bandPath runs clockwise, whichever way round the scale runs
     const a0 = Math.min(angleOf(z.from), angleOf(z.to)), a1 = Math.max(angleOf(z.from), angleOf(z.to));
     const rOut = z.rOuter * R, w = z.width * R;
@@ -246,27 +235,24 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
   });
 
   // Upright numerals
-  const numeralSets = config.numerals === null ? [] : Array.isArray(config.numerals) ? config.numerals : [config.numerals];
-  for (const n of numeralSets) {
-    const size = n.size * R, ls = n.letterSpacing ?? 0;
-    for (const num of generateNumerals(scale, n)) {
-      const { halfW, halfH } = numeralHalfSize(num.text, size, ls);
-      const c = numeralCentre(num.angle, n.rOuter * R, halfW, halfH);
-      // textLength pins the width to the Helvetica metrics the layout assumes, so a wider fallback font
-      // is narrowed a little instead of running into the ticks
-      const t = svgEl("text", {
-        class: "numeral", x: r3(c.x - (ls * size) / 2), y: r3(c.y + halfH), "font-size": r3(size), "letter-spacing": `${ls}em`,
-        textLength: r3(2 * halfW + ls * size), lengthAdjust: "spacingAndGlyphs", ...fontAttrs(n),
-      }, g);
-      t.textContent = num.text;
-    }
+  const n = config.numerals;
+  const size = (n?.size ?? 0) * R, ls = n?.letterSpacing ?? 0;
+  for (const num of n ? generateNumerals(scale, n) : []) {
+    const { halfW, halfH } = numeralHalfSize(num.text, size, ls);
+    const c = numeralCentre(num.angle, n.rOuter * R, halfW, halfH);
+    // textLength pins the width to the Helvetica metrics the layout assumes, so a wider fallback font
+    // is narrowed a little instead of running into the ticks
+    const t = svgEl("text", {
+      class: "numeral", x: r3(c.x - (ls * size) / 2), y: r3(c.y + halfH), "font-size": r3(size), "letter-spacing": `${ls}em`,
+      textLength: r3(2 * halfW + ls * size), lengthAdjust: "spacingAndGlyphs",
+    }, g);
+    t.textContent = num.text;
   }
 
   for (const l of config.legends) {
     const ls2 = l.letterSpacing ?? 0;
     const t = svgEl("text", {
       class: "legend", x: r3(l.x * R - (ls2 * l.size * R) / 2), y: r3(l.y * R), "font-size": r3(l.size * R), "letter-spacing": `${ls2}em`,
-      ...fontAttrs(l),
     }, g);
     t.textContent = l.text;
   }
@@ -312,20 +298,18 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
   const needle = createNeedle(svgEl("g", { class: "needle-layer", ...offset }, g), scale, nd, R);
 
   // Hub cap: matte (black, or grey with a fine grain), flat-topped, with a narrow rounded edge
-  if (config.hub > 0) {
-    const hr = config.hub * R;
-    const k = Math.min(1, R / 300); // shadow offsets shrink on small gauges
-    const grey = config.hubFinish === "grey";
-    if (grey) createGreyHubDefs(defs);
-    const at = px || py ? { cx: r3(px), cy: r3(py) } : {};
-    svgEl("circle", { class: "hub-shadow", cx: r3(px + 3 * k), cy: r3(py + 7 * k), r: hr + 2.5 * k }, g);
-    svgEl("circle", { ...at, r: hr, fill: grey ? "url(#gw-hub-grey-side)" : "url(#gw-hub-side)" }, g);
-    const top = hr - Math.max(2, hr * 0.07);
-    svgEl("circle", { ...at, r: top, fill: grey ? "url(#gw-hub-grey-top)" : "url(#gw-hub-top)" }, g);
-    const grain = grey ? hubGrain() : null;
-    if (grain) svgEl("image", { class: "hub-grain", href: grain, x: r3(px - top), y: r3(py - top), width: r3(2 * top), height: r3(2 * top), preserveAspectRatio: "none" }, g);
-    svgEl("circle", { ...at, class: "hub-edge", r: top, "stroke-width": Math.max(1, hr * 0.012) }, g);
-  }
+  const hr = config.hub * R;
+  const k = Math.min(1, R / 300); // shadow offsets shrink on small gauges
+  const grey = config.hubFinish === "grey";
+  if (grey) createGreyHubDefs(defs);
+  const at = px || py ? { cx: r3(px), cy: r3(py) } : {};
+  svgEl("circle", { class: "hub-shadow", cx: r3(px + 3 * k), cy: r3(py + 7 * k), r: hr + 2.5 * k }, g);
+  svgEl("circle", { ...at, r: hr, fill: grey ? "url(#gw-hub-grey-side)" : "url(#gw-hub-side)" }, g);
+  const top = hr - Math.max(2, hr * 0.07);
+  svgEl("circle", { ...at, r: top, fill: grey ? "url(#gw-hub-grey-top)" : "url(#gw-hub-top)" }, g);
+  const grainUrl = grey ? hubGrain() : null;
+  if (grainUrl) svgEl("image", { class: "hub-grain", href: grainUrl, x: r3(px - top), y: r3(py - top), width: r3(2 * top), height: r3(2 * top), preserveAspectRatio: "none" }, g);
+  svgEl("circle", { ...at, class: "hub-edge", r: top, "stroke-width": Math.max(1, hr * 0.012) }, g);
 
   /** The printed parts of the face, for the night glow. */
   const printed = g.querySelectorAll(":scope > .zone, :scope > .tick, :scope > .numeral, :scope > .legend, :scope > .face-icon");
@@ -338,31 +322,12 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
     windows,
     async bakeGlow(glow, spread = {}) {
       const marks = spread.marks ?? MARK_GLOW_SPREAD;
-      /** @param {{ mark: string, red: string, font: string }} colours */
-      const bake = (colours) => bakeGlow({ x: -R, y: -R, w: 2 * R, h: 2 * R }, glowMarkup(printed, defs, colours), { scale: R > 200 ? 0.7 : 1.2, blur: marks.map((b) => R * b), clipR: R });
-      markGlow.setAttribute("href", await bake(glow));
-      if (glow.night) {
-        const night = /** @type {Element} */ (markGlow.cloneNode(false));
-        night.classList.add("mark-glow-night");
-        night.setAttribute("href", await bake({ ...glow, ...glow.night }));
-        markGlow.after(night);
-      }
+      const markup = glowMarkup(printed, defs, glow);
+      const url = await bakeGlow({ x: -R, y: -R, w: 2 * R, h: 2 * R }, markup, { scale: R > 200 ? 0.7 : 1.2, blur: marks.map((b) => R * b), clipR: R });
+      markGlow.setAttribute("href", url);
       await needle.bakeGlow(glow.needle, spread.needle?.map((b) => R * b));
     },
   };
-}
-
-/**
- * Font attributes of a numeral or legend definition; none unless asked for, so the stylesheet decides.
- * @param {{ italic?: boolean, weight?: number }} def
- * @returns {Record<string, string|number>}
- */
-function fontAttrs({ italic, weight }) {
-  /** @type {Record<string, string|number>} */
-  const out = {};
-  if (weight !== undefined) out["font-weight"] = weight;
-  if (italic) out["font-style"] = "italic";
-  return out;
 }
 
 /** @param {string} s */
@@ -386,11 +351,10 @@ function glowMarkup(printed, defs, glow) {
     if (el.classList.contains("zone")) out += `<path d="${a("d")}"${tf} fill="${colour}"/>`;
     else if (el.classList.contains("tick")) out += `<path d="${a("d")}"${tf} fill="none" stroke="${colour}" stroke-width="${a("stroke-width")}"/>`;
     else if (el.tagName === "text") {
-      const weight = a("font-weight") ?? (el.classList.contains("numeral") ? 500 : 400);
+      const weight = el.classList.contains("numeral") ? 500 : 400;
       const fit = a("textLength") ? ` textLength="${a("textLength")}" lengthAdjust="spacingAndGlyphs"` : "";
-      const italic = a("font-style") ? ` font-style="${a("font-style")}"` : "";
       out += `<text x="${a("x")}" y="${a("y")}"${fit} font-size="${a("font-size")}" letter-spacing="${a("letter-spacing") ?? 0}" text-anchor="middle" ` +
-        `font-weight="${weight}"${italic} font-family='${glow.font}' fill="${colour}">${esc(el.textContent ?? "")}</text>`;
+        `font-weight="${weight}" font-family='${glow.font}' fill="${colour}">${esc(el.textContent ?? "")}</text>`;
     } else if (el.tagName === "use") {
       const href = a("href") ?? "";
       symbols.add(href.slice(1));

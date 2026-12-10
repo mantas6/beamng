@@ -96,13 +96,6 @@ describe("ticks and numerals", () => {
       ["220", "240"]);
   });
 
-  it("limits a numeral set to a value range", () => {
-    const s240 = { min: 0, max: 240, startAngle: -120, endAngle: 120 };
-    assert.deepEqual(generateNumerals(s240, { every: 40, from: 20, to: 220 }).map((n) => n.text), ["20", "60", "100", "140", "180", "220"]);
-    assert.deepEqual(generateNumerals(s240, { every: 40, from: 40 }).map((n) => n.value), [40, 80, 120, 160, 200, 240]);
-    assert.deepEqual(generateNumerals(s240, { every: 20, to: 0 }).map((n) => [n.text, n.angle]), [["0", -120]]);
-  });
-
   it("pushes numeral boxes inside the given radius", () => {
     const top = numeralCentre(0, 100, 20, 10);
     near(top.x, 0);

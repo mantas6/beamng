@@ -28,6 +28,13 @@ export const FORM_SECTIONS = Object.freeze({
   ])),
 });
 
+/**
+ * Whether the Display section offers a choice of dashboard style: only when
+ * there is more than one to choose from.
+ * @param {readonly unknown[]} styles  the style list (styles/list.js STYLES)
+ */
+export const offersStyleChoice = (styles) => styles.length > 1;
+
 /** Defaults baked into scripts/install-mod.sh. */
 export const INSTALL_DEFAULTS = Object.freeze({ host: "127.0.0.1", port: 4445 });
 

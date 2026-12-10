@@ -12,7 +12,6 @@ import { svgEl } from "./svg.js";
  * @property {"red"|"amber"|"green"|"blue"} color  CSS class `lamp-<color>`
  * @property {import("./styles/contract.js").Circle} place  the lamp cell, stage units
  * @property {boolean} [mirror]  draw the pictogram mirrored
- * @property {import("./variants.js").VariantName} [only]  the lamp exists on this variant only
  */
 
 /** Pictogram width as a share of the lamp cell's diameter. */
@@ -40,7 +39,7 @@ export function createLampDefs(defs) {
  * @param {readonly LampPlace[]} places
  */
 export function createLampPanel(parent, places) {
-  /** @type {Record<string, { group: Element, lit: Element, only?: string }>} */
+  /** @type {Record<string, { group: Element, lit: Element }>} */
   const lamps = {};
   for (const def of places) {
     const { place } = def;
@@ -55,7 +54,7 @@ export function createLampPanel(parent, places) {
     // The filter sits on a group: a <use> shifts its own user space by x/y, which would move the filter region
     useIcon(svgEl("g", { filter: "url(#gw-lamp-bloom)" }, lit), def.icon, 0, 0, size, { class: "lamp-bloom" });
     useIcon(lit, def.icon, 0, 0, size, { class: "lamp-core" });
-    lamps[def.id] = { group: g, lit, only: def.only };
+    lamps[def.id] = { group: g, lit };
   }
   return {
     lamps,
@@ -63,10 +62,6 @@ export function createLampPanel(parent, places) {
     set(id, level) {
       const l = lamps[id];
       if (l) setLevel(l.lit, level);
-    },
-    /** Lamps that exist on one variant only are left out entirely on the other. @param {string} variant */
-    setVariant(variant) {
-      for (const l of Object.values(lamps)) if (l.only) l.group.setAttribute("display", l.only === variant ? "inline" : "none");
     },
   };
 }

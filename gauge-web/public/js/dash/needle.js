@@ -40,7 +40,7 @@ export function createNeedle(parent, scale, shape, R) {
   /** @type {Element[]} */
   const rotors = [];
   const k = Math.min(1, R / 300); // shorter shadows on the small gauges
-  for (const s of shape.shadow === false ? [] : SHADOWS) {
+  for (const s of SHADOWS) {
     const offset = svgEl("g", { class: "needle-shadow", transform: `translate(${s.dx * k} ${s.dy * k})`, opacity: s.opacity }, parent);
     const rot = svgEl("g", {}, offset);
     svgEl("path", { d, "stroke-width": s.widen * k }, rot);
@@ -55,7 +55,7 @@ export function createNeedle(parent, scale, shape, R) {
   const glow = svgEl("image", { class: "needle-glow", x: box.x, y: box.y, width: box.w, height: box.h, preserveAspectRatio: "none" }, rot);
   svgEl("path", { class: "needle-body", d, fill: "url(#gw-needle)" }, rot);
   // Stamped needles have a crease along the pointer: shade its right half.
-  if (shape.facet !== false) svgEl("path", { class: "needle-facet", d: `M0,${-L - t * 0.6}L${t},${-L + t}L${b},0L0,0Z` }, rot);
+  svgEl("path", { class: "needle-facet", d: `M0,${-L - t * 0.6}L${t},${-L + t}L${b},0L0,0Z` }, rot);
   rotors.push(rot);
 
   const rest = restAngle(scale, shape);

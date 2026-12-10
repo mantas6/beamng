@@ -30,7 +30,7 @@ describe("validateSettings", () => {
     [{ mod: { targetHost: "a b" } }, /mod.targetHost/],
     [{ demo: 1 }, /demo/],
     [{ display: { variant: "9k" } }, /display.variant/],
-    [{ display: { style: "avensis-t99" } }, /display.style/],
+    [{ display: { style: "avensis" } }, /display.style/],
     [{ display: { illumination: "dim" } }, /display.illumination/],
     [{ display: null }, /display must be an object/],
     [{ extra: true }, /unknown setting "extra"/],
@@ -117,6 +117,20 @@ describe("settings store", () => {
     assert.deepEqual(store.get().display, { style: "carina", variant: "8k", illumination: "on" });
     assert.deepEqual(log.warnings, []);
     assert.equal(store.update({ display: { style: "carina" } }).settings.display.variant, "8k");
+  });
+
+  it("loads a file naming a style that is not offered any more with the default style, keeping the rest", () => {
+    const dataDir = tempDir();
+    const old = mergeSettings(defaultSettings(), { demo: true, outgauge: { port: 4500 }, display: { style: "avensis", variant: "6k", illumination: "off" } });
+    writeFileSync(path.join(dataDir, "settings.json"), JSON.stringify(old));
+    const log = { warnings: [], warn: silent.warn };
+    const store = createSettingsStore({ dataDir, log });
+    assert.deepEqual(store.get(), mergeSettings(old, { display: { style: "carina" } }));
+    assert.equal(log.warnings.length, 1);
+    assert.match(log.warnings[0], /dashboard style "avensis" .* using "carina"/);
+    assert.equal(store.update({ demo: false }).settings.display.style, "carina", "saved with the default style");
+    assert.equal(JSON.parse(readFileSync(path.join(dataDir, "settings.json"), "utf8")).display.style, "carina");
+    assert.throws(() => store.update({ display: { style: "avensis" } }), /display.style/, "and not accepted as an update");
   });
 
   for (const [name, content] of [

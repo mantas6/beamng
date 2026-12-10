@@ -126,8 +126,9 @@ export function mergeSettings(base, patch) {
 
 /**
  * Persistent settings in `<dataDir>/settings.json`.
- * Missing keys in the file are filled from defaults; an unreadable or invalid
- * file falls back to defaults with a warning.
+ * Missing keys in the file are filled from defaults; a dashboard style that
+ * is not offered (any more) becomes the default style with a warning; an
+ * unreadable or otherwise invalid file falls back to defaults with a warning.
  *
  * @param {object} [opts]
  * @param {string} [opts.dataDir]
@@ -153,7 +154,14 @@ export function createSettingsStore({
       return defaultSettings();
     }
     try {
-      return validateSettings(mergeSettings(defaultSettings(), JSON.parse(text)));
+      const loaded = mergeSettings(defaultSettings(), JSON.parse(text));
+      const style = loaded?.display?.style;
+      if (typeof style === "string" && !STYLE_IDS.includes(style)) {
+        // Keep the rest of the file: only the style choice is reset.
+        log.warn(`settings: dashboard style "${style}" in ${file} is not available; using "${DEFAULT_STYLE}"`);
+        loaded.display.style = DEFAULT_STYLE;
+      }
+      return validateSettings(loaded);
     } catch (err) {
       log.warn(`settings: ignoring invalid ${file} (${/** @type {Error} */ (err).message}); using defaults`);
       return defaultSettings();

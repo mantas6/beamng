@@ -20,8 +20,6 @@
  * @property {number} tailWidth
  * @property {number} restBelow   degrees below the zero mark where the stop pin holds the needle
  * @property {number} overshoot   degrees past full scale where the needle hits its end stop
- * @property {boolean} [shadow]   draw the needle's soft shadow (default true)
- * @property {boolean} [facet]    shade the crease of a stamped needle (default true)
  *
  * @typedef {object} TickDef
  * @property {number} [every]     value step (one of `every` and `at`)
@@ -125,15 +123,14 @@ export function generateTicks(scale, defs) {
 }
 
 /**
- * Numeral labels: one every `every` from `from` to `to` (default: the whole
- * scale), printed as value / divisor.
- * @param {Scale} scale @param {{ every: number, divisor?: number, from?: number, to?: number }} def
+ * Numeral labels: one every `every`, printed as value / divisor.
+ * @param {Scale} scale @param {{ every: number, divisor?: number }} def
  */
-export function generateNumerals(scale, { every, divisor = 1, from = scale.min, to = scale.max }) {
+export function generateNumerals(scale, { every, divisor = 1 }) {
   const out = [];
-  const count = Math.round((to - from) / every);
+  const count = Math.round((scale.max - scale.min) / every);
   for (let i = 0; i <= count; i++) {
-    const value = from + i * every;
+    const value = scale.min + i * every;
     out.push({ value, text: String(Math.round((value / divisor) * 1000) / 1000), angle: valueToAngle(scale, value) });
   }
   return out;

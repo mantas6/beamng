@@ -18,9 +18,8 @@ import {
  *
  * @param {{ name: string, tach: { needle: import("./needle.js").Needle }, speedo: { needle: import("./needle.js").Needle } }[]} views
  * @param {{ tach: NeedleTuning, speedo: NeedleTuning }} tuning  the style's
- * @param {{ speedNeedsPower?: boolean }} [inputs]  which needles need the ignition (needleInputs)
  */
-export function createNeedleMotion(views, tuning, inputs = {}) {
+export function createNeedleMotion(views, tuning) {
   const items = views.flatMap((view) =>
     /** @type {const} */ (["tach", "speedo"]).map((kind) => {
       const needle = view[kind].needle;
@@ -51,7 +50,7 @@ export function createNeedleMotion(views, tuning, inputs = {}) {
      */
     setFrame(frame, now) {
       advanceTo(now);
-      const input = needleInputs(frame, inputs);
+      const input = needleInputs(frame);
       for (const it of items) {
         setTarget(it.sim, driveAngle(it.kind === "tach" ? input.rpm : input.speed, it.needle, it.tuning), it.params);
       }
@@ -72,10 +71,10 @@ export function createNeedleMotion(views, tuning, inputs = {}) {
  * Drives the thermal fuel and temperature gauges from frames. Same timing
  * rules as the needles: frames advance the simulation to their arrival time.
  * @param {{ fuel: { needle: import("./needle.js").Needle }, temp: { needle: import("./needle.js").Needle } }} gauges
- * @param {{ thermal: { fuel: ThermalTuning, temp: ThermalTuning }, tempPoints: readonly (readonly number[])[], fuelPoints?: readonly (readonly number[])[] | null }} style
- *   the style's tuning, temperature scale and fuel scale (default linear)
+ * @param {{ thermal: { fuel: ThermalTuning, temp: ThermalTuning }, tempPoints: readonly (readonly number[])[] }} style
+ *   the style's tuning and temperature scale
  */
-export function createGaugeMotion(gauges, { thermal, tempPoints, fuelPoints = null }) {
+export function createGaugeMotion(gauges, { thermal, tempPoints }) {
   const items = /** @type {const} */ (["fuel", "temp"]).map((kind) => {
     const needle = gauges[kind].needle;
     // A scale may run either way round: the needle rests at one stop and the other is the end stop.
@@ -103,7 +102,7 @@ export function createGaugeMotion(gauges, { thermal, tempPoints, fuelPoints = nu
     /** @param {Parameters<typeof gaugeInputs>[0]} frame @param {number} now ms */
     setFrame(frame, now) {
       advanceTo(now);
-      const input = gaugeInputs(frame, tempPoints, fuelPoints);
+      const input = gaugeInputs(frame, tempPoints);
       for (const it of items) setThermalTarget(it.sim, angleFor(it, input[it.kind]));
     },
     /** @param {number} now ms */

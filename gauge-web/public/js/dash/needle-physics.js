@@ -141,18 +141,15 @@ function settle(sim, angle) {
 /**
  * What each instrument should show for a frame: a reading, or null for the
  * rest pin. The tachometer is electric and needs the ignition on (or a source
- * that cannot report it, ignition null); by default the speedometer shows
- * wheel speed regardless of the ignition (a mechanical or eddy-current
- * movement), with `speedNeedsPower` it rests too (an electronic one). Without
- * a frame or source both fall to rest.
+ * that cannot report it, ignition null); the speedometer shows wheel speed
+ * regardless of the ignition. Without a frame or source both fall to rest.
  * @param {{ source: string|null, rpm: number, speed: number, ignition: number|null } | null} frame
- * @param {{ speedNeedsPower?: boolean }} [opts]
  * @returns {{ rpm: number|null, speed: number|null }}
  */
-export function needleInputs(frame, { speedNeedsPower = false } = {}) {
+export function needleInputs(frame) {
   if (!frame || frame.source == null) return { rpm: null, speed: null };
   const powered = frame.ignition == null || frame.ignition >= 2;
-  return { rpm: powered ? frame.rpm : null, speed: powered || !speedNeedsPower ? frame.speed : null };
+  return { rpm: powered ? frame.rpm : null, speed: frame.speed };
 }
 
 /*
@@ -246,30 +243,18 @@ export function tempGaugePosition(celsius, points) {
 }
 
 /**
- * Fuel level (fraction of the tank, clamped to 0..1) to gauge position: the
- * fraction itself, or piecewise linear through a style's [fraction,
- * position] points like tempGaugePosition (e.g. a reserve mark above the
- * empty tank, or an empty tank below the scale).
- * @param {number} fraction @param {readonly (readonly number[])[] | null} [points]
- */
-export function fuelGaugePosition(fraction, points = null) {
-  const f = Math.min(1, Math.max(0, fraction));
-  return points ? tempGaugePosition(f, points) : f;
-}
-
-/**
  * What the fuel and temperature gauges should show (usually 0..1), or null
  * for the rest pin. Both are on the ignition circuit (null ignition counts as
- * on while a source is alive).
+ * on while a source is alive). The fuel gauge reads the fraction of the tank
+ * (clamped to 0..1).
  * @param {{ source: string|null, ignition?: number|null, fuel?: number, waterTemp?: number } | null} frame
  * @param {readonly (readonly number[])[]} tempPoints  the style's temperature scale (tempGaugePosition)
- * @param {readonly (readonly number[])[] | null} [fuelPoints]  the style's fuel scale (fuelGaugePosition; default linear)
  * @returns {{ fuel: number|null, temp: number|null }}
  */
-export function gaugeInputs(frame, tempPoints, fuelPoints = null) {
+export function gaugeInputs(frame, tempPoints) {
   if (!frame || frame.source == null) return { fuel: null, temp: null };
   if (frame.ignition != null && frame.ignition < 2) return { fuel: null, temp: null };
-  const fuel = Number.isFinite(frame.fuel) ? fuelGaugePosition(/** @type {number} */ (frame.fuel), fuelPoints) : null;
+  const fuel = Number.isFinite(frame.fuel) ? Math.min(1, Math.max(0, /** @type {number} */ (frame.fuel))) : null;
   const temp = Number.isFinite(frame.waterTemp) ? tempGaugePosition(/** @type {number} */ (frame.waterTemp), tempPoints) : null;
   return { fuel, temp };
 }

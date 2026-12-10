@@ -6,20 +6,12 @@
  */
 
 /**
- * Lamps the game has no signal for at all. They light only during a style's
- * synthesised bulb check (`LampRules.bulbCheck`), or in static mode.
- */
-export const CHECK_ONLY_IDS = Object.freeze(["airbag", "vsc", "trcOff", "seatbelt", "door", "oilLevel", "fuelFilter"]);
-
-/**
  * Every lamp signal `resolveLamps` reports. Styles place pictograms for
  * these ids (e.g. styles/carina/lamps.js); a lamp with a new signal needs a
- * rule here first. The CHECK_ONLY_IDS are synthesised (the game has no such
- * signals).
+ * rule here first.
  */
 export const LAMP_IDS = Object.freeze([
   "signalL", "signalR", "fog", "highBeam", "lowBeam", "tc", "abs", "checkEngine", "oil", "battery", "handbrake", "lowFuel",
-  ...CHECK_ONLY_IDS,
 ]);
 
 /** Wired past the ignition switch on a real car: turn signals / hazards and the headlamp indicators. */
@@ -31,31 +23,14 @@ const FROM_FRAME = ["signalL", "signalR", "lowBeam", "highBeam", "fog", "handbra
 export const LOW_FUEL = Object.freeze({ on: 0.1, off: 0.13 });
 
 /**
- * Synthesised bulb check (only for styles that ask for it, see LampRules):
- * after a known off -> on edge of the ignition the listed lamps light for
- * this long, ms, as a real cluster tests its bulbs; the airbag lamp longer.
- */
-export const BULB_CHECK = Object.freeze({ ms: 3000, longMs: 6000, long: Object.freeze(["airbag"]) });
-
-/**
- * @typedef {object} LampRules
- * Lamp rules a style opts into (DashStyle.lampRules).
- * @property {readonly string[]} [bulbCheck]
- *   lamps lit by the bulb check: CHECK_ONLY_IDS always, lamps with a signal
- *   (e.g. `abs`, `tc`) only when the source reports the lamp (bit not null)
- */
-
-/**
  * @typedef {object} LampMemory
- * State the synthesised lamps carry between frames.
- * @property {boolean|null} ignitionOn  null: unknown (no frame yet, or no signal)
- * @property {number} checkFrom         ms, start of the last bulb check
+ * State the derived low-fuel lamp carries between frames (its hysteresis).
  * @property {boolean} lowFuel
  */
 
 /** @returns {LampMemory} */
 export function initialLampMemory() {
-  return { ignitionOn: null, checkFrom: -Infinity, lowFuel: false };
+  return { lowFuel: false };
 }
 
 /**
@@ -67,8 +42,8 @@ export function initialLampMemory() {
  */
 
 /**
- * The full set of lamp states for a frame. Pure: the synthesised lamps'
- * memory goes in and comes out.
+ * The full set of lamp states for a frame. Pure: the derived low-fuel
+ * lamp's memory goes in and comes out.
  *
  * - Lamp bits are true / false / null; null (the source cannot report the
  *   lamp, or the car lacks it) stays dark. Exception: a null low-fuel bit is
@@ -77,18 +52,11 @@ export function initialLampMemory() {
  *   the headlamp indicators can light; with no signal nothing does. With the
  *   ignition unknown (null, OutGauge) the bits are trusted as they are.
  *
- * - Bulb check (styles that list lamps in `rules.bulbCheck`): those lamps
- *   light for BULB_CHECK.ms after a known off -> on edge of the ignition and
- *   go out early when the ignition goes off again. Never with an unknown
- *   ignition (OutGauge).
- *
  * @param {LampFrame|null} frame
- * @param {number} now ms
  * @param {LampMemory} memory
- * @param {LampRules} [rules]  the mounted style's
  * @returns {{ lamps: Record<string, boolean>, memory: LampMemory }}
  */
-export function resolveLamps(frame, now, memory, rules = {}) {
+export function resolveLamps(frame, memory) {
   /** @type {Record<string, boolean>} */
   const lamps = {};
   for (const id of LAMP_IDS) lamps[id] = false;
@@ -99,22 +67,9 @@ export function resolveLamps(frame, now, memory, rules = {}) {
   const powered = ign === null || ign >= 2;
   for (const id of FROM_FRAME) lamps[id] = bits[id] === true && (powered || UNSWITCHED.has(id));
 
-  const next = { ...memory };
-
   const fuel = frame.fuel ?? 1;
-  next.lowFuel = memory.lowFuel ? fuel < LOW_FUEL.off : fuel < LOW_FUEL.on;
+  const next = { lowFuel: memory.lowFuel ? fuel < LOW_FUEL.off : fuel < LOW_FUEL.on };
   lamps.lowFuel = powered && (bits.lowFuel == null ? next.lowFuel : bits.lowFuel === true);
-
-  // Bulb check: on the off -> on edge of a known ignition; engine state does not matter.
-  const ignitionOn = ign === null ? null : ign >= 2;
-  if (ignitionOn && memory.ignitionOn === false) next.checkFrom = now;
-  if (!ignitionOn) next.checkFrom = -Infinity;
-  next.ignitionOn = ignitionOn;
-  for (const id of rules.bulbCheck ?? []) {
-    const ms = BULB_CHECK.long.includes(id) ? BULB_CHECK.longMs : BULB_CHECK.ms;
-    const exists = CHECK_ONLY_IDS.includes(id) || bits[id] != null;
-    if (exists && now - next.checkFrom < ms) lamps[id] = true;
-  }
 
   return { lamps, memory: next };
 }
