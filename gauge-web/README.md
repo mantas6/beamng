@@ -71,9 +71,10 @@ whether each UDP port is open.
 The mod (in `mod/`) adds a small UDP protocol to the game that sends
 everything OutGauge lacks: the rev limit and idle rpm, the odometer, the
 ignition position, the fuel type, the vehicle name, the outside air
-temperature, the low beam, fog, hazard, check engine and low fuel lamps and
-whether cruise control is engaged. Lamps a car does not have (e.g. ABS,
-traction control) are reported as unknown instead of off. The charge and oil
+temperature, the low beam, fog, hazard, check engine and low fuel lamps,
+whether cruise control is engaged and whether the engine oil level is low.
+Lamps a car does not have (e.g. ABS, traction control, or the oil level on
+an electric car) are reported as unknown instead of off. The charge and oil
 lamps light, as on a real dash, when the ignition is on and the engine is not
 running.
 
@@ -117,9 +118,9 @@ constants at the top of `lua/vehicle/protocols/gaugeweb.lua`.
   An older installed mod keeps working, only without the newer values: a mod
   installed before the outside temperature was added (packet version 1)
   leaves `ambientTemp` unknown, and one installed before the cruise control
-  lamp was added never lights it. The cruise bit was added to the existing
-  lamp bits without a new packet version, so an older gauge-web simply
-  ignores it.
+  or the oil level lamp was added never lights that lamp. Both bits were
+  added to the existing lamp bits without a new packet version, so an older
+  gauge-web simply ignores them.
 
 ### OutGauge (no mod needed)
 
@@ -147,6 +148,8 @@ OutGauge cannot provide:
   fuel is then derived from the fuel level), so `auto` illumination follows
   the high beam only
 - cruise control (OutGauge has no bit for it), so the CRUISE lamp stays dark
+- the engine oil level (no bit for it either), so the oil level lamp stays
+  dark; the oil pressure lamp works
 
 ## Using the dashboard
 
@@ -250,6 +253,7 @@ passes the red mark at about 125 °C and reaches H at about 128 °C
 | Traction / stability control | top-right corner | amber | `tc` | yes |
 | ABS | top-right corner | amber | `abs` | yes |
 | Check engine | top-right corner | amber | `checkEngine` | no |
+| Low oil level | top edge, left of check engine | amber | `oilLevel` | no |
 | Oil pressure | bottom-left corner | red | `oil` | yes |
 | Charge (battery) | bottom-left corner | red | `battery` | yes |
 | Brake (parking brake) | bottom-right corner | red | `handbrake` | yes |
@@ -257,9 +261,10 @@ passes the red mark at about 125 °C and reaches H at about 128 °C
 
 The lamps are grouped by what they mean: the turn signals and the lettered
 CRUISE indicator in a row at the top, headlamps top left, system faults top
-right, the lamps that light from ignition-on until the engine runs bottom
-left, and the parking brake and low fuel bottom right; the red warnings sit
-in the two bottom corners.
+right (with the oil level beside check engine, as on the real cluster, where
+the two amber engine lamps sit side by side), the lamps that light from
+ignition-on until the engine runs bottom left, and the parking brake and low
+fuel bottom right; the red warnings sit in the two bottom corners.
 
 CRUISE is a word legend in the lettering of the ABS lamp, in green, as on
 Toyota clusters of the 1990s, which used the word rather than the later
@@ -267,6 +272,20 @@ speedometer pictogram. It lights while the game's cruise control holds a set
 speed and goes out when that is cancelled (brake pedal or the cancel key).
 The real lamp of that era followed the cruise main switch, which the game
 does not have. Like the warning lamps it is on the ignition circuit.
+
+The low oil level lamp (an oil can above a wavy line, amber) is separate from
+the red oil pressure lamp. It follows the game's own low-oil warning: the
+game keeps track of the oil in each combustion engine and flags it once the
+oil has dropped below the engine's minimum safe amount, by default 1 litre
+under the filled amount, much like the low mark on a dipstick. That leaves
+warning time before the engine is harmed: lubrication fails only when the
+oil is almost gone, although the engine is more prone to oil starvation in
+hard corners on the way down. The game uses no oil in normal driving; the
+level only drops through damage (a holed oil pan or oil cooler, damaged
+piston rings, or a car left upside down), so in practice the lamp comes on
+after a crash or a hard knock to the underside, and it goes out when the
+vehicle is reset or repaired. Cars without a combustion engine report the
+lamp as unknown, and it stays dark.
 
 The mod and the demo report every lamp bit; lamps a car does not have arrive
 as unknown. Unknown lamps stay dark, except that an unknown low-fuel lamp is
@@ -417,13 +436,17 @@ node scripts/send-outgauge.js --host <server-ip> --port 4444
 node scripts/send-mod.js                       # fake mod packets to 127.0.0.1:4445
 node scripts/send-mod.js --drive gears --fps 12 --jitter 0.3
 node scripts/send-mod.js --fps 30 --hitch-every 3 --hitch-ms 250-400
+node scripts/send-mod.js --oil-low             # with the oil level reported low
 ```
 
 The sender scripts send synthetic packets with slowly varying values (a
 looping drive with the engine off for the first few seconds; the mod packets
 also engage cruise control near the top speed until the brake comes on), so
 both UDP paths can be tested without the game. The demo drive likewise sets
-cruise control on its steady stretch and cancels it when braking.
+cruise control on its steady stretch and cancels it when braking. Neither
+shows a fault while driving: the oil level lamp lights from the mod packets
+only with `--oil-low`, and in the demo only in the bulb check at start-up,
+with ABS and traction control.
 
 They send the way the game does: at most one packet per graphics frame
 (`--fps`, default 60, with `--jitter` as a share of the frame time), capped
@@ -457,7 +480,7 @@ Static mode has no controls, status line or keys other than `D`.
 | `odometer=<km>`, `trip=<km>` | counter readings, e.g. `odometer=323166.4&trip=30.7` (fractions show drums mid-roll) |
 | `fuel=<0..1>`, `temp=<deg C>` | small gauge readings (omitted: needle at rest) |
 | `ignition=0\|1\|2\|3` | ignition position; below 2 the tachometer and small gauges rest (default: unknown, counts as on) |
-| `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc`, `cruise` |
+| `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc`, `cruise`, `oilLevel` |
 | `night=1` | illumination on (the night look) |
 | `slots=1` | outline the layout slots (works live too) |
 | `devstyle=1` | also load the crude test style `dev` (`style=dev`; live, key `Y` toggles it), for checking style switching |

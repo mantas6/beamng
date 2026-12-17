@@ -254,6 +254,8 @@ export function createDemoModel() {
         abs: bulbCheck,
         tc: bulbCheck,
         cruise: st.running && s.cruise,
+        // The oil level is fine on the demo drive: only the bulb check at start-up
+        oilLevel: bulbCheck,
       },
     };
   }

@@ -43,6 +43,16 @@ local function setPowertrain(devices, env)
   }
 end
 
+-- The game's damage tracker with the given flags ({ group = { name = value } });
+-- like the real one, getDamage answers false for anything never set.
+local function setDamage(data)
+  damageTracker = {
+    getDamage = function(group, name)
+      return data[group] and (data[group][name] or false) or false
+    end,
+  }
+end
+
 local M = dofile(modulePath)
 
 ffi.cdef("typedef struct protocol_gaugeweb_t {\n" .. M.getStructDefinition() .. "} protocol_gaugeweb_t;")
@@ -58,7 +68,8 @@ end
 local scenarios = {}
 
 scenarios[#scenarios + 1] = { "petrol", function()
-  setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline" }) }, 14.5)
+  setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline", thermals = {} }) }, 14.5)
+  setDamage({ engine = { oilpanLeak = true } }) -- leaking, but still above the minimum
   obj = nil
   v = { vehicleDirectory = "/vehicles/sedan/", config = { partConfigFilename = "vehicles/sedan/base_M.pc" } }
   electrics = { values = {
@@ -74,7 +85,8 @@ scenarios[#scenarios + 1] = { "petrol", function()
 end }
 
 scenarios[#scenarios + 1] = { "diesel", function()
-  setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "diesel" }) })
+  setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "diesel", thermals = {} }) })
+  setDamage({ engine = { oilLevelCritical = true } })
   -- no powertrain value: falls back to the vehicle object, in Kelvin
   obj = { getEnvTemperature = function() return 263.15 end }
   v = { vehicleDirectory = "/vehicles/truck/", config = {} }
@@ -96,6 +108,7 @@ scenarios[#scenarios + 1] = { "electric", function()
     rearMotor = device("electricMotor", { requiredEnergyType = "electricEnergy" }),
     frontMotor = device("electricMotor", { requiredEnergyType = "electricEnergy" }),
   })
+  setDamage({}) -- the flag reads false, but there is no oil to report on
   obj = {} -- no temperature anywhere: sent as unknown
   v = { vehicleDirectory = "/vehicles/ev/", config = { partConfigFilename = "vehicles/ev/a_very_long_configuration_name_that_will_not_fit.pc" } }
   electrics = { values = {
@@ -107,9 +120,25 @@ end }
 
 scenarios[#scenarios + 1] = { "missing", function()
   setPowertrain({})
+  damageTracker = nil
   obj = nil
   v = {}
   electrics = { values = { watertemp = 0 } }
+end }
+
+-- An engine with an oil system, but the damage tracker is missing or fails.
+scenarios[#scenarios + 1] = { "noDamageTracker", function()
+  setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline", thermals = {} }) })
+  damageTracker = nil
+  v = {}
+  electrics = { values = { watertemp = 80 } }
+end }
+
+scenarios[#scenarios + 1] = { "damageTrackerError", function()
+  setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline", thermals = {} }) })
+  damageTracker = { getDamage = function() error("boom") end }
+  v = {}
+  electrics = { values = { watertemp = 80 } }
 end }
 
 scenarios[#scenarios + 1] = { "uninitialised", function()

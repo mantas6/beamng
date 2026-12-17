@@ -19,6 +19,7 @@
  * @property {boolean|null} abs
  * @property {boolean|null} tc
  * @property {boolean|null} cruise     cruise control engaged (holding a set speed)
+ * @property {boolean|null} oilLevel   engine oil level below the engine's minimum safe amount
  *
  * @typedef {object} Frame
  * The normalised frame sent to browsers. Contract version `v`.
@@ -59,7 +60,7 @@ export const SOURCES = Object.freeze(["mod", "outgauge", "demo"]);
 
 export const LAMP_KEYS = Object.freeze([
   "signalL", "signalR", "hazard", "lowBeam", "highBeam", "fog", "handbrake",
-  "oil", "battery", "checkEngine", "lowFuel", "abs", "tc", "cruise",
+  "oil", "battery", "checkEngine", "lowFuel", "abs", "tc", "cruise", "oilLevel",
 ]);
 
 /** @returns {Frame} */

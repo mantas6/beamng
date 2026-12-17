@@ -56,7 +56,7 @@ export const MOD_FLAG = Object.freeze({ WHEELSPEED: 1, AIRSPEED: 2 });
  * Frame lamp -> bit, in bit order. A lamp added later takes the next free
  * bit within the same packet version: an older mod leaves its available bit
  * clear (the lamp is unknown, so dark), and an older server ignores it.
- * `cruise` came after `ambientTemp`, still in version 2.
+ * `cruise` and then `oilLevel` came after `ambientTemp`, still in version 2.
  */
 export const MOD_LAMP = Object.freeze({
   signalL: 1 << 0,
@@ -73,6 +73,7 @@ export const MOD_LAMP = Object.freeze({
   abs: 1 << 11,
   tc: 1 << 12,
   cruise: 1 << 13,
+  oilLevel: 1 << 14,
 });
 
 /** @param {Buffer} buf @param {number} start @param {number} size */

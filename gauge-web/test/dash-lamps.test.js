@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { BULB, LAMP_IDS, LOW_FUEL, bulbStep, illuminationWanted, initialLampMemory, resolveLamps } from "../public/js/dash/lamps.js";
 
-const RAW = ["signalL", "signalR", "hazard", "lowBeam", "highBeam", "fog", "handbrake", "oil", "battery", "checkEngine", "lowFuel", "abs", "tc", "cruise"];
+const RAW = [
+  "signalL", "signalR", "hazard", "lowBeam", "highBeam", "fog", "handbrake", "oil", "battery", "checkEngine", "lowFuel", "abs", "tc", "cruise",
+  "oilLevel",
+];
 const allBits = (value) => Object.fromEntries(RAW.map((k) => [k, value]));
 
 /** A mod-like frame: everything known, engine running, parked. */
@@ -69,6 +72,18 @@ describe("lamp states", () => {
     for (const ignition of [0, 1]) assert.equal(lit(frame({ ignition, lamps: { cruise: true } })).cruise, false);
     assert.equal(lit(frame({ ignition: 3, lamps: { cruise: true } })).cruise, true);
     assert.equal(lit(frame({ ignition: null, lamps: { cruise: true } })).cruise, true);
+  });
+
+  it("lights the oil level lamp from its own bit, apart from oil pressure, on the ignition circuit", () => {
+    assert.deepEqual(litIds(lit(frame({ lamps: { oilLevel: true } }))), ["oilLevel"]);
+    assert.deepEqual(litIds(lit(frame({ lamps: { oil: true } }))), ["oil"]);
+    assert.deepEqual(litIds(lit(frame({ lamps: { oilLevel: null } }))), [], "older mod, OutGauge or no combustion engine: dark");
+    const noBit = frame();
+    delete noBit.lamps.oilLevel;
+    assert.deepEqual(litIds(lit(noBit)), [], "frame without the key: dark");
+    for (const ignition of [0, 1]) assert.equal(lit(frame({ ignition, engineRunning: false, lamps: { oilLevel: true } })).oilLevel, false);
+    for (const ignition of [2, 3, null]) assert.equal(lit(frame({ ignition, lamps: { oilLevel: true } })).oilLevel, true);
+    assert.equal(lit(frame({ engineRunning: false, rpm: 0, lamps: { oilLevel: true } })).oilLevel, true, "engine stopped, ignition on");
   });
 
   it("follows blinking signal bits (hazards blink both)", () => {

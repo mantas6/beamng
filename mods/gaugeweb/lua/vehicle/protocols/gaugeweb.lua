@@ -22,7 +22,7 @@ local VEHICLE_SIZE = 48
 local LAMP = {
   signalL = 1, signalR = 2, hazard = 4, lowBeam = 8, highBeam = 16, fog = 32,
   handbrake = 64, oil = 128, battery = 256, checkEngine = 512, lowFuel = 1024,
-  abs = 2048, tc = 4096, cruise = 8192,
+  abs = 2048, tc = 4096, cruise = 8192, oilLevel = 16384,
 }
 
 -- Bits of flags.
@@ -124,13 +124,43 @@ local function findVehicleName()
   return model
 end
 
+-- Whether the car has an engine with an oil system: the game gives every
+-- combustion engine its own thermals module (device.thermals), which keeps the
+-- oil reservoir; electric motors have none.
+local function findOilSystem()
+  for _, device in ipairs(powertrain.getDevicesByCategory("engine")) do
+    if type(device.thermals) == "table" then return true end
+  end
+  local engine = powertrain.getDevice("mainEngine")
+  return engine ~= nil and type(engine.thermals) == "table"
+end
+
 local function lookupVehicleInfo()
   local okFuel, fuelType = pcall(findFuelType)
   local okName, name = pcall(findVehicleName)
+  local okOil, oilSystem = pcall(findOilSystem)
   return {
     fuelType = okFuel and fuelType or "",
     name = okName and name or "",
+    oilSystem = okOil and oilSystem == true,
   }
+end
+
+-- The game's damage tracker; nil where it is missing.
+local function damageApi()
+  if type(damageTracker) == "table" and type(damageTracker.getDamage) == "function" then return damageTracker end
+  return nil
+end
+
+-- Low engine oil level. The engine thermals raise the damage flag
+-- engine/oilLevelCritical while the oil left in the engine is below its
+-- minimum safe amount (by default 1 litre under the filled amount, like the
+-- low mark of a dipstick) and clear it when the vehicle is reset. Oil only
+-- drains through damage: a holed oil pan or oil cooler, damaged piston rings,
+-- or running upside down.
+local function oilLevelLow(api)
+  local ok, low = pcall(api.getDamage, "engine", "oilLevelCritical")
+  return ok and low == true
 end
 
 -- Outside air temperature in C, or nil. The powertrain keeps the environment
@@ -221,6 +251,10 @@ local function fill(o)
   -- cruiseControlActive when cruise control is set, resumed or cancelled;
   -- the value does not exist until it is first used, which means off.
   lamp(LAMP.cruise, true, isOn(ev.cruiseControlActive))
+  -- getDamage answers false for flags that were never set, so whether the car
+  -- can report its oil level comes from the engine, not from the flag.
+  local damage = damageApi()
+  lamp(LAMP.oilLevel, vehicleInfo.oilSystem and damage ~= nil, damage ~= nil and oilLevelLow(damage))
   o.lampsAvailable = available
   o.lampsOn = on
 

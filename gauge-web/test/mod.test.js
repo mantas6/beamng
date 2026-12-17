@@ -33,7 +33,7 @@ function handBuilt(version = 2) {
   b.writeFloatLE(0.25, 52);
   b.writeFloatLE(0.125, 56);
   b.writeFloatLE(0.375, 60);
-  b.writeUInt32LE(0b00_1111_1111_1111, 64); // all but tc and cruise
+  b.writeUInt32LE(0b000_1111_1111_1111, 64); // all but tc, cruise and oilLevel
   b.writeUInt32LE((1 << 0) | (1 << 3) | (1 << 6), 68); // signalL, lowBeam, handbrake
   b.writeUInt32LE(3, 72);
   b.writeInt32LE(3, 76);
@@ -89,6 +89,7 @@ const EXPECTED = {
     abs: false,
     tc: null,
     cruise: null,
+    oilLevel: null,
   },
 };
 
@@ -138,10 +139,34 @@ describe("parseModPacket", () => {
     }
   });
 
+  it("reads the low oil level lamp from bit 14 in the same version 2 packet", () => {
+    assert.equal(MOD_LAMP.oilLevel, 1 << 14);
+    const b = handBuilt();
+    b.writeUInt32LE(b.readUInt32LE(64) | MOD_LAMP.oilLevel, 64);
+    assert.equal(parseModPacket(b).lamps.oilLevel, false);
+    b.writeUInt32LE(b.readUInt32LE(68) | MOD_LAMP.oilLevel, 68);
+    assert.deepEqual(parseModPacket(b), { ...EXPECTED, lamps: { ...EXPECTED.lamps, oilLevel: true } });
+    assert.equal(b.length, MOD_SIZE);
+    assert.equal(b.readUInt32LE(4), 2);
+  });
+
+  it("leaves the oil level lamp unknown, so dark, for a mod sent before it existed", () => {
+    // Older mods never set bit 14, whatever the version; one with the cruise bit is the previous one.
+    const previous = handBuilt();
+    previous.writeUInt32LE(previous.readUInt32LE(64) | MOD_LAMP.cruise, 64);
+    previous.writeUInt32LE(previous.readUInt32LE(68) | MOD_LAMP.cruise, 68);
+    for (const b of [handBuilt(1), handBuilt(), previous]) {
+      const frame = normalise(parseModPacket(b));
+      assert.equal(frame.lamps.oilLevel, null);
+      assert.equal(frame.lamps.signalL, true);
+    }
+    assert.equal(normalise(parseModPacket(previous)).lamps.cruise, true);
+  });
+
   it("ignores lamp bits it does not know", () => {
     const b = handBuilt();
-    b.writeUInt32LE((0xffffc000 | b.readUInt32LE(64)) >>> 0, 64);
-    b.writeUInt32LE((0xffffc000 | b.readUInt32LE(68)) >>> 0, 68);
+    b.writeUInt32LE((0xffff8000 | b.readUInt32LE(64)) >>> 0, 64);
+    b.writeUInt32LE((0xffff8000 | b.readUInt32LE(68)) >>> 0, 68);
     assert.deepEqual(Object.keys(parseModPacket(b).lamps), Object.keys(MOD_LAMP));
     assert.deepEqual(parseModPacket(b), EXPECTED);
   });
@@ -164,6 +189,9 @@ describe("parseModPacket", () => {
     assert.equal(cruising.lamps.cruise, true);
     assert.equal(cruising.lamps.tc, false);
     assert.equal(parseModPacket(encodeModPacket({ ...FIELDS, lampsAvailable: all, lampsOn: 0 })).lamps.cruise, false);
+    const lowOil = parseModPacket(encodeModPacket({ ...FIELDS, lampsAvailable: all, lampsOn: MOD_LAMP.oilLevel }));
+    assert.equal(lowOil.lamps.oilLevel, true);
+    assert.equal(lowOil.lamps.oil, false, "the oil pressure lamp is a separate bit");
   });
 
   it("rejects wrong sizes, magic, version and garbage without throwing", () => {
@@ -269,7 +297,7 @@ describe("Lua protocol module (LuaJIT cross-check)", () => {
 
   it("petrol car", { skip }, () => {
     const p = parseModPacket(packet("petrol"));
-    assert.deepEqual(p, { ...EXPECTED, boost: p.boost, lamps: { ...EXPECTED.lamps, handbrake: false, cruise: true } });
+    assert.deepEqual(p, { ...EXPECTED, boost: p.boost, lamps: { ...EXPECTED.lamps, handbrake: false, cruise: true, oilLevel: false } });
     assert.equal(p.ambientTemp, 14.5, "from the powertrain, in C");
     assert.ok(Math.abs(p.boost - 1) < 1e-6, "14.5038 psi is 1 bar");
   });
@@ -287,7 +315,7 @@ describe("Lua protocol module (LuaJIT cross-check)", () => {
     assert.deepEqual(p.lamps, {
       signalL: false, signalR: false, hazard: true, lowBeam: false, highBeam: true, fog: true,
       handbrake: true, oil: true, battery: true, checkEngine: true, lowFuel: true,
-      abs: null, tc: true, cruise: false,
+      abs: null, tc: true, cruise: false, oilLevel: true,
     });
   });
 
@@ -302,6 +330,7 @@ describe("Lua protocol module (LuaJIT cross-check)", () => {
     assert.equal(p.lamps.oil, null);
     assert.equal(p.lamps.signalL, null);
     assert.equal(p.lamps.cruise, false, "cruise control never used: off");
+    assert.equal(p.lamps.oilLevel, null, "no combustion engine: no oil level");
     assert.equal(p.ambientTemp, null, "no temperature anywhere: the sentinel");
     assert.equal(packet("electric").readFloatLE(152), MOD_AMBIENT_UNKNOWN);
   });
@@ -320,6 +349,17 @@ describe("Lua protocol module (LuaJIT cross-check)", () => {
     const { cruise, ...lamps } = p.lamps;
     for (const value of Object.values(lamps)) assert.equal(value, null);
     assert.equal(cruise, false, "the game's cruise control exists on every car");
+  });
+
+  it("an engine without a working damage tracker leaves the oil level unknown or off, nothing else", { skip }, () => {
+    const missing = parseModPacket(packet("noDamageTracker"));
+    assert.equal(missing.lamps.oilLevel, null);
+    const failing = parseModPacket(packet("damageTrackerError"));
+    assert.equal(failing.lamps.oilLevel, false);
+    for (const p of [missing, failing]) {
+      assert.equal(p.fuelType, "gasoline");
+      assert.equal(p.lamps.cruise, false);
+    }
   });
 
   it("uninitialised vehicle and errors give a zeroed packet the server drops", { skip }, () => {

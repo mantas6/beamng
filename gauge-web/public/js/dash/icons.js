@@ -19,6 +19,20 @@ function headlamp(g) {
   svgEl("path", { d: "M2,-30C34,-30 46,-15 46,0C46,15 34,30 2,30C-2,15 -2,-15 2,-30Z", ...solid }, g);
 }
 
+/**
+ * Oil can seen from the side, in outline: a low bowl whose bottom sweeps up into a thin spout on
+ * the right, a cap on top, a loop handle on the left and a small drop under the spout tip. Scaled
+ * by `k` and moved down by `dy`.
+ * @param {Element} g @param {number} [k] @param {number} [dy]
+ */
+function oilCan(g, k = 1, dy = 0) {
+  const can = k === 1 && dy === 0 ? g : svgEl("g", { transform: `translate(0 ${dy}) scale(${k})` }, g);
+  svgEl("path", { d: "M45,-16L24,-5H-28V11Q-28,19 -20,19H-6C8,19 16,4 24,-5", ...line(7), "stroke-linecap": "round" }, can);
+  svgEl("path", { d: "M-28,-4C-32,-16 -47,-16 -47,-7C-47,1 -38,5 -28,5", ...line(7) }, can);
+  svgEl("path", { d: "M-8,-5V-12M-16,-13.5H0", ...line(7) }, can);
+  svgEl("path", { d: "M44,-8C44,-8 39,-1 39,2A5,5 0 0 0 49,2C49,-1 44,-8 44,-8Z", ...solid }, can);
+}
+
 /** @param {Element} g @param {string} text @param {number} size */
 function ringed(g, text, size) {
   svgEl("circle", { r: 26, ...line(6.5) }, g);
@@ -56,13 +70,14 @@ export const ICONS = {
     const t = svgEl("text", { y: 30 * 0.36, "font-size": 30, "font-weight": 700, "text-anchor": "middle", "letter-spacing": "-0.02em", ...solid }, g);
     t.textContent = "CRUISE";
   },
-  // Oil can seen from the side, in outline: a low bowl whose bottom sweeps up into a thin spout
-  // on the right, a cap on top, a loop handle on the left and a small drop under the spout tip
+  // Oil pressure: the oil can on its own
   oil(g) {
-    svgEl("path", { d: "M45,-16L24,-5H-28V11Q-28,19 -20,19H-6C8,19 16,4 24,-5", ...line(7), "stroke-linecap": "round" }, g);
-    svgEl("path", { d: "M-28,-4C-32,-16 -47,-16 -47,-7C-47,1 -38,5 -28,5", ...line(7) }, g);
-    svgEl("path", { d: "M-8,-5V-12M-16,-13.5H0", ...line(7) }, g);
-    svgEl("path", { d: "M44,-8C44,-8 39,-1 39,2A5,5 0 0 0 49,2C49,-1 44,-8 44,-8Z", ...solid }, g);
+    oilCan(g);
+  },
+  // Engine oil level: the same can, smaller and higher, above a wavy level line
+  oilLevel(g) {
+    oilCan(g, 0.82, -16);
+    svgEl("path", { d: "M-40,26q10,-8 20,0t20,0t20,0t20,0", ...line(5.5), "stroke-linecap": "round" }, g);
   },
   battery(g) {
     svgEl("rect", { x: -40, y: -19, width: 80, height: 46, rx: 3, ...line(6.5) }, g);

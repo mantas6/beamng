@@ -231,11 +231,13 @@ export function createGameSmoother() {
  * @param {string} opts.script   for the usage line
  * @param {string} opts.what     e.g. "OutGauge packets"
  * @param {number} opts.defaultPort
- * @param {(state: DriveState) => Buffer} opts.packet
+ * @param {Record<string, string>} [opts.flags]  extra on/off options of this sender, name -> help text
+ * @param {(state: DriveState, flags: Record<string, boolean>) => Buffer} opts.packet  gets the extra options' values
  */
-export function runSender({ script, what, defaultPort, packet }) {
+export function runSender({ script, what, defaultPort, flags = {}, packet }) {
   const { values: args } = parseArgs({
     options: {
+      ...Object.fromEntries(Object.keys(flags).map((name) => [name, { type: "boolean", default: false }])),
       host: { type: "string", default: "127.0.0.1" },
       port: { type: "string", default: String(defaultPort) },
       hz: { type: "string", default: "60" },
@@ -265,10 +267,12 @@ the game does.
   --hitch-ms <ms>      stall length, or a range such as 250-400 (default 300)
   --drive loop|gears   loop: slow 40 s drive with lamps; gears: a 30 s run
                        through the gears with shifts and blips (default loop)
-  --raw                send rpm and speed without the game's smoothing`);
+  --raw                send rpm and speed without the game's smoothing${Object.entries(flags).map(([name, help]) => `\n  --${name.padEnd(19)}${help}`).join("")}`);
     process.exit(0);
   }
 
+  /** @type {Record<string, boolean>} */
+  const flagValues = Object.fromEntries(Object.keys(flags).map((name) => [name, /** @type {Record<string, unknown>} */ (args)[name] === true]));
   const port = Number(args.port);
   const hz = Number(args.hz);
   const fps = Number(args.fps);
@@ -303,7 +307,7 @@ the game does.
   const stalls = hitchEvery > 0 ? `, a ${args["hitch-ms"]} ms stall every ${hitchEvery} s` : "";
   console.log(`Sending ${what} to ${args.host}:${port}: ${fps} frames/s` +
     `${jitter ? ` +-${Math.round(jitter * 100)}%` : ""}${stalls}, at most ${hz}/s, drive "${args.drive}"` +
-    `${args.raw ? ", unsmoothed" : ""} (Ctrl+C to stop)`);
+    `${args.raw ? ", unsmoothed" : ""}${Object.keys(flags).filter((name) => flagValues[name]).map((name) => `, --${name}`).join("")} (Ctrl+C to stop)`);
 
   function frame() {
     // The game's state at this frame, smoothed as the game's electrics do once per frame.
@@ -311,7 +315,7 @@ the game does.
     const state = drive(now / 1000);
     const smoothed = smoother.step(state);
     if (gate.due(now)) {
-      socket.send(packet(args.raw ? state : smoothed), port, args.host, (err) => {
+      socket.send(packet(args.raw ? state : smoothed, flagValues), port, args.host, (err) => {
         if (err) console.error(`send failed: ${err.message}`);
       });
       sent++;

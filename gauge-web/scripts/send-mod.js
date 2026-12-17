@@ -13,7 +13,8 @@ runSender({
   script: "scripts/send-mod.js",
   what: "gauge-web mod packets",
   defaultPort: 4445,
-  packet(d) {
+  flags: { "oil-low": "report the engine oil level as low (the oil-level lamp)" },
+  packet(d, flags) {
     // Accessory for the first 1.5 s, then ignition on (cranking is not simulated).
     const ignition = d.running || d.cycle >= 1.5 ? 2 : 1;
     let on = 0;
@@ -24,6 +25,7 @@ runSender({
     else if (d.running) on |= L.lowBeam;
     if (d.fuel < 0.1) on |= L.lowFuel;
     if (d.cruise) on |= L.cruise;
+    if (flags["oil-low"]) on |= L.oilLevel;
     const speed = d.kmh / 3.6 + (Math.random() - 0.5) * 0.02;
     return encodeModPacket({
       odometer: START_ODOMETER_M + d.t * 15,

@@ -79,6 +79,9 @@ describe("demo model", () => {
       assert.equal(f.lamps.oil, ignOnEngineOff);
       assert.equal(f.lamps.battery, ignOnEngineOff);
       assert.equal(f.lamps.checkEngine, ignOnEngineOff);
+      // Oil level: only the start-up bulb check, like ABS and TC; never a fault while driving
+      assert.equal(f.lamps.oilLevel, f.lamps.abs);
+      if (f.engineRunning && f.speed > 1) assert.equal(f.lamps.oilLevel, false);
       if (f.ignition < 2) assert.equal(f.lamps.handbrake, false);
       if (f.lamps.highBeam) assert.ok(f.lamps.lowBeam);
     }

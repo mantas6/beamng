@@ -8,7 +8,8 @@ import { parseParams } from "../public/js/dash/params.js";
 import { DEFAULT_STYLE } from "../public/js/dash/styles/list.js";
 
 const circles = [
-  SLOTS.temp, SLOTS.fuel, ...Object.values(SLOTS.signals), ...Object.values(SLOTS.legends), ...Object.values(SLOTS.lamps).flat(),
+  SLOTS.temp, SLOTS.fuel, ...Object.values(SLOTS.signals), ...Object.values(SLOTS.legends), ...Object.values(SLOTS.topRow),
+  ...Object.values(SLOTS.lamps).flat(),
 ];
 const rects = Object.values(SLOTS.strips);
 
@@ -92,6 +93,22 @@ describe("Carina layout", () => {
     assert.equal(place.r, SLOTS.lamps.topRight[0].r, "lettering scaled like the ABS lamp");
     assert.ok(place.cx > SLOTS.signals.right.cx && place.cx < SLOTS.strips.topRight.x);
   });
+
+  it("puts the amber oil level lamp in the top row beside check engine, like a fourth corner cell", () => {
+    const oilLevel = LAMP_DEFS.find((l) => l.id === "oilLevel");
+    assert.equal(oilLevel.color, "amber");
+    assert.equal(oilLevel.icon, "oilLevel");
+    const place = lampSlot(oilLevel);
+    const checkEngine = lampSlot(LAMP_DEFS.find((l) => l.id === "checkEngine"));
+    assert.equal(place, SLOTS.topRow.right);
+    assert.equal(place.cy, checkEngine.cy, "in line with the corner's top cell");
+    assert.equal(place.r, checkEngine.r);
+    const [, middle, top] = SLOTS.lamps.topRight;
+    const step = Math.hypot(top.cx - middle.cx, top.cy - middle.cy);
+    assert.ok(Math.abs(checkEngine.cx - place.cx - step) < 1, "one cell spacing further in");
+    assert.ok(place.cx > SLOTS.strips.topRight.x + SLOTS.strips.topRight.w);
+    assert.ok(!LAMP_DEFS.some((l) => lampSlot(l) === SLOTS.topRow.left), "the left cell stays free");
+  });
 });
 
 describe("Carina layout for the core", () => {
@@ -160,5 +177,6 @@ describe("page params", () => {
     assert.equal(parseParams("?ignition=5").ignition, null);
     assert.deepEqual(parseParams("?lamps=all").lamps, [...LAMP_IDS]);
     assert.deepEqual(parseParams("?lamps=cruise,lowBeam").lamps, ["cruise", "lowBeam"]);
+    assert.deepEqual(parseParams("?lamps=oilLevel,oil").lamps, ["oilLevel", "oil"]);
   });
 });

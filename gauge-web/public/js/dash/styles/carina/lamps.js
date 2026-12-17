@@ -32,6 +32,8 @@ export const LAMP_DEFS = Object.freeze([
   { id: "tc", icon: "skid", color: "amber", slot: ["topRight", 0] },
   { id: "abs", icon: "abs", color: "amber", slot: ["topRight", 1] },
   { id: "checkEngine", icon: "engine", color: "amber", slot: ["topRight", 2] },
+  // Low oil level beside check engine, as on the real cluster; the left top-row cell stays free
+  { id: "oilLevel", icon: "oilLevel", color: "amber", slot: ["topRow", "right"] },
   // Engine start lamps, bottom left: lit with the ignition on until the engine runs
   { id: "oil", icon: "oil", color: "red", slot: ["bottomLeft", 0] },
   { id: "battery", icon: "battery", color: "red", slot: ["bottomLeft", 2] },
