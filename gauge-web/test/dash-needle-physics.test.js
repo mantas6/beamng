@@ -109,6 +109,55 @@ describe("timing", () => {
     assert.ok(a.size > 150 && n > 30);
   });
 
+  /**
+   * A game stream (source `source`): `rpmAt` sampled every `interval` ms with
+   * the game's per-frame smoothing, server time stamps, arrival 3 ms later;
+   * rendered at `hz`. Returns the tach angle and the true reading's angle at
+   * every render.
+   */
+  function game({ source, interval, hz = 60, rpmAt = (t) => 1000 + 2 * t, until = 3000 }) {
+    const motion = createNeedleMotion(views(), TUNING);
+    const needle = fakeNeedle();
+    const out = [];
+    let y = null, next = 0;
+    for (let i = 0; i * (1000 / hz) <= until; i++) {
+      const now = (i * 1000) / hz;
+      for (; next + 3 <= now; next += interval) {
+        y = y === null ? rpmAt(next) : y + 0.2 * (rpmAt(next) - y);
+        motion.setFrame({ source, t: 1_000_000 + next, ignition: 2, rpm: y, speed: 50 }, next + 3);
+      }
+      motion.render(now, () => true);
+      out.push({ now, x: motion.items[0].sim.x, truth: needle.angleFor(rpmAt(now)) });
+    }
+    return out;
+  }
+
+  it("leaves a 60 Hz game stream exactly as a plain one", () => {
+    const rpmAt = (t) => 3000 + 1500 * Math.sin(t / 250);
+    const mod = game({ source: "mod", interval: 1000 / 60, rpmAt });
+    const plain = game({ source: "demo", interval: 1000 / 60, rpmAt });
+    mod.forEach((m, i) => assert.equal(m.x, plain[i].x, `at ${m.now} ms`));
+  });
+
+  it("follows a 10 Hz game stream far closer than its smoothed samples", () => {
+    const err = (out) => Math.max(...out.filter((o) => o.now > 1500).map((o) => Math.abs(o.x - o.truth)));
+    const mod = err(game({ source: "mod", interval: 100 }));
+    const plain = err(game({ source: "demo", interval: 100 }));
+    // a 2000 rpm/s ramp: the plain needle trails by ~0.5 s, the reconstructed one by ~0.15 s
+    assert.ok(plain > 40, `plain ${plain}`);
+    assert.ok(mod < plain / 3, `mod ${mod} vs plain ${plain}`);
+  });
+
+  it("gives the same motion on a slow game stream whatever the frame pacing", () => {
+    const rpmAt = (t) => 3000 + 1500 * Math.sin(t / 250);
+    const a = game({ source: "mod", interval: 100, rpmAt, hz: 60 });
+    const b = game({ source: "mod", interval: 100, rpmAt, hz: 20 });
+    for (const o of b) {
+      const k = a.find((p) => Math.abs(p.now - o.now) < 1e-6);
+      if (k) assert.ok(Math.abs(k.x - o.x) < 0.1, `at ${o.now}: ${k.x} vs ${o.x}`);
+    }
+  });
+
   it("settles after a long gap instead of simulating it", () => {
     const p = params("tach");
     const sim = createSim(-90);

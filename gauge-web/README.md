@@ -133,6 +133,9 @@ BeamNG.drive can send the standard OutGauge packet on its own:
    game, or to the server machine's address (e.g. `192.168.1.50`) if it runs
    elsewhere.
 4. Set the port to gauge-web's `outgauge.port` setting (default `4444`).
+5. Keep its update rate at 60 or higher. The game cannot send more often
+   than it draws frames anyway, and the dashboard's handling of low frame
+   rates expects a packet for every frame (see Dials).
 
 OutGauge cannot provide:
 
@@ -183,6 +186,17 @@ tachometer is electric: it drops onto its pin when the ignition is off and
 rises when it comes on (sources that cannot report the ignition, such as
 OutGauge, count as on). The speedometer shows wheel speed regardless of the
 ignition. With no signal both fall to rest.
+
+The game sends its readings once per graphics frame and smooths rpm and wheel
+speed once per frame, so when its frame rate drops the readings come less
+often and lag further behind the car: about four frames, 67 ms at 60
+frames/s but 400 ms at 10. For the mod and OutGauge the dashboard undoes that
+smoothing and glides the needles from one reading to the next, so at 10 to 30
+frames/s they trail by about one reading interval instead of four or five;
+from about 48 frames/s up the readings are used as they come. A car that
+changes the game's default smoothing is corrected less exactly. When the game
+stalls completely (e.g. while it loads terrain) nothing arrives: the needles
+hold still and catch up when the readings resume.
 
 ### Odometer and trip
 
@@ -356,7 +370,8 @@ regardless of the `demo` setting.
 API:
 
 - `GET /events` - Server-Sent Events: `settings` on connect and on change,
-  `frame` up to 60 times a second (the frame format is documented in
+  `frame` up to 60 times a second on average, each as soon as its packet
+  arrives (the frame format is documented in
   `server/telemetry.js`; fields a source cannot report are `null`, e.g.
   `ambientTemp`, the outside air temperature in deg C, from the mod and the
   demo only)
@@ -398,8 +413,10 @@ home network, and do not expose the port to the internet.
 npm test                                       # node --test
 npm run demo
 node scripts/send-outgauge.js                  # fake OutGauge to 127.0.0.1:4444
-node scripts/send-outgauge.js --host <server-ip> --port 4444 --hz 60
+node scripts/send-outgauge.js --host <server-ip> --port 4444
 node scripts/send-mod.js                       # fake mod packets to 127.0.0.1:4445
+node scripts/send-mod.js --drive gears --fps 12 --jitter 0.3
+node scripts/send-mod.js --fps 30 --hitch-every 3 --hitch-ms 250-400
 ```
 
 The sender scripts send synthetic packets with slowly varying values (a
@@ -407,6 +424,16 @@ looping drive with the engine off for the first few seconds; the mod packets
 also engage cruise control near the top speed until the brake comes on), so
 both UDP paths can be tested without the game. The demo drive likewise sets
 cruise control on its steady stretch and cancels it when braking.
+
+They send the way the game does: at most one packet per graphics frame
+(`--fps`, default 60, with `--jitter` as a share of the frame time), capped
+at the update rate (`--hz`, default 60), with rpm and speed smoothed once per
+frame like the game's electrics (`--raw` sends them unsmoothed). `--hitch-every
+<s>` with `--hitch-ms <ms or min-max>` adds stalls like the game's while it
+loads terrain. `--drive gears` replaces the slow loop with a 30 s run through
+the gears (upshifts, speed waves, braking with rev-matched downshifts and a
+blip in neutral) for watching the needles at low frame rates. `--help` lists
+the options.
 
 `test/mod.test.js` also runs the mod's Lua code through
 `test/lua/gaugeweb_harness.lua` and checks its packets with the Node parser.
@@ -473,8 +500,10 @@ sans-serif they are narrowed slightly instead of running into the ticks.
     and rules: which lamps are lit, the derived low-fuel lamp, bulb fading,
     when the illumination is wanted), `odometer.js` (distance tracking, drum
     maths), `needle-physics.js` (needle and thermal gauge dynamics, ignition
-    rules, the temperature mapping), `geometry.js` (dial maths), `palette.js`
-    (palette blending), `stage.js` (the 1600 x 1000 stage);
+    rules, the temperature mapping), `reconstruct.js` (rpm and speed between
+    the readings of a slow stream from the game), `geometry.js` (dial
+    maths), `palette.js` (palette blending), `stage.js` (the 1600 x 1000
+    stage);
   - building blocks for styles: `dial.js` (generic dial renderer and
     variant cross-fade), `needle.js`, `counters.js` (digit drums),
     `lamp-panel.js` (lamp pictograms and bulbs), `icons.js` (pictograms),

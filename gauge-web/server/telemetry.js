@@ -23,7 +23,9 @@
  * @typedef {object} Frame
  * The normalised frame sent to browsers. Contract version `v`.
  * @property {1} v
- * @property {number} t                 server timestamp, ms since epoch
+ * @property {number} t                 server timestamp, ms since epoch: when the frame was
+ *                                      emitted, normally the moment its packet arrived (the
+ *                                      dashboard reads sample intervals from it)
  * @property {SourceName|null} source   null = nothing is sending
  * @property {number} speed             km/h, >= 0
  * @property {number} rpm
@@ -166,6 +168,10 @@ export function normalise(partial, base = emptyFrame()) {
  * @property {Record<SourceName, SourceStats>} sources
  */
 
+/** Emit-rate limit: frames the token bucket can hold, and the minimum spacing in frame intervals. */
+const BURST = 2;
+const MIN_SPACING = 0.75;
+
 /** @type {Clock} */
 const realClock = {
   now: () => Date.now(),
@@ -177,8 +183,14 @@ const realClock = {
  * Telemetry hub. Sources push partial frames with `push(name, partial)`; the
  * hub keeps one merged frame per source, picks the highest-priority source
  * that is alive, and emits the latest state to subscribers at most `maxFps`
- * times per second (bursts are coalesced, never queued). With no live source
- * it emits `source: null` frames at `idleHz`.
+ * times per second on average (bursts are coalesced, never queued). With no
+ * live source it emits `source: null` frames at `idleHz`.
+ *
+ * A push is emitted at once when the rate allows it. The limit is a token
+ * bucket (`maxFps` tokens per second, room for BURST) plus a minimum spacing
+ * of MIN_SPACING frame intervals, so a source sending at about `maxFps`
+ * with some jitter is passed through without waiting, while a faster one is
+ * cut down to `maxFps` and the newest state always goes out.
  *
  * @param {object} [opts]
  * @param {Clock} [opts.clock]
@@ -188,6 +200,7 @@ const realClock = {
  */
 export function createHub({ clock = realClock, staleMs = 1000, maxFps = 60, idleHz = 2 } = {}) {
   const minInterval = 1000 / maxFps;
+  const minSpacing = MIN_SPACING * minInterval;
   const idleInterval = 1000 / idleHz;
 
   /** @type {Map<SourceName, { frame: Frame, lastSeen: number, packets: number, recent: number[] }>} */
@@ -199,6 +212,8 @@ export function createHub({ clock = realClock, staleMs = 1000, maxFps = 60, idle
   /** @type {Frame|null} */
   let latest = null;
   let lastEmit = -Infinity;
+  let tokens = BURST;
+  let tokensAt = clock.now();
   let flushTimer = null;
   let idleTimer = null;
   let running = false;
@@ -217,9 +232,17 @@ export function createHub({ clock = realClock, staleMs = 1000, maxFps = 60, idle
     return null;
   }
 
+  /** @param {number} now */
+  function refill(now) {
+    tokens = Math.min(BURST, tokens + (now - tokensAt) / minInterval);
+    tokensAt = now;
+  }
+
   function flush() {
     flushTimer = null;
     const now = clock.now();
+    refill(now);
+    tokens = Math.max(0, tokens - 1);
     const active = activeAt(now);
     const base = active ? /** @type {any} */ (sources.get(active)).frame : emptyFrame();
     /** @type {Frame} */
@@ -239,9 +262,12 @@ export function createHub({ clock = realClock, staleMs = 1000, maxFps = 60, idle
 
   function schedule() {
     if (flushTimer || !running) return;
-    // Timers have whole-ms resolution; round up so we never exceed maxFps.
-    const delay = Math.max(0, Math.ceil(lastEmit + minInterval - clock.now()));
-    flushTimer = clock.setTimeout(flush, delay);
+    const now = clock.now();
+    refill(now);
+    const wait = Math.max(lastEmit + minSpacing - now, (1 - tokens) * minInterval);
+    if (wait <= 0) flush();
+    // Timers have whole-ms resolution; round up so we never exceed the rate.
+    else flushTimer = clock.setTimeout(flush, Math.ceil(wait));
   }
 
   function idleTick() {

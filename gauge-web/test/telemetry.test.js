@@ -143,17 +143,53 @@ describe("hub", () => {
     const { clock, hub, frames } = setup();
     clock.advance(1000);
     frames.length = 0;
-    // 500 pushes per second for one second
-    for (let i = 0; i < 500; i++) {
+    // 500 pushes per second for two seconds
+    for (let i = 0; i < 1000; i++) {
       hub.push("outgauge", { rpm: i });
       clock.advance(2);
     }
     clock.advance(50);
-    assert.ok(frames.length >= 55 && frames.length <= 61, `got ${frames.length}`);
-    assert.equal(frames.at(-1).rpm, 499);
-    for (let i = 1; i < frames.length; i++) {
-      assert.ok(frames[i].t - frames[i - 1].t >= 1000 / 60 - 1e-9);
+    assert.equal(frames.at(-1).rpm, 999);
+    // At most 60 per second plus the two the bucket holds, in any window.
+    for (let i = 0; i < frames.length; i++) {
+      for (let j = i + 1; j < frames.length; j++) {
+        assert.ok(j - i <= ((frames[j].t - frames[i].t) * 60) / 1000 + 2, `frames ${i}..${j}`);
+      }
     }
+    assert.ok(frames.length >= 118 && frames.length <= 125, `got ${frames.length}`);
+    for (let i = 1; i < frames.length; i++) {
+      assert.ok(frames[i].t - frames[i - 1].t >= 0.75 * (1000 / 60) - 1e-9);
+    }
+  });
+
+  it("passes a jittery 60 Hz source through at once, without merging packets", () => {
+    const { clock, hub, frames } = setup();
+    clock.advance(1020); // well clear of the idle frame at 1000
+    frames.length = 0;
+    // Intervals of 14..19.3 ms averaging 1000/60, like a game sending at its 60 Hz cap.
+    const gaps = [14, 19.33, 15, 18.33, 16, 17.33, 16.67, 16.67, 19.33, 14];
+    let pushes = 0;
+    for (let i = 0; i < 300; i++) {
+      const pushedAt = clock.now();
+      hub.push("mod", { rpm: i });
+      pushes++;
+      assert.equal(frames.at(-1).rpm, i, `push ${i} emitted`);
+      assert.equal(frames.at(-1).t, pushedAt, `push ${i} not delayed`);
+      clock.advance(gaps[i % gaps.length]);
+    }
+    assert.equal(frames.filter((f) => f.source === "mod").length, pushes);
+  });
+
+  it("coalesces pushes that arrive together", () => {
+    const { clock, hub, frames } = setup();
+    clock.advance(1020); // well clear of the idle frame at 1000
+    frames.length = 0;
+    hub.push("mod", { rpm: 1 });
+    hub.push("mod", { rpm: 2 });
+    hub.push("mod", { rpm: 3 });
+    assert.deepEqual(frames.map((f) => f.rpm), [1]);
+    clock.advance(20);
+    assert.deepEqual(frames.map((f) => f.rpm), [1, 3]);
   });
 
   it("reports per-source packet rates", () => {

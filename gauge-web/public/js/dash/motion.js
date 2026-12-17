@@ -1,10 +1,14 @@
 // @ts-check
 import {
-  advance, advanceThermal, createSim, createThermalSim, driveAngle, gaugeInputs, needleInputs, setTarget, setThermalTarget, withStops,
+  MAX_GAP, advance, advanceThermal, createSim, createThermalSim, driveAngle, gaugeInputs, needleInputs, setTarget, setThermalTarget, withStops,
 } from "./needle-physics.js";
+import { createReconstructor } from "./reconstruct.js";
 
 /** @typedef {import("./needle-physics.js").NeedleTuning} NeedleTuning */
 /** @typedef {import("./needle-physics.js").ThermalTuning} ThermalTuning */
+
+/** Step length while a needle target glides, ms. */
+const GLIDE_CHUNK_MS = 4;
 
 /**
  * Drives every needle of every variant from frames through the needle
@@ -12,7 +16,10 @@ import {
  * already in the right place); only painted ones get DOM writes.
  *
  * Frames advance the simulation to their arrival time before changing the
- * targets, so the motion is the same whatever the display refresh rate.
+ * targets, so the motion is the same whatever the display refresh rate. The
+ * targets come through reconstruct.js: on a slow stream from the game they
+ * glide between samples, and the simulation is then stepped in short chunks
+ * with the target updated in between; otherwise each frame sets them at once.
  *
  * The needles turn clockwise (their scales run clockwise).
  *
@@ -32,14 +39,49 @@ export function createNeedleMotion(views, tuning) {
         sim: createSim(needle.restAngle),
       };
     }));
+  const signal = createReconstructor();
   /** @type {number|null} */
   let last = null;
 
+  /** Point every needle at the reconstructed inputs for `now` (ms). */
+  function retarget(now) {
+    const input = signal.values(now);
+    for (const it of items) {
+      setTarget(it.sim, driveAngle(it.kind === "tach" ? input.rpm : input.speed, it.needle, it.tuning), it.params);
+    }
+  }
+
+  /** @param {number} ms */
+  function step(ms) {
+    for (const it of items) advance(it.sim, ms / 1000, it.params);
+  }
+
   /** @param {number} now ms */
   function advanceTo(now) {
-    const dt = last === null ? 0 : (now - last) / 1000;
+    if (last === null) {
+      last = now;
+      return;
+    }
+    // While the targets glide, step in short chunks on a fixed time grid, each
+    // towards the target at its middle, so the motion does not depend on when
+    // the display renders.
+    const end = signal.until();
+    const stop = Math.min(now, end);
+    if (stop > last && stop - last <= MAX_GAP * 1000) {
+      let t = last;
+      while (t < stop) {
+        const cell = Math.floor(t / GLIDE_CHUNK_MS);
+        const cellEnd = Math.min((cell + 1) * GLIDE_CHUNK_MS, stop);
+        if (!(cellEnd > t)) break;
+        retarget((cell + 0.5) * GLIDE_CHUNK_MS);
+        step(cellEnd - t);
+        t = cellEnd;
+      }
+      last = stop;
+      if (stop === end) retarget(end);
+    }
+    step(now - last);
     last = now;
-    for (const it of items) advance(it.sim, dt, it.params);
   }
 
   return {
@@ -50,10 +92,8 @@ export function createNeedleMotion(views, tuning) {
      */
     setFrame(frame, now) {
       advanceTo(now);
-      const input = needleInputs(frame);
-      for (const it of items) {
-        setTarget(it.sim, driveAngle(it.kind === "tach" ? input.rpm : input.speed, it.needle, it.tuning), it.params);
-      }
+      signal.push(frame, needleInputs(frame), now);
+      retarget(now);
     },
     /**
      * Advance to `now` and write the painted needles.
