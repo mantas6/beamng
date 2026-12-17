@@ -11,7 +11,7 @@ import { svgEl } from "../../svg.js";
 import { SMALL_GAUGES, VARIANTS } from "./faces.js";
 import { LAMP_RULES, lampPlaces } from "./lamps.js";
 import { DIALS, LAYOUT, SLOTS } from "./layout.js";
-import { GLOW, createLighting } from "./lighting.js";
+import { GLOW, LAMP_GLOW, createLighting } from "./lighting.js";
 import { NIGHT } from "./palette.js";
 import { TEMP_POINTS, THERMAL, TUNING } from "./tuning.js";
 
@@ -31,7 +31,7 @@ export default {
     createDefs(defs);
     const light = faceLight();
     createIconDefs(defs);
-    createLampDefs(defs);
+    createLampDefs(defs, LAMP_GLOW);
     svgEl("rect", { class: "panel", width: STAGE.width, height: STAGE.height }, root);
     const dialLayer = svgEl("g", { class: "dials" }, root);
     /** Layer for the small gauges and lamps in the reserved slots. */
@@ -59,7 +59,7 @@ export default {
       fuel: renderDial(slotLayer, defs, SMALL_GAUGES.fuel, faceIn(SLOTS.fuel), "fuel", light),
       temp: renderDial(slotLayer, defs, SMALL_GAUGES.temp, faceIn(SLOTS.temp), "temp", light),
     };
-    const panel = createLampPanel(slotLayer, lampPlaces());
+    const panel = createLampPanel(slotLayer, lampPlaces(), LAMP_GLOW);
     /** Every lamp fades like a bulb. */
     const bulbs = createBulbs(Object.fromEntries(Object.keys(panel.lamps).map((id) => [id, (/** @type {number} */ level) => panel.set(id, level)])));
     const variants = createVariantSwitch(allViews);

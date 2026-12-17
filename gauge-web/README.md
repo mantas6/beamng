@@ -297,8 +297,12 @@ With the ignition off or at accessory only the turn signals / hazards and the
 headlamp indicators can light, as on the real car; with no signal nothing
 does. When the ignition is unknown (OutGauge) the lamp bits are shown as
 given. Unlit lamps are almost invisible, like the dead-front panel of the
-original. Lamps fade like incandescent bulbs, up in about 22 ms and down in
-about 65 ms (time constants), so blinking indicators have soft edges.
+original. A lit lamp is a bold, hard-edged pictogram with heavy, even strokes
+and solid fills in a clean, saturated red, amber, green or blue, drawn crisp
+over only a faint, tight halo (its strength is `LAMP_GLOW` in
+`styles/carina/lighting.js`). Lamps fade like incandescent bulbs, up in
+about 22 ms and down in about 65 ms (time constants), so blinking indicators
+have soft edges.
 
 When the ignition comes on, every lamp lights at once for 3 s as a bulb
 check, unknown ones included; then each shows what the telemetry says, so
@@ -572,8 +576,8 @@ sans-serif they are narrowed slightly instead of running into the ticks.
     and slots), `faces.js` (dial and small gauge faces of both variants),
     `lamps.js` (lamp placement and the lamps of the bulb check),
     `palette.js` (day and night colours), `lighting.js` (day / night blend;
-    glow strength), `tuning.js` (needle and thermal gauge tuning,
-    temperature scale);
+    glow strength of the print, needles and lamps), `tuning.js` (needle and
+    thermal gauge tuning, temperature scale);
   - `dev/`: the `?devstyle=1` test style.
 
 ### Adding a dashboard style

@@ -4,7 +4,9 @@ import { svgEl } from "./svg.js";
 /**
  * Dashboard pictograms in the conventional ISO style, each drawn in a
  * 100 x 100 box centred on the origin and painted in `currentColor`, so one
- * symbol serves the dark unlit print, the lit lamp and its glow.
+ * symbol serves the dark unlit print, the lit lamp and its glow. The lamp
+ * pictograms share one heavy stroke weight (LAMP_STROKE); the pictograms
+ * printed on the gauge faces (fuel, temp) keep their finer lines.
  */
 
 /** @typedef {(g: Element) => void} IconDraw */
@@ -13,32 +15,52 @@ const solid = { fill: "currentColor" };
 /** @param {number} w */
 const line = (w) => ({ fill: "none", stroke: "currentColor", "stroke-width": w, "stroke-linejoin": "round" });
 
+/**
+ * Stroke weight of the lamp pictograms, in box units: heavy and the same in
+ * every lamp, as on lit telltales, where the light comes through a few broad,
+ * even cut-outs. Joins and ends are square unless the shape is round.
+ */
+const LAMP_STROKE = 8.5;
+/** Lamp line work, scaled by `k` when drawn inside a group scaled by `k`, so it keeps the common weight. */
+const bold = (k = 1) => ({ fill: "none", stroke: "currentColor", "stroke-width": LAMP_STROKE / k, "stroke-linejoin": "miter" });
+const boldRound = (k = 1) => ({ ...bold(k), "stroke-linejoin": "round", "stroke-linecap": "round" });
+
 /** Headlamp body: rounded front on the right, light leaving the flat side on the left. */
 /** @param {Element} g */
 function headlamp(g) {
-  svgEl("path", { d: "M2,-30C34,-30 46,-15 46,0C46,15 34,30 2,30C-2,15 -2,-15 2,-30Z", ...solid }, g);
+  svgEl("path", { d: "M2,-31C35,-31 46,-16 46,0C46,16 35,31 2,31C-2,16 -2,-16 2,-31Z", ...solid }, g);
 }
 
 /**
- * Oil can seen from the side, in outline: a low bowl whose bottom sweeps up into a thin spout on
- * the right, a cap on top, a loop handle on the left and a small drop under the spout tip. Scaled
- * by `k` and moved down by `dy`.
+ * Oil can seen from the side: a low bowl whose bottom sweeps up into a long spout on the right, a
+ * capped filler neck on top, a loop handle on the left and a drop falling from the spout tip.
+ * Scaled by `k` and moved down by `dy`; its strokes keep the common lamp weight at any scale.
  * @param {Element} g @param {number} [k] @param {number} [dy]
  */
 function oilCan(g, k = 1, dy = 0) {
   const can = k === 1 && dy === 0 ? g : svgEl("g", { transform: `translate(0 ${dy}) scale(${k})` }, g);
-  svgEl("path", { d: "M45,-16L24,-5H-28V11Q-28,19 -20,19H-6C8,19 16,4 24,-5", ...line(7), "stroke-linecap": "round" }, can);
-  svgEl("path", { d: "M-28,-4C-32,-16 -47,-16 -47,-7C-47,1 -38,5 -28,5", ...line(7) }, can);
-  svgEl("path", { d: "M-8,-5V-12M-16,-13.5H0", ...line(7) }, can);
-  svgEl("path", { d: "M44,-8C44,-8 39,-1 39,2A5,5 0 0 0 49,2C49,-1 44,-8 44,-8Z", ...solid }, can);
+  svgEl("path", { d: "M44,-17L23,-5H-26V10Q-26,18 -18,18H-5C8,18 15,5 23,-5", ...boldRound(k) }, can);
+  svgEl("path", { d: "M-26,-4C-31,-17 -48,-17 -48,-6C-48,3 -37,6 -26,6", ...boldRound(k) }, can);
+  svgEl("path", { d: "M-11,-14H-5V-6H-11ZM-17,-22H1V-14H-17Z", ...solid }, can);
+  svgEl("path", { d: "M43,-3C43,-3 37.5,5 37.5,8.5A5.5,5.5 0 0 0 48.5,8.5C48.5,5 43,-3 43,-3Z", ...solid }, can);
 }
 
-/** @param {Element} g @param {string} text @param {number} size */
-function ringed(g, text, size) {
-  svgEl("circle", { r: 26, ...line(6.5) }, g);
-  // The rim of the drum: short arcs either side of the ring
-  svgEl("path", { d: "M-31.7,-23A39,39 0 0 0 -31.7,23M31.7,-23A39,39 0 0 1 31.7,23", ...line(6), "stroke-linecap": "round" }, g);
-  const t = svgEl("text", { y: size * 0.36, "font-size": size, "font-weight": 700, "text-anchor": "middle", "letter-spacing": "-0.04em", ...solid }, g);
+/** Ring and drum rim shared by the ABS and brake lamps: a circle with short arcs either side. @param {Element} g */
+function drum(g) {
+  svgEl("circle", { r: 26, ...bold() }, g);
+  svgEl("path", { d: "M-32.8,-23.8A40.5,40.5 0 0 0 -32.8,23.8M32.8,-23.8A40.5,40.5 0 0 1 32.8,23.8", ...boldRound() }, g);
+}
+
+/**
+ * Bold lettering for the lettered lamps, thickened by a thin outline in its own colour so the
+ * letters carry the weight of the pictograms' strokes.
+ * @param {Element} g @param {string} text @param {number} size @param {string} spacing
+ */
+function legend(g, text, size, spacing) {
+  const t = svgEl("text", {
+    y: size * 0.36, "font-size": size, "font-weight": 700, "text-anchor": "middle", "letter-spacing": spacing,
+    ...solid, stroke: "currentColor", "stroke-width": size / 20, "stroke-linejoin": "round",
+  }, g);
   t.textContent = text;
 }
 
@@ -46,29 +68,29 @@ function ringed(g, text, size) {
 export const ICONS = {
   // Turn signal, pointing left (mirror for right)
   arrow(g) {
-    svgEl("path", { d: "M-46,0L-6,-38V-15H44V15H-6V38Z", ...solid }, g);
+    svgEl("path", { d: "M-46,0L-6,-39V-16H44V16H-6V39Z", ...solid }, g);
   },
   highBeam(g) {
     headlamp(g);
-    svgEl("path", { d: [-24, -12, 0, 12, 24].map((y) => `M-44,${y}H-8`).join(""), ...line(6.5) }, g);
+    svgEl("path", { d: [-22.5, -7.5, 7.5, 22.5].map((y) => `M-45,${y}H-9`).join(""), ...bold() }, g);
   },
   lowBeam(g) {
     headlamp(g);
-    svgEl("path", { d: [-24, -12, 0, 12, 24].map((y) => `M-7,${y}L-42,${y + 12}`).join(""), ...line(6) }, g);
+    svgEl("path", { d: [-22.5, -7.5, 7.5, 22.5].map((y) => `M-8,${y - 4}L-44,${y + 8}`).join(""), ...bold() }, g);
   },
   // Front fog lamp: dipped rays crossed by a wavy line
   fog(g) {
     headlamp(g);
-    svgEl("path", { d: [-20, 0, 20].map((y) => `M-7,${y}L-44,${y + 12}`).join(""), ...line(5.5) }, g);
-    svgEl("path", { d: "M-24,-38C-14,-26 -34,-13 -24,0C-14,13 -34,26 -24,38", ...line(5) }, g);
+    svgEl("path", { d: [-19, 0, 19].map((y) => `M-8,${y - 4}L-45,${y + 8}`).join(""), ...bold() }, g);
+    svgEl("path", { d: "M-25,-40C-15,-27 -35,-13 -25,0C-15,13 -35,27 -25,40", ...boldRound() }, g);
   },
   abs(g) {
-    ringed(g, "ABS", 20);
+    drum(g);
+    legend(g, "ABS", 18, "-0.02em");
   },
   // Cruise control: the lettered legend of 1990s Toyota clusters, in the lettering of the ABS lamp
   cruise(g) {
-    const t = svgEl("text", { y: 30 * 0.36, "font-size": 30, "font-weight": 700, "text-anchor": "middle", "letter-spacing": "-0.02em", ...solid }, g);
-    t.textContent = "CRUISE";
+    legend(g, "CRUISE", 29, "-0.01em");
   },
   // Oil pressure: the oil can on its own
   oil(g) {
@@ -76,45 +98,50 @@ export const ICONS = {
   },
   // Engine oil level: the same can, smaller and higher, above a wavy level line
   oilLevel(g) {
-    oilCan(g, 0.82, -16);
-    svgEl("path", { d: "M-40,26q10,-8 20,0t20,0t20,0t20,0", ...line(5.5), "stroke-linecap": "round" }, g);
+    oilCan(g, 0.8, -14);
+    svgEl("path", { d: "M-40,25q10,-10 20,0t20,0t20,0t20,0", ...boldRound() }, g);
   },
   battery(g) {
-    svgEl("rect", { x: -40, y: -19, width: 80, height: 46, rx: 3, ...line(6.5) }, g);
-    svgEl("path", { d: "M-31,-30H-15V-19H-31ZM15,-30H31V-19H15Z", ...solid }, g);
-    svgEl("path", { d: "M-28,4H-12M12,4H28M20,-4V12", ...line(6) }, g);
+    svgEl("rect", { x: -40, y: -18, width: 80, height: 44, ...bold() }, g);
+    svgEl("path", { d: "M-33,-30H-15V-20H-33ZM15,-30H33V-20H15Z", ...solid }, g);
+    svgEl("path", { d: "M-29,5H-11M11,5H29M20,-4V14", ...bold() }, g);
   },
   // Engine block outline: check engine
   engine(g) {
     svgEl("path", {
-      d: "M-24,-14H12L20,-6H28V-16H37V19H28V9H20L12,22H-16L-24,14Z" + // block and fan side
-        "M-24,1H-35M-35,-9V11" + // front stub
-        "M-6,-14V-22M-16,-23H4", // filler cap
-      ...line(5.5),
+      d: "M-25,-10H10L17,-3H27V-13H40V21H27V11H19L10,23H-17L-25,15Z" + // block and fan side
+        "M-25,3H-38M-38,-8V14" + // front stub
+        "M-8,-10V-20M-19,-23H3", // filler cap
+      ...bold(),
     }, g);
   },
-  // Fuel pump with hose
+  // Fuel pump with hose, as printed on the fuel gauge
   fuel(g) {
     svgEl("path", { d: "M-32,-38H6V38H-32ZM-25,-30H-1V-10H-25Z", "fill-rule": "evenodd", ...solid }, g);
     svgEl("rect", { x: -38, y: 36, width: 50, height: 8, ...solid }, g);
     svgEl("path", { d: "M6,-12H13Q20,-12 20,-5V18Q20,25 27,25Q34,25 34,18V-16L24,-28", ...line(5.5) }, g);
   },
+  // The same pump in the lamp weight: the low fuel lamp
+  fuelLamp(g) {
+    svgEl("path", { d: "M-31,-40H7V33H-31ZM-23,-31H-1V-11H-23Z", "fill-rule": "evenodd", ...solid }, g);
+    svgEl("rect", { x: -37, y: 31, width: 50, height: 9, ...solid }, g);
+    svgEl("path", { d: "M7,-13H14Q21,-13 21,-6V14Q21,21 28,21Q35,21 35,14V-17L25,-28", ...bold() }, g);
+  },
   // Brake system warning: an exclamation mark in the ringed drum
   brake(g) {
-    svgEl("circle", { r: 26, ...line(6.5) }, g);
-    svgEl("path", { d: "M-31.7,-23A39,39 0 0 0 -31.7,23M31.7,-23A39,39 0 0 1 31.7,23", ...line(6), "stroke-linecap": "round" }, g);
-    svgEl("path", { d: "M-4.5,-17H4.5L3,6H-3Z", ...solid }, g);
-    svgEl("circle", { cy: 13.5, r: 4.5, ...solid }, g);
+    drum(g);
+    svgEl("path", { d: "M-5.5,-18.5H5.5L3.8,5H-3.8Z", ...solid }, g);
+    svgEl("circle", { cy: 12.8, r: 5.3, ...solid }, g);
   },
   // Vehicle with skid marks: traction / stability control
   skid(g) {
     // Car seen from behind, high in the box, so the two skid marks below it can be large enough to read
     svgEl("path", {
-      d: "M-32,-14L-26,-31Q-24,-37 -17,-37H17Q24,-37 26,-31L32,-14H36V4H-36V-14Z M-18,-30H18L22,-17H-22Z",
+      d: "M-32,-18L-26,-35Q-24,-41 -17,-41H17Q24,-41 26,-35L32,-18H36V0H-36V-18Z M-18,-34H18L22,-21H-22Z",
       "fill-rule": "evenodd", ...solid,
     }, g);
-    svgEl("path", { d: "M-32,4H-19V12H-32ZM19,4H32V12H19Z", ...solid }, g);
-    svgEl("path", { d: "M-24,19C-36,27 -12,35 -24,46M24,19C12,27 36,35 24,46", ...line(6.5), "stroke-linecap": "round" }, g);
+    svgEl("path", { d: "M-32,0H-19V8H-32ZM19,0H32V8H19Z", ...solid }, g);
+    svgEl("path", { d: "M-25,17C-37,25 -13,33 -25,43M25,17C13,25 37,33 25,43", ...boldRound() }, g);
   },
   // Coolant temperature: thermometer standing in waves
   temp(g) {

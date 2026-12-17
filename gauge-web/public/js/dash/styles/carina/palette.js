@@ -37,11 +37,11 @@ export const DAY = Object.freeze({
   drumDivider: "#151515",
   tenthsBg: "#e8e1cf",
   tenthsDigit: "#121212",
-  // Warning lamps: lit colours, and the nearly invisible unlit pictograms behind the smoked lens
-  lampRed: "#ff2e1f",
-  lampAmber: "#ffa31a",
-  lampGreen: "#3ee27c",
-  lampBlue: "#3f86ff",
+  // Warning lamps: lit colours (clean, saturated lamp filters), and the nearly invisible unlit pictograms behind the smoked lens
+  lampRed: "#ff1d0e",
+  lampAmber: "#ffae00",
+  lampGreen: "#2cf055",
+  lampBlue: "#2a6bff",
   lampRedUnlit: "#130a08",
   lampAmberUnlit: "#13100a",
   lampGreenUnlit: "#09120c",

@@ -18,27 +18,34 @@ import { svgEl } from "./svg.js";
 const ICON_FILL = 0.84;
 
 /**
- * Shared filter for the lit lamps' glow: a tight bloom and a wider, fainter
- * spill of light. Static; lamps only fade it by opacity.
- * @param {Element} defs
+ * Strength of a lit lamp's halo (the style sets it, e.g. LAMP_GLOW in
+ * styles/carina/lighting.js).
+ * @typedef {object} LampGlow
+ * @property {number} blur     Gaussian blur of the halo, stage units
+ * @property {number} opacity  of the halo at full brightness, 0..1
  */
-export function createLampDefs(defs) {
-  // Fixed region in lamp units (the cell is centred on the origin), so flat pictograms are not clipped
-  const f = svgEl("filter", { id: "gw-lamp-bloom", filterUnits: "userSpaceOnUse", x: -70, y: -70, width: 140, height: 140 }, defs);
-  svgEl("feGaussianBlur", { in: "SourceGraphic", stdDeviation: 3.5, result: "near" }, f);
-  svgEl("feGaussianBlur", { in: "SourceGraphic", stdDeviation: 11, result: "far" }, f);
-  const merge = svgEl("feMerge", {}, f);
-  svgEl("feMergeNode", { in: "far" }, merge);
-  svgEl("feMergeNode", { in: "near" }, merge);
+
+/**
+ * Shared filter for the lit lamps' halo: one Gaussian blur of the pictogram,
+ * painted behind the crisp lit pictogram. Static; lamps only fade it by opacity.
+ * @param {Element} defs @param {LampGlow} glow
+ */
+export function createLampDefs(defs, glow) {
+  // Fixed region in lamp units round the cell (radius at most 40, centred on the origin), wide enough that the halo is never cut off
+  const half = Math.ceil(40 + 5 * glow.blur);
+  const f = svgEl("filter", { id: "gw-lamp-bloom", filterUnits: "userSpaceOnUse", x: -half, y: -half, width: 2 * half, height: 2 * half }, defs);
+  svgEl("feGaussianBlur", { in: "SourceGraphic", stdDeviation: glow.blur }, f);
 }
 
 /**
  * Draw lamps into their cells: a nearly invisible unlit pictogram
- * (dead-front panel) and a lit layer with glow, faded by opacity.
+ * (dead-front panel) and a lit layer, faded by opacity: the crisp lit
+ * pictogram over its faint halo (the filter from createLampDefs).
  * @param {Element} parent
  * @param {readonly LampPlace[]} places
+ * @param {LampGlow} glow  the one given to createLampDefs
  */
-export function createLampPanel(parent, places) {
+export function createLampPanel(parent, places, glow) {
   /** @type {Record<string, { group: Element, lit: Element }>} */
   const lamps = {};
   for (const def of places) {
@@ -52,7 +59,7 @@ export function createLampPanel(parent, places) {
     useIcon(g, def.icon, 0, 0, size, { class: "lamp-unlit" });
     const lit = svgEl("g", { class: "lamp-lit", opacity: 0, display: "none" }, g);
     // The filter sits on a group: a <use> shifts its own user space by x/y, which would move the filter region
-    useIcon(svgEl("g", { filter: "url(#gw-lamp-bloom)" }, lit), def.icon, 0, 0, size, { class: "lamp-bloom" });
+    useIcon(svgEl("g", { filter: "url(#gw-lamp-bloom)", opacity: glow.opacity }, lit), def.icon, 0, 0, size, { class: "lamp-bloom" });
     useIcon(lit, def.icon, 0, 0, size, { class: "lamp-core" });
     lamps[def.id] = { group: g, lit };
   }

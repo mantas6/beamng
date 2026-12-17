@@ -10,12 +10,20 @@ import { DAY, NIGHT } from "./palette.js";
  * one wide, faint blur only lifts the black face round the numerals, ticks,
  * legends and pictograms, and the green tint is in the print's own colour
  * (palette.js NIGHT). The lit orange needles glow a little more. Warning
- * lamps have their own glow (lamp-panel.js).
+ * lamps have their own glow, LAMP_GLOW.
  */
 export const GLOW = Object.freeze({
   marks: Object.freeze({ opacity: 0.13, blur: Object.freeze([0.03]) }),
   needles: Object.freeze({ opacity: 0.4, blur: Object.freeze([0.007, 0.021]) }),
 });
+
+/**
+ * Halo of a lit warning or indicator lamp, day and night alike (lamp-panel.js
+ * draws it): `blur` the Gaussian blur in stage units, `opacity` at full
+ * brightness. Faint and tight, as on a real lit telltale: the crisp lit
+ * pictogram is painted over it, and the halo only tints the black around it.
+ */
+export const LAMP_GLOW = Object.freeze({ blur: 4.5, opacity: 0.16 });
 
 /**
  * The Carina's lighting model. Unlit (day) it shows the DAY palette and the

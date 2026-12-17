@@ -174,7 +174,7 @@ body {
   fill: var(--tenths-digit);
 }
 
-/* Warning lamps: dead-front pictograms, lit layer with glow */
+/* Warning lamps: dead-front pictograms, lit layer with a faint halo (strength set by the style) */
 .lamp-red {
   --lamp-on: var(--lamp-red);
   --lamp-unlit: var(--lamp-red-unlit);
@@ -202,10 +202,6 @@ body {
 .lamp-core,
 .lamp-bloom {
   color: var(--lamp-on);
-}
-
-.lamp-bloom {
-  opacity: 0.85;
 }
 
 /* ?slots=1 overlay */
