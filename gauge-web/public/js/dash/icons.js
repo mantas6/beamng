@@ -32,17 +32,24 @@ function headlamp(g) {
 }
 
 /**
- * Oil can seen from the side: a low bowl whose bottom sweeps up into a long spout on the right, a
- * capped filler neck on top, a loop handle on the left and a drop falling from the spout tip.
- * Scaled by `k` and moved down by `dy`; its strokes keep the common lamp weight at any scale.
+ * Oil can seen from the side, the angular ISO pictogram in outline: a low box with a flat bottom
+ * and an upright back, its front slanting up and out into a long straight spout whose tip turns
+ * down, the top dipping in a shallow V into the spout, a T-shaped cap on top, a tilted loop handle
+ * at the back and a drop falling clear of the tip. Straight strokes, mitred corners. Scaled by `k`
+ * and moved down by `dy`; its strokes keep the common lamp weight at any scale.
  * @param {Element} g @param {number} [k] @param {number} [dy]
  */
 function oilCan(g, k = 1, dy = 0) {
   const can = k === 1 && dy === 0 ? g : svgEl("g", { transform: `translate(0 ${dy}) scale(${k})` }, g);
-  svgEl("path", { d: "M44,-17L23,-5H-26V10Q-26,18 -18,18H-5C8,18 15,5 23,-5", ...boldRound(k) }, can);
-  svgEl("path", { d: "M-26,-4C-31,-17 -48,-17 -48,-6C-48,3 -37,6 -26,6", ...boldRound(k) }, can);
-  svgEl("path", { d: "M-11,-14H-5V-6H-11ZM-17,-22H1V-14H-17Z", ...solid }, can);
-  svgEl("path", { d: "M43,-3C43,-3 37.5,5 37.5,8.5A5.5,5.5 0 0 0 48.5,8.5C48.5,5 43,-3 43,-3Z", ...solid }, can);
+  // Back, bottom, front and spout in one run, from the handle down and round to the turned-down tip
+  svgEl("path", { d: "M-24,-14V19H16L34,-7.2L42,-11L44.5,-5", ...bold(k) }, can);
+  // Top: level from the back, then the shallow V into the spout
+  svgEl("path", { d: "M-24,-5H7L16,1.5L34,-7.2", ...bold(k) }, can);
+  // Handle loop, tilted, off the top of the back
+  svgEl("path", { d: "M-24,-14L-45,-19.5L-47.5,-4.5L-24,1", ...bold(k) }, can);
+  // Cap: a T on top, left of centre
+  svgEl("path", { d: "M-2,-5V-16M-7.5,-16H3.5", ...bold(k) }, can);
+  svgEl("path", { d: "M46.5,5C46.5,5 41.5,12 41.5,15A5,5 0 0 0 51.5,15C51.5,12 46.5,5 46.5,5Z", ...solid }, can);
 }
 
 /** Ring and drum rim shared by the ABS and brake lamps: a circle with short arcs either side. @param {Element} g */
