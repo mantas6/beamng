@@ -255,6 +255,14 @@ export function createDemoModel() {
         tc: false,
         cruise: st.running && s.cruise,
         oilLevel: false,
+        doorAjar: false,
+        brakeFault: false,
+        engineFault: false,
+        tyre: false,
+        escOff: false,
+        // Two-wheel drive cars: no 4WD or low range lamps
+        fourWd: null,
+        lowRange: null,
       },
     };
   }

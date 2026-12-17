@@ -23,6 +23,8 @@ local LAMP = {
   signalL = 1, signalR = 2, hazard = 4, lowBeam = 8, highBeam = 16, fog = 32,
   handbrake = 64, oil = 128, battery = 256, checkEngine = 512, lowFuel = 1024,
   abs = 2048, tc = 4096, cruise = 8192, oilLevel = 16384,
+  doorAjar = 32768, brakeFault = 65536, engineFault = 131072, tyre = 262144,
+  fourWd = 524288, lowRange = 1048576, escOff = 2097152,
 }
 
 -- Bits of flags.
@@ -35,15 +37,57 @@ local KELVIN_OFFSET = 273.15
 -- reads anything below -200 C as unknown.
 local AMBIENT_UNKNOWN = -1000
 
+-- Engine damage the game tracks that a real engine control unit would see
+-- through its sensors and light the check engine lamp for: overheating
+-- (coolant and oil temperature), misfire and compression loss (head gasket,
+-- piston rings, valves hit by an over-rev, ignition faults after a hard knock
+-- to the engine), a damaged turbo or supercharger (boost pressure) and the
+-- engine's lost power. Purely mechanical faults the control unit cannot know
+-- about (leaks, worn bearings, a broken exhaust) are left out, and so is what
+-- the game's own check engine value already covers (a stopped, seized,
+-- hydrolocked or melted engine, which it shows while the engine is disabled).
+local ENGINE_FAULTS = {
+  "coolantOverheating", "oilOverheating", "headGasketDamaged", "pistonRingsDamaged",
+  "mildOverrevDamage", "impactDamage", "inductionSystemDamaged", "engineReducedTorque",
+}
+
+-- Latch couplers whose name contains "door" are doors, except these kinds:
+-- cargo, barn and roll-up rear doors, storage lockers and second "lock"
+-- latches that stay open on a closed door.
+local NOT_CABIN_DOORS = { "barndoor", "cargodoor", "reardoor", "sleeperdoor", "cabinetdoor", "lock" }
+
+-- The game's stability and traction warning values flash, toggling every
+-- 0.15 s, while the system intervenes, and stay on while it is switched off
+-- or has failed. Held on this long, over this many packets, they are steady.
+local STEADY_TIME = 0.4
+local STEADY_PACKETS = 3
+
 -- Looked up once per vehicle on the first packet: the powertrain is not
 -- built yet when protocols are initialised.
 local vehicleInfo
+-- The vehicle's wheels, doors and drivetrain parts, looked up on the first
+-- packet after the vehicle is spawned or reset (the door latches start open
+-- and latch again after every reset).
+local fittings
+-- How long each warning value has been on: { time, packets }.
+local steady = { esc = { 0, 0 }, tcs = { 0, 0 }, dse = { 0, 0 } }
+
+local function clearSteady()
+  for _, s in pairs(steady) do
+    s[1], s[2] = 0, 0
+  end
+end
 
 local function init()
   vehicleInfo = nil
+  fittings = nil
+  clearSteady()
 end
 
-local function reset() end
+local function reset()
+  fittings = nil
+  clearSteady()
+end
 local function getAddress()       return TARGET_HOST end
 local function getPort()          return TARGET_PORT end
 local function getMaxUpdateRate() return 60 end
@@ -135,15 +179,96 @@ local function findOilSystem()
   return engine ~= nil and type(engine.thermals) == "table"
 end
 
+local function findCombustionEngine()
+  for _, device in ipairs(powertrain.getDevicesByCategory("engine")) do
+    if device.type == "combustionEngine" then return true end
+  end
+  return false
+end
+
 local function lookupVehicleInfo()
   local okFuel, fuelType = pcall(findFuelType)
   local okName, name = pcall(findVehicleName)
   local okOil, oilSystem = pcall(findOilSystem)
+  local okEngine, combustion = pcall(findCombustionEngine)
   return {
     fuelType = okFuel and fuelType or "",
     name = okName and name or "",
     oilSystem = okOil and oilSystem == true,
+    combustion = okEngine and combustion == true,
   }
+end
+
+-- Every wheel and brake rotor, with the names of its damage flags built once:
+-- <name> (axle broken, the wheel is lost), brake<name> (brake failed: molten,
+-- or torn off with the wheel) and brakeOverHeat<name> (brake fading from heat:
+-- its remaining efficiency, 0 when fine). A tyre that has a pressure group
+-- holds air.
+local function findWheels(f)
+  local groups = v.data and v.data.pressureGroups
+  for _, wd in pairs(wheels.wheelRotators) do
+    if type(wd) == "table" and type(wd.name) == "string" then
+      f.wheels[#f.wheels + 1] = { wd = wd, lost = wd.name, brake = "brake" .. wd.name, overheat = "brakeOverHeat" .. wd.name }
+      if wd.pressureGroup ~= nil and groups ~= nil and groups[wd.pressureGroup] ~= nil then f.pressurised = true end
+    end
+  end
+end
+
+local function isCabinDoor(name)
+  local n = name:lower()
+  if not n:find("door", 1, true) then return false end
+  for _, word in ipairs(NOT_CABIN_DOORS) do
+    if n:find(word, 1, true) then return false end
+  end
+  return true
+end
+
+-- Door latches: the game's advancedCouplerControl controllers, one per latch
+-- group, each setting electrics <name>_notAttached to 1 while its latch is
+-- not closed (open, closing, or broken in a crash). A door only counts once
+-- it has latched since the lookup, so the latches closing just after a
+-- spawn or reset do not flash the lamp.
+local function findDoors(f)
+  for _, c in ipairs(controller.getControllersByType("advancedCouplerControl")) do
+    if type(c) == "table" and type(c.name) == "string" and isCabinDoor(c.name) then
+      f.doors[#f.doors + 1] = { key = c.name .. "_notAttached", latched = false }
+    end
+  end
+end
+
+local function feedsTorqueSplit(device)
+  for _, child in pairs(device.children or {}) do
+    if type(child) == "table" and (child.type == "differential" or child.type == "splitShaft") then return true end
+  end
+  return false
+end
+
+-- Part-time 4WD: a drive shaft the driver can disconnect that is not a wheel
+-- hub (the transfer case output to the front axle; locking hubs carry a
+-- wheel), connected in 4WD. Low range: a range box in front of a torque
+-- split (the transfer case); range boxes that feed a plain shaft are the
+-- gearbox's own range groups, as on trucks, and do not count.
+local function findDrivetrain(f)
+  for _, device in pairs(powertrain.getDevices()) do
+    if type(device) == "table" then
+      if device.type == "shaft" and device.connectedWheel == nil and not device.isPhysicallyDisconnected
+        and type(device.availableModes) == "table" and #device.availableModes > 1 then
+        f.shafts[#f.shafts + 1] = device
+      elseif device.type == "rangeBox" and feedsTorqueSplit(device) then
+        f.ranges[#f.ranges + 1] = device
+      end
+    end
+  end
+end
+
+local function lookupFittings()
+  local f = { wheels = {}, pressurised = false, doors = {}, shafts = {}, ranges = {} }
+  pcall(findWheels, f)
+  pcall(findDoors, f)
+  pcall(findDrivetrain, f)
+  -- Results of the damage flags, refreshed every packet.
+  f.brakeFault, f.engineFault = false, false
+  return f
 end
 
 -- The game's damage tracker; nil where it is missing.
@@ -161,6 +286,70 @@ end
 local function oilLevelLow(api)
   local ok, low = pcall(api.getDamage, "engine", "oilLevelCritical")
   return ok and low == true
+end
+
+-- The damage flags behind the brake and check engine lamps, into f.
+local function readDamage(api, f)
+  local get = api.getDamage
+  local brake = false
+  for i = 1, #f.wheels do
+    local w = f.wheels[i]
+    local overheat = get("wheels", w.overheat)
+    if get("wheels", w.brake) == true or (type(overheat) == "number" and overheat > 0) then brake = true end
+  end
+  f.brakeFault = brake
+  local engine = false
+  for i = 1, #ENGINE_FAULTS do
+    if get("engine", ENGINE_FAULTS[i]) == true then engine = true end
+  end
+  f.engineFault = engine
+end
+
+-- A door is open while its latch reports not attached; nil while no door can
+-- tell (none fitted, or none latched yet since the spawn or reset).
+local function doorOpen(f, ev)
+  local known, open = false, false
+  for i = 1, #f.doors do
+    local d = f.doors[i]
+    local state = ev[d.key]
+    if state == 0 or state == false then d.latched = true end
+    if d.latched then
+      known = true
+      if isOn(state) then open = true end
+    end
+  end
+  -- The city bus has no latches but reports its doors itself.
+  local bus = ev.dooropen
+  if bus ~= nil then
+    known = true
+    if isOn(bus) then open = true end
+  end
+  if not known then return nil end
+  return open
+end
+
+local function anyInMode(devices, mode)
+  for i = 1, #devices do
+    if devices[i].mode == mode then return true end
+  end
+  return false
+end
+
+local function anyPunctured(f)
+  for i = 1, #f.wheels do
+    if f.wheels[i].wd.isPunctured == true then return true end
+  end
+  return false
+end
+
+-- Whether a flashing warning value has stayed on long enough to be steady.
+local function isSteady(s, on, dt)
+  if on then
+    s[1], s[2] = s[1] + dt, s[2] + 1
+  else
+    s[1], s[2] = 0, 0
+  end
+  return s[1] >= STEADY_TIME and s[2] >= STEADY_PACKETS
 end
 
 -- Outside air temperature in C, or nil. The powertrain keeps the environment
@@ -183,9 +372,19 @@ local function gearName(gear, gearIndex)
   return tostring(math.floor(n))
 end
 
-local function fill(o)
+local lampsAvailable, lampsOn = 0, 0
+
+local function lamp(bitValue, hasIt, isLit)
+  if not hasIt then return end
+  lampsAvailable = bit.bor(lampsAvailable, bitValue)
+  if isLit then lampsOn = bit.bor(lampsOn, bitValue) end
+end
+
+local function fill(o, dt)
   local ev = electrics.values
   vehicleInfo = vehicleInfo or lookupVehicleInfo()
+  fittings = fittings or lookupFittings()
+  local f = fittings
 
   ffi.copy(o.magic, "GWEB", 4)
   o.version = VERSION
@@ -222,12 +421,7 @@ local function fill(o)
   o.ignition = ignition and math.max(0, math.min(3, math.floor(ignition))) or -1
   if running == nil then o.engineRunning = -1 else o.engineRunning = isOn(running) and 1 or 0 end
 
-  local available, on = 0, 0
-  local function lamp(bitValue, hasIt, isLit)
-    if not hasIt then return end
-    available = bit.bor(available, bitValue)
-    if isLit then on = bit.bor(on, bitValue) end
-  end
+  lampsAvailable, lampsOn = 0, 0
   local electric = vehicleInfo.fuelType == "electric"
   -- Real dashes light the charge (and oil pressure) lamp with the ignition
   -- on and the engine stopped; the game has no charging model.
@@ -255,8 +449,33 @@ local function fill(o)
   -- can report its oil level comes from the engine, not from the flag.
   local damage = damageApi()
   lamp(LAMP.oilLevel, vehicleInfo.oilSystem and damage ~= nil, damage ~= nil and oilLevelLow(damage))
-  o.lampsAvailable = available
-  o.lampsOn = on
+
+  -- Brake failure or fade and engine faults, from the damage tracker; the
+  -- dashboard adds them to the brake and check engine lamps. Both clear when
+  -- the vehicle is reset or repaired.
+  if damage ~= nil and not pcall(readDamage, damage, f) then
+    f.brakeFault, f.engineFault = false, false
+  end
+  lamp(LAMP.brakeFault, damage ~= nil and #f.wheels > 0, f.brakeFault)
+  lamp(LAMP.engineFault, damage ~= nil and vehicleInfo.combustion, f.engineFault)
+  local door = doorOpen(f, ev)
+  lamp(LAMP.doorAjar, door ~= nil, door)
+  -- The game's low tyre pressure value, set when a tyre has gone flat (and
+  -- kept until the vehicle is reset), or a tyre punctured and losing air.
+  lamp(LAMP.tyre, f.pressurised, isOn(ev.lowpressure) or anyPunctured(f))
+  lamp(LAMP.fourWd, #f.shafts > 0, anyInMode(f.shafts, "connected"))
+  lamp(LAMP.lowRange, #f.ranges > 0, anyInMode(f.ranges, "low"))
+  -- Stability control off or failed: the game's warning values held steadily
+  -- on (esc and tcs: the system or its traction control switched off, or the
+  -- older system disabled by a lost wheel; dseWarningPulse: the newer
+  -- system's sensors degraded or the system shut down). While they flash the
+  -- system is intervening, which the traction control lamp shows.
+  local escSteady = isSteady(steady.esc, isOn(ev.esc), dt)
+  local tcsSteady = isSteady(steady.tcs, isOn(ev.tcs), dt)
+  local dseSteady = isSteady(steady.dse, isOn(ev.dseWarningPulse), dt)
+  lamp(LAMP.escOff, isOn(ev.hasESC), escSteady or tcsSteady or dseSteady)
+  o.lampsAvailable = lampsAvailable
+  o.lampsOn = lampsOn
 
   copyString(o.fuelType, vehicleInfo.fuelType, FUEL_TYPE_SIZE)
   copyString(o.vehicle, vehicleInfo.name, VEHICLE_SIZE)
@@ -273,7 +492,7 @@ local function fillStruct(o, dtSim)
     -- the server drops it
     return
   end
-  local ok, err = pcall(fill, o)
+  local ok, err = pcall(fill, o, num(dtSim, 0))
   if not ok then
     ffi.fill(o, ffi.sizeof(o))
     if not loggedError then

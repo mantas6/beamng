@@ -20,6 +20,15 @@
  * @property {boolean|null} tc
  * @property {boolean|null} cruise     cruise control engaged (holding a set speed)
  * @property {boolean|null} oilLevel   engine oil level below the engine's minimum safe amount
+ * @property {boolean|null} doorAjar   a door is open (its latch is not closed)
+ * @property {boolean|null} brakeFault a brake has failed or is fading from heat (the dashboard
+ *                                     lights the brake lamp for it as for the parking brake)
+ * @property {boolean|null} engineFault engine damage an engine control unit would detect (the
+ *                                     dashboard lights check engine for it too)
+ * @property {boolean|null} tyre       a tyre is flat or losing air
+ * @property {boolean|null} fourWd     part-time four-wheel drive engaged
+ * @property {boolean|null} lowRange   the transfer case is in low range
+ * @property {boolean|null} escOff     stability control switched off or failed
  *
  * @typedef {object} Frame
  * The normalised frame sent to browsers. Contract version `v`.
@@ -61,6 +70,7 @@ export const SOURCES = Object.freeze(["mod", "outgauge", "demo"]);
 export const LAMP_KEYS = Object.freeze([
   "signalL", "signalR", "hazard", "lowBeam", "highBeam", "fog", "handbrake",
   "oil", "battery", "checkEngine", "lowFuel", "abs", "tc", "cruise", "oilLevel",
+  "doorAjar", "brakeFault", "engineFault", "tyre", "fourWd", "lowRange", "escOff",
 ]);
 
 /** @returns {Frame} */

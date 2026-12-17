@@ -101,11 +101,14 @@ describe("parseOutGauge", () => {
   it("never reports fields OutGauge does not carry", () => {
     const p = parseOutGauge(handBuilt());
     for (const key of ["maxRpm", "idleRpm", "odometer", "ignition", "fuelType", "vehicle", "ambientTemp"]) assert.ok(!(key in p), key);
-    for (const key of ["lowBeam", "fog", "hazard", "checkEngine", "lowFuel", "cruise", "oilLevel"]) assert.ok(!(key in p.lamps), key);
+    for (const key of ["lowBeam", "fog", "hazard", "checkEngine", "lowFuel", "cruise", "oilLevel", "doorAjar", "brakeFault", "engineFault", "tyre", "fourWd", "lowRange", "escOff"]) {
+      assert.ok(!(key in p.lamps), key);
+    }
     // Every bit set, including the unused pit limiter and spare bits: still no cruise or oil level lamp
     const all = parseOutGauge(encodeOutGauge({ dashLights: 0xffffffff, showLights: 0xffffffff }));
     assert.equal(normalise(all).lamps.cruise, null);
     assert.equal(normalise(all).lamps.oilLevel, null);
+    for (const key of ["doorAjar", "brakeFault", "engineFault", "tyre", "fourWd", "lowRange", "escOff"]) assert.equal(normalise(all).lamps[key], null, key);
     assert.equal(normalise(all).lamps.oil, true, "oil pressure, which OutGauge has");
   });
 

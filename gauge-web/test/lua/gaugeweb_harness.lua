@@ -33,6 +33,7 @@ local function setPowertrain(devices, env)
   powertrain = {
     currentEnvTemperatureCelsius = env,
     getDevice = function(name) return devices[name] end,
+    getDevices = function() return devices end,
     getDevicesByCategory = function(category)
       local out = {}
       for _, d in pairs(devices) do
@@ -52,6 +53,42 @@ local function setDamage(data)
     end,
   }
 end
+
+-- Drivetrain parts, keyed by name like the game's device list.
+local function part(type, extra)
+  local d = { type = type, deviceCategories = {} }
+  for k, x in pairs(extra or {}) do d[k] = x end
+  return d
+end
+
+-- The game's wheel list (indexed from 0) and the vehicle's pressure groups:
+-- `list` holds { name, pressureGroup }; a group named in `groups` exists.
+local function setWheels(list, groups)
+  local rotators = {}
+  for i, w in ipairs(list) do
+    rotators[i - 1] = { name = w[1], pressureGroup = w[2], isPunctured = false }
+  end
+  wheels = { wheelRotators = rotators }
+  v = v or {}
+  v.data = { pressureGroups = {} }
+  for _, g in ipairs(groups or {}) do v.data.pressureGroups[g] = {} end
+  return rotators
+end
+
+-- The game's latch controllers (advancedCouplerControl), by name.
+local function setLatches(names)
+  local list = {}
+  for _, name in ipairs(names) do list[#list + 1] = { name = name, typeName = "advancedCouplerControl" } end
+  controller = {
+    getControllersByType = function(typeName)
+      if typeName == "advancedCouplerControl" then return list end
+      return {}
+    end,
+  }
+end
+
+local FOUR_WHEELS = { { "FL", "tyre_FL" }, { "FR", "tyre_FR" }, { "RL", "tyre_RL" }, { "RR", "tyre_RR" } }
+local FOUR_GROUPS = { "tyre_FL", "tyre_FR", "tyre_RL", "tyre_RR" }
 
 local M = dofile(modulePath)
 
@@ -131,6 +168,7 @@ scenarios[#scenarios + 1] = { "noDamageTracker", function()
   setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline", thermals = {} }) })
   damageTracker = nil
   v = {}
+  setWheels(FOUR_WHEELS, FOUR_GROUPS)
   electrics = { values = { watertemp = 80 } }
 end }
 
@@ -138,7 +176,33 @@ scenarios[#scenarios + 1] = { "damageTrackerError", function()
   setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline", thermals = {} }) })
   damageTracker = { getDamage = function() error("boom") end }
   v = {}
+  setWheels(FOUR_WHEELS, FOUR_GROUPS)
   electrics = { values = { watertemp = 80 } }
+end }
+
+-- A car with none of the new features: wheels without air, no latches, a
+-- plain two-wheel-drive drivetrain and no stability control.
+scenarios[#scenarios + 1] = { "plain", function()
+  setPowertrain({
+    mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline", thermals = {} }),
+    gearbox = part("manualGearbox"),
+    driveshaft = part("shaft", { availableModes = { "connected" }, mode = "connected" }),
+    differential_R = part("differential", { mode = "open" }),
+  })
+  setDamage({ engine = { oilpanLeak = true, rodBearingsDamaged = true, exhaustBroken = true, engineDisabled = true } })
+  v = {}
+  setWheels({ { "FL" }, { "FR" }, { "RL" }, { "RR" } })
+  setLatches({ "hood_coupler", "trunk_coupler" })
+  electrics = { values = { watertemp = 80, hood_coupler_notAttached = 0, trunk_coupler_notAttached = 1 } }
+end }
+
+-- Faults read from the damage tracker and the tyres, all at once.
+scenarios[#scenarios + 1] = { "faults", function()
+  setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline", thermals = {} }) })
+  setDamage({ wheels = { brakeOverHeatRR = 0.71 }, engine = { headGasketDamaged = true } })
+  v = {}
+  setWheels(FOUR_WHEELS, FOUR_GROUPS)
+  electrics = { values = { watertemp = 80, lowpressure = 1 } }
 end }
 
 scenarios[#scenarios + 1] = { "uninitialised", function()
@@ -155,12 +219,215 @@ scenarios[#scenarios + 1] = { "broken", function()
   }) }
 end }
 
+local function clearVehicle()
+  wheels, controller, v, obj = nil, nil, nil, nil
+end
+
 for _, s in ipairs(scenarios) do
+  clearVehicle()
   s[2]()
   M.init()
   ffi.fill(packet, size) -- as the game's loader does before every fill
   M.fillStruct(packet, 1 / 60)
   print(s[1] .. " " .. hex(packet))
+end
+
+-- Several packets in a row from one vehicle: `step(name)` sends one more
+-- packet (dt seconds of game time after the last) and prints it as <name>
+-- (nil: not printed).
+local function step(name, dt)
+  ffi.fill(packet, size)
+  M.fillStruct(packet, dt or 1 / 60)
+  if name then print(name .. " " .. hex(packet)) end
+end
+
+local function steps(n, dt) for _ = 1, n do step(nil, dt) end end
+
+local sequences = {}
+
+-- Door latch names from different vehicles: car doors, two-door cars, van
+-- sliding doors, an armoured truck's latch and lock bolts, and latches that
+-- are not cabin doors (hood, boot, tailgate, cargo and barn doors).
+sequences[#sequences + 1] = function()
+  setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline", thermals = {} }) })
+  setDamage({})
+  v = {}
+  local doors = { "door_FL_coupler", "door_RR_coupler", "door_L_coupler", "sidedoor_F_coupler", "sidedoor_coupler", "doorFLLatchCoupler" }
+  local others = { "doorFLLockCoupler", "hood_coupler", "trunk_coupler", "tailgate_coupler", "rearDoorCoupler", "barndoor_R_coupler", "cargoDoorL_coupler", "sleeperDoorL_coupler" }
+  local names = {}
+  for _, n in ipairs(doors) do names[#names + 1] = n end
+  for _, n in ipairs(others) do names[#names + 1] = n end
+  setLatches(names)
+  local ev = { watertemp = 80 }
+  electrics = { values = ev }
+  local function set(list, value) for _, n in ipairs(list) do ev[n .. "_notAttached"] = value end end
+  set(names, 1) -- as spawned: every latch open, about to close
+  M.init()
+  step("doorsSpawn")
+  ev.door_FL_coupler_notAttached = 0 -- one door latched, the others still closing
+  step("doorsOneLatched")
+  set(doors, 0)
+  ev.doorFLLatchCoupler_notAttached = false -- a boolean before electrics converts it
+  step("doorsClosed") -- the other latches stay open: not doors
+  ev.sidedoor_F_coupler_notAttached = 1
+  step("doorsSlidingOpen")
+  ev.sidedoor_F_coupler_notAttached = 0
+  ev.doorFLLatchCoupler_notAttached = true
+  step("doorsArmouredOpen")
+  ev.doorFLLatchCoupler_notAttached = 0
+  ev.door_L_coupler_notAttached = 1
+  step("doorsTwoDoorOpen")
+  M.reset()
+  set(names, 1) -- reset: all open again, closing
+  step("doorsReset")
+  set(doors, 0)
+  step("doorsResetClosed")
+end
+
+-- The city bus reports its doors itself.
+sequences[#sequences + 1] = function()
+  setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "diesel", thermals = {} }) })
+  setDamage({})
+  v = {}
+  local ev = { watertemp = 80, dooropen = 0 }
+  electrics = { values = ev }
+  M.init()
+  step("busClosed")
+  ev.dooropen = 1
+  step("busOpen")
+end
+
+-- Part-time four-wheel drive (transfer case with a front output shaft and a
+-- range box, locking front hubs), then a truck whose range box is part of the
+-- gearbox, then full-time all-wheel drive.
+sequences[#sequences + 1] = function()
+  local modes = { "connected", "disconnected" }
+  local transfercase = part("splitShaft", { mode = "lowSpeed" })
+  local rangebox = part("rangeBox", { mode = "high", children = { transfercase } })
+  local front = part("shaft", { availableModes = modes, mode = "disconnected" })
+  setPowertrain({
+    mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline", thermals = {} }),
+    gearbox = part("manualGearbox", { children = { rangebox } }),
+    rangebox = rangebox,
+    transfercase = transfercase,
+    transfercase_F = front,
+    wheelaxleFL = part("shaft", { availableModes = modes, mode = "connected", connectedWheel = "FL" }),
+    wheelaxleFR = part("shaft", { availableModes = modes, mode = "connected", connectedWheel = "FR" }),
+    brokenshaft = part("shaft", { availableModes = modes, mode = "connected", isPhysicallyDisconnected = true }),
+  })
+  setDamage({})
+  v = {}
+  electrics = { values = { watertemp = 80 } }
+  M.init()
+  step("pickup2H")
+  front.mode = "connected"
+  step("pickup4H")
+  rangebox.mode = "low"
+  step("pickup4L")
+  front.mode = "disconnected" -- the shaft broke: the game disconnects it
+  step("pickupShaftBroken")
+
+  local driveshaft = part("shaft", { availableModes = { "connected" }, mode = "connected" })
+  setPowertrain({
+    mainEngine = device("combustionEngine", { requiredEnergyType = "diesel", thermals = {} }),
+    rangebox = part("rangeBox", { mode = "low", children = { driveshaft } }),
+    driveshaft = driveshaft,
+    differential_R = part("differential"),
+  })
+  M.init()
+  step("truckRange")
+
+  setPowertrain({
+    mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline", thermals = {} }),
+    differential_C = part("differential", { mode = "open" }),
+    driveshaft_F = part("shaft", { availableModes = { "connected" }, mode = "connected" }),
+  })
+  M.init()
+  step("allWheelDrive")
+end
+
+-- The older stability control: esc flashes (0.15 s on, 0.15 s off) while it
+-- intervenes and stays on while switched off or failed; traction control can
+-- flash in turn with it.
+sequences[#sequences + 1] = function()
+  setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline", thermals = {} }) })
+  setDamage({})
+  v = {}
+  local ev = { watertemp = 80, hasESC = 1, esc = 0, tcs = 0 }
+  electrics = { values = ev }
+  M.init()
+  for i = 1, 72 do
+    ev.esc = (math.floor((i - 1) / 9) % 2 == 0) and 1 or 0
+    step(i == 72 and "escFlashing" or nil)
+  end
+  for i = 1, 72 do
+    local first = math.floor((i - 1) / 9) % 2 == 0
+    ev.esc, ev.tcs = first and 1 or 0, first and 0 or 1
+    step(i == 72 and "escTakingTurns" or nil)
+  end
+  ev.esc, ev.tcs = 1, 0
+  steps(11)
+  step("escOnBriefly") -- 0.2 s
+  steps(18)
+  step("escOff") -- 0.5 s
+  ev.esc = 0
+  step("escBackOn")
+  ev.tcs = 1
+  steps(2, 0.25)
+  step("tcsOffSlowPackets")
+  ev.tcs = 0
+  ev.esc = 1
+  steps(1, 0.5)
+  step("escTwoSlowPackets") -- 1 s, but only two packets
+  M.reset()
+  step("escAfterReset")
+end
+
+-- The newer stability control (dseWarningPulse): flashing while it acts,
+-- steady while degraded by damage or offline.
+sequences[#sequences + 1] = function()
+  setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline", thermals = {} }) })
+  setDamage({})
+  v = {}
+  local ev = { watertemp = 80, hasESC = 1, esc = 0, tcs = 0, dseWarningPulse = 0 }
+  electrics = { values = ev }
+  M.init()
+  for i = 1, 72 do
+    local on = (math.floor((i - 1) / 9) % 2 == 0) and 1 or 0
+    ev.esc, ev.dseWarningPulse = on, on
+    step(i == 72 and "dseActing" or nil)
+  end
+  ev.esc, ev.dseWarningPulse = 0, 1
+  steps(29)
+  step("dseDegraded")
+end
+
+-- Brakes and the engine failing, and tyres losing air, packet by packet.
+sequences[#sequences + 1] = function()
+  setPowertrain({ mainEngine = device("combustionEngine", { requiredEnergyType = "gasoline", thermals = {} }) })
+  local flags = { wheels = {}, engine = {} }
+  setDamage(flags)
+  v = {}
+  local rotators = setWheels({ { "FL", "tyre_FL" }, { "FR", "tyre_FR" }, { "RL", "tyre_RL" }, { "RR", "tyre_RR" }, { "R1" } }, FOUR_GROUPS)
+  local ev = { watertemp = 80 }
+  electrics = { values = ev }
+  M.init()
+  step("healthy")
+  flags.wheels.brakeOverHeatFL = 0 -- fine
+  flags.engine.oilpanLeak = true -- leaking: not for the check engine lamp
+  step("leaking")
+  flags.wheels.brakeFR = true -- molten
+  flags.engine.pistonRingsDamaged = true
+  step("brakeMolten")
+  flags.wheels.brakeFR = false
+  flags.engine.pistonRingsDamaged = false
+  rotators[2].isPunctured = true -- a spike strip: losing air
+  step("punctured")
+end
+
+for _, run in ipairs(sequences) do
+  clearVehicle()
+  run()
 end
 
 for _, line in ipairs(logged) do print("log " .. line) end

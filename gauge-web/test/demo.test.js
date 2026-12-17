@@ -6,6 +6,8 @@ import { BULB_CHECK_MS, initialLampMemory, resolveLamps } from "../public/js/das
 import carina from "../public/js/dash/styles/carina/index.js";
 
 const DT = 1 / 60;
+/** Lamps the demo cars have but never light: no faults, doors shut, no skids. */
+const FAULTLESS = ["abs", "tc", "oilLevel", "doorAjar", "brakeFault", "engineFault", "tyre", "escOff"];
 
 /** Run the model for `seconds` and return every frame. */
 function run(seconds) {
@@ -35,7 +37,10 @@ describe("demo model", () => {
       assert.ok(f.waterTemp >= f.ambientTemp - 0.1 && f.waterTemp <= 95);
       assert.ok(f.ambientTemp >= 12 && f.ambientTemp <= 18);
       assert.ok(f.throttle >= 0 && f.throttle <= 1 && f.brake >= 0 && f.brake <= 1);
-      for (const value of Object.values(f.lamps)) assert.equal(typeof value, "boolean");
+      // The demo saloons have no four-wheel drive: unknown, like a real two-wheel-drive car from the mod.
+      for (const [key, value] of Object.entries(f.lamps)) assert.equal(typeof value, ["fourWd", "lowRange"].includes(key) ? "object" : "boolean", key);
+      assert.equal(f.lamps.fourWd, null);
+      assert.equal(f.lamps.lowRange, null);
     }
   });
 
@@ -82,12 +87,12 @@ describe("demo model", () => {
       assert.equal(f.lamps.battery, ignOnEngineOff);
       assert.equal(f.lamps.checkEngine, ignOnEngineOff);
       // Fitted, and nothing on the drive calls for them: no faked start-up lighting (the dashboard has the bulb check)
-      for (const key of ["abs", "tc", "oilLevel"]) assert.equal(f.lamps[key], false, key);
+      for (const key of FAULTLESS) assert.equal(f.lamps[key], false, key);
       if (f.ignition < 2) assert.equal(f.lamps.handbrake, false);
       if (f.lamps.highBeam) assert.ok(f.lamps.lowBeam);
     }
     const seen = (key) => frames.some((f) => f.lamps[key]);
-    for (const key of Object.keys(frames[0].lamps)) if (!["abs", "tc", "oilLevel"].includes(key)) assert.ok(seen(key), `${key} never lit`);
+    for (const key of Object.keys(frames[0].lamps)) if (![...FAULTLESS, "fourWd", "lowRange"].includes(key)) assert.ok(seen(key), `${key} never lit`);
     assert.ok(loop1.some((f) => f.lamps.lowFuel), "diesel shows low fuel");
   });
 

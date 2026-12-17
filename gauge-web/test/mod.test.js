@@ -90,8 +90,18 @@ const EXPECTED = {
     tc: null,
     cruise: null,
     oilLevel: null,
+    doorAjar: null,
+    brakeFault: null,
+    engineFault: null,
+    tyre: null,
+    fourWd: null,
+    lowRange: null,
+    escOff: null,
   },
 };
+
+/** The lamps added after the low oil level lamp, bits 15 to 21. */
+const NEW_LAMPS = ["doorAjar", "brakeFault", "engineFault", "tyre", "fourWd", "lowRange", "escOff"];
 
 describe("parseModPacket", () => {
   it("maps every field from the documented byte offsets", () => {
@@ -163,10 +173,38 @@ describe("parseModPacket", () => {
     assert.equal(normalise(parseModPacket(previous)).lamps.cruise, true);
   });
 
+  it("reads the door, fault, tyre, drivetrain and stability lamps from bits 15 to 21 in the same version 2 packet", () => {
+    assert.deepEqual(NEW_LAMPS.map((id) => Math.log2(MOD_LAMP[id])), [15, 16, 17, 18, 19, 20, 21]);
+    for (const id of NEW_LAMPS) {
+      const b = handBuilt();
+      b.writeUInt32LE(b.readUInt32LE(64) | MOD_LAMP[id], 64);
+      assert.deepEqual(parseModPacket(b), { ...EXPECTED, lamps: { ...EXPECTED.lamps, [id]: false } }, id);
+      b.writeUInt32LE(b.readUInt32LE(68) | MOD_LAMP[id], 68);
+      assert.deepEqual(parseModPacket(b), { ...EXPECTED, lamps: { ...EXPECTED.lamps, [id]: true } }, id);
+      assert.equal(b.length, MOD_SIZE);
+      assert.equal(b.readUInt32LE(4), 2);
+    }
+  });
+
+  it("leaves the new lamps unknown, so dark, for a mod sent before they existed", () => {
+    // The previous mod sets bits 0 to 14 and never 15 to 21.
+    const previous = handBuilt();
+    previous.writeUInt32LE(0x7fff, 64);
+    previous.writeUInt32LE(previous.readUInt32LE(68) | MOD_LAMP.cruise | MOD_LAMP.oilLevel, 68);
+    for (const b of [handBuilt(1), handBuilt(), previous]) {
+      const frame = normalise(parseModPacket(b));
+      for (const id of NEW_LAMPS) assert.equal(frame.lamps[id], null, id);
+      assert.equal(frame.lamps.handbrake, true);
+    }
+    const frame = normalise(parseModPacket(previous));
+    assert.equal(frame.lamps.oilLevel, true);
+    assert.equal(frame.lamps.checkEngine, false);
+  });
+
   it("ignores lamp bits it does not know", () => {
     const b = handBuilt();
-    b.writeUInt32LE((0xffff8000 | b.readUInt32LE(64)) >>> 0, 64);
-    b.writeUInt32LE((0xffff8000 | b.readUInt32LE(68)) >>> 0, 68);
+    b.writeUInt32LE((0xffc00000 | b.readUInt32LE(64)) >>> 0, 64);
+    b.writeUInt32LE((0xffc00000 | b.readUInt32LE(68)) >>> 0, 68);
     assert.deepEqual(Object.keys(parseModPacket(b).lamps), Object.keys(MOD_LAMP));
     assert.deepEqual(parseModPacket(b), EXPECTED);
   });
@@ -297,7 +335,7 @@ describe("Lua protocol module (LuaJIT cross-check)", () => {
 
   it("petrol car", { skip }, () => {
     const p = parseModPacket(packet("petrol"));
-    assert.deepEqual(p, { ...EXPECTED, boost: p.boost, lamps: { ...EXPECTED.lamps, handbrake: false, cruise: true, oilLevel: false } });
+    assert.deepEqual(p, { ...EXPECTED, boost: p.boost, lamps: { ...EXPECTED.lamps, handbrake: false, cruise: true, oilLevel: false, engineFault: false } });
     assert.equal(p.ambientTemp, 14.5, "from the powertrain, in C");
     assert.ok(Math.abs(p.boost - 1) < 1e-6, "14.5038 psi is 1 bar");
   });
@@ -316,6 +354,7 @@ describe("Lua protocol module (LuaJIT cross-check)", () => {
       signalL: false, signalR: false, hazard: true, lowBeam: false, highBeam: true, fog: true,
       handbrake: true, oil: true, battery: true, checkEngine: true, lowFuel: true,
       abs: null, tc: true, cruise: false, oilLevel: true,
+      doorAjar: null, brakeFault: null, engineFault: false, tyre: null, fourWd: null, lowRange: null, escOff: false,
     });
   });
 
@@ -354,12 +393,84 @@ describe("Lua protocol module (LuaJIT cross-check)", () => {
   it("an engine without a working damage tracker leaves the oil level unknown or off, nothing else", { skip }, () => {
     const missing = parseModPacket(packet("noDamageTracker"));
     assert.equal(missing.lamps.oilLevel, null);
+    assert.equal(missing.lamps.brakeFault, null);
+    assert.equal(missing.lamps.engineFault, null);
     const failing = parseModPacket(packet("damageTrackerError"));
     assert.equal(failing.lamps.oilLevel, false);
+    assert.equal(failing.lamps.brakeFault, false);
+    assert.equal(failing.lamps.engineFault, false);
     for (const p of [missing, failing]) {
       assert.equal(p.fuelType, "gasoline");
       assert.equal(p.lamps.cruise, false);
+      assert.equal(p.lamps.tyre, false, "the tyres do not need the damage tracker");
     }
+  });
+
+  /** The lamps added after the low oil level lamp, from a harness packet. */
+  const newLamps = (name) => Object.fromEntries(NEW_LAMPS.map((id) => [id, parseModPacket(packet(name)).lamps[id]]));
+  const none = Object.fromEntries(NEW_LAMPS.map((id) => [id, null]));
+
+  it("a car without doors, air in its tyres, four-wheel drive or stability control leaves those lamps unknown", { skip }, () => {
+    for (const name of ["petrol", "electric", "missing"]) {
+      const { engineFault, ...rest } = newLamps(name);
+      const { engineFault: _, ...unknown } = none;
+      assert.deepEqual(rest, unknown, name);
+    }
+    // Only fatal or mechanical engine damage, the hood and boot latches, plain two-wheel drive.
+    assert.deepEqual(newLamps("plain"), { ...none, brakeFault: false, engineFault: false });
+    assert.equal(parseModPacket(packet("plain")).lamps.checkEngine, null);
+  });
+
+  it("brake fade, a damaged head gasket and a flat tyre light their lamps", { skip }, () => {
+    assert.deepEqual(newLamps("faults"), { ...none, brakeFault: true, engineFault: true, tyre: true });
+    assert.deepEqual(newLamps("healthy"), { ...none, brakeFault: false, engineFault: false, tyre: false });
+    assert.deepEqual(newLamps("leaking"), newLamps("healthy"), "a leak and a brake at full strength are no faults");
+    assert.deepEqual(newLamps("brakeMolten"), { ...none, brakeFault: true, engineFault: true, tyre: false });
+    assert.deepEqual(newLamps("punctured"), { ...none, brakeFault: false, engineFault: false, tyre: true });
+  });
+
+  it("door latches: only cabin doors, and only once latched since the spawn or reset", { skip }, () => {
+    const door = (name) => parseModPacket(packet(name)).lamps.doorAjar;
+    assert.equal(door("doorsSpawn"), null, "every latch still closing after the spawn");
+    assert.equal(door("doorsOneLatched"), false, "doors still closing do not count");
+    assert.equal(door("doorsClosed"), false, "hood, boot, tailgate, cargo doors and lock bolts left open");
+    assert.equal(door("doorsSlidingOpen"), true);
+    assert.equal(door("doorsArmouredOpen"), true);
+    assert.equal(door("doorsTwoDoorOpen"), true);
+    assert.equal(door("doorsReset"), null);
+    assert.equal(door("doorsResetClosed"), false);
+    assert.equal(door("busClosed"), false, "the city bus reports its doors itself");
+    assert.equal(door("busOpen"), true);
+  });
+
+  it("part-time four-wheel drive and low range from the transfer case", { skip }, () => {
+    const drive = (name) => {
+      const { fourWd, lowRange } = parseModPacket(packet(name)).lamps;
+      return { fourWd, lowRange };
+    };
+    assert.deepEqual(drive("pickup2H"), { fourWd: false, lowRange: false });
+    assert.deepEqual(drive("pickup4H"), { fourWd: true, lowRange: false });
+    assert.deepEqual(drive("pickup4L"), { fourWd: true, lowRange: true });
+    assert.deepEqual(drive("pickupShaftBroken"), { fourWd: false, lowRange: true });
+    assert.deepEqual(drive("truckRange"), { fourWd: null, lowRange: null }, "a gearbox range group is no low range");
+    assert.deepEqual(drive("allWheelDrive"), { fourWd: null, lowRange: null }, "full-time all-wheel drive");
+  });
+
+  it("stability control off: the warning values held steady, not flashing", { skip }, () => {
+    const lamps = (name) => {
+      const { tc, escOff } = parseModPacket(packet(name)).lamps;
+      return { tc, escOff };
+    };
+    assert.deepEqual(lamps("escFlashing"), { tc: false, escOff: false });
+    assert.deepEqual(lamps("escTakingTurns"), { tc: true, escOff: false }, "esc and tcs flashing in turn");
+    assert.deepEqual(lamps("escOnBriefly"), { tc: true, escOff: false });
+    assert.deepEqual(lamps("escOff"), { tc: true, escOff: true });
+    assert.deepEqual(lamps("escBackOn"), { tc: false, escOff: false });
+    assert.deepEqual(lamps("tcsOffSlowPackets"), { tc: true, escOff: true });
+    assert.deepEqual(lamps("escTwoSlowPackets"), { tc: true, escOff: false }, "needs three packets");
+    assert.deepEqual(lamps("escAfterReset"), { tc: true, escOff: false }, "a reset starts over");
+    assert.deepEqual(lamps("dseActing"), { tc: false, escOff: false });
+    assert.deepEqual(lamps("dseDegraded"), { tc: false, escOff: true }, "the newer system degraded");
   });
 
   it("uninitialised vehicle and errors give a zeroed packet the server drops", { skip }, () => {
