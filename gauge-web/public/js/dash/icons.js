@@ -52,6 +52,33 @@ function drum(g) {
 }
 
 /**
+ * Car seen from behind with two skid marks under it, the traction control pictogram: the car high
+ * in the box, so the marks below it can be large enough to read. Scaled by `k` and moved down by
+ * `dy`; its strokes keep the common lamp weight at any scale.
+ * @param {Element} g @param {number} [k] @param {number} [dy]
+ */
+function skidCar(g, k = 1, dy = 0) {
+  const car = k === 1 && dy === 0 ? g : svgEl("g", { transform: `translate(0 ${dy}) scale(${k})` }, g);
+  svgEl("path", {
+    d: "M-32,-18L-26,-35Q-24,-41 -17,-41H17Q24,-41 26,-35L32,-18H36V0H-36V-18Z M-18,-34H18L22,-21H-22Z",
+    "fill-rule": "evenodd", ...solid,
+  }, car);
+  svgEl("path", { d: "M-32,0H-19V8H-32ZM19,0H32V8H19Z", ...solid }, car);
+  svgEl("path", { d: "M-25,17C-37,25 -13,33 -25,43M25,17C13,25 37,33 25,43", ...boldRound(k) }, car);
+}
+
+/** Tread of the tyre pressure lamp: a solid band with notches cut into its lower edge, x from -w to w. */
+function treadBand(w = 33, top = 21, bottom = 38, notch = 5, notches = 4) {
+  const tooth = (2 * w - notches * notch) / (notches + 1);
+  let d = `M${-w},${top}H${w}V${bottom}`;
+  for (let i = notches; i >= 1; i--) {
+    const right = -w + i * tooth + (i - 1) * notch + notch;
+    d += `H${right}V${bottom - notch}H${right - notch}V${bottom}`;
+  }
+  return `${d}H${-w}Z`;
+}
+
+/**
  * Bold lettering for the lettered lamps, thickened by a thin outline in its own colour so the
  * letters carry the weight of the pictograms' strokes.
  * @param {Element} g @param {string} text @param {number} size @param {string} spacing
@@ -135,13 +162,32 @@ export const ICONS = {
   },
   // Vehicle with skid marks: traction / stability control
   skid(g) {
-    // Car seen from behind, high in the box, so the two skid marks below it can be large enough to read
-    svgEl("path", {
-      d: "M-32,-18L-26,-35Q-24,-41 -17,-41H17Q24,-41 26,-35L32,-18H36V0H-36V-18Z M-18,-34H18L22,-21H-22Z",
-      "fill-rule": "evenodd", ...solid,
-    }, g);
-    svgEl("path", { d: "M-32,0H-19V8H-32ZM19,0H32V8H19Z", ...solid }, g);
-    svgEl("path", { d: "M-25,17C-37,25 -13,33 -25,43M25,17C13,25 37,33 25,43", ...boldRound() }, g);
+    skidCar(g);
+  },
+  // Stability control switched off or failed: the same car and marks, smaller, over the word OFF
+  skidOff(g) {
+    skidCar(g, 0.72, -13);
+    legend(svgEl("g", { transform: "translate(0 34)" }, g), "OFF", 24, "0.02em");
+  },
+  // Door open: the car seen from above, nose up, with both front doors swung open
+  door(g) {
+    svgEl("rect", { x: -17, y: -43, width: 34, height: 86, rx: 11, ...bold(), "stroke-linejoin": "round" }, g);
+    svgEl("path", { d: "M-17,-15H17M-17,23H17", ...bold() }, g);
+    svgEl("path", { d: "M-17,-11L-42,7M17,-11L42,7", ...bold() }, g);
+  },
+  // Low tyre pressure: a tyre in section, open at the rim, with its tread at the bottom and an exclamation mark inside
+  tyre(g) {
+    svgEl("path", { d: "M-24,-37C-27,-26 -40,-14 -40,3C-40,16 -33,23 -22,23H22C33,23 40,16 40,3C40,-14 27,-26 24,-37", ...boldRound() }, g);
+    svgEl("path", { d: treadBand(), ...solid }, g);
+    svgEl("path", { d: "M-5.5,-28H5.5L3.8,-2H-3.8Z", ...solid }, g);
+    svgEl("circle", { cy: 8, r: 5.3, ...solid }, g);
+  },
+  // Four-wheel drive engaged and low range: lettered legends in the lettering of the CRUISE lamp
+  fourWd(g) {
+    legend(g, "4WD", 36, "-0.02em");
+  },
+  lowRange(g) {
+    legend(g, "LOW", 36, "-0.02em");
   },
   // Coolant temperature: thermometer standing in waves
   temp(g) {

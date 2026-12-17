@@ -8,7 +8,7 @@ import carina from "../public/js/dash/styles/carina/index.js";
 
 const RAW = [
   "signalL", "signalR", "hazard", "lowBeam", "highBeam", "fog", "handbrake", "oil", "battery", "checkEngine", "lowFuel", "abs", "tc", "cruise",
-  "oilLevel",
+  "oilLevel", "doorAjar", "brakeFault", "engineFault", "tyre", "fourWd", "lowRange", "escOff",
 ];
 const allBits = (value) => Object.fromEntries(RAW.map((k) => [k, value]));
 
@@ -92,6 +92,32 @@ describe("lamp states", () => {
     for (const ignition of [0, 1]) assert.equal(lit(frame({ ignition, engineRunning: false, lamps: { oilLevel: true } })).oilLevel, false);
     for (const ignition of [2, 3, null]) assert.equal(lit(frame({ ignition, lamps: { oilLevel: true } })).oilLevel, true);
     assert.equal(lit(frame({ engineRunning: false, rpm: 0, lamps: { oilLevel: true } })).oilLevel, true, "engine stopped, ignition on");
+  });
+
+  it("lights the door, tyre, 4WD, LOW and ESC OFF lamps from their own bits, on the ignition circuit", () => {
+    for (const id of ["doorAjar", "tyre", "fourWd", "lowRange", "escOff"]) {
+      assert.deepEqual(litIds(lit(frame({ lamps: { [id]: true } }))), [id]);
+      assert.deepEqual(litIds(lit(frame({ lamps: { [id]: null } }))), [], `${id}: older mod or OutGauge: dark`);
+      const noBit = frame();
+      delete noBit.lamps[id];
+      assert.deepEqual(litIds(lit(noBit)), [], `${id}: frame without the key: dark`);
+      for (const ignition of [0, 1]) assert.equal(lit(frame({ ignition, engineRunning: false, lamps: { [id]: true } }))[id], false, id);
+      for (const ignition of [2, 3, null]) assert.equal(lit(frame({ ignition, lamps: { [id]: true } }))[id], true, id);
+    }
+  });
+
+  it("lights the brake lamp for a brake fault and check engine for an engine fault too", () => {
+    assert.deepEqual(litIds(lit(frame({ lamps: { brakeFault: true } }))), ["handbrake"]);
+    assert.deepEqual(litIds(lit(frame({ lamps: { engineFault: true } }))), ["checkEngine"]);
+    assert.deepEqual(litIds(lit(frame({ lamps: { handbrake: true, brakeFault: false } }))), ["handbrake"]);
+    assert.deepEqual(litIds(lit(frame({ lamps: { checkEngine: true, engineFault: null } }))), ["checkEngine"]);
+    assert.deepEqual(litIds(lit(frame({ lamps: { handbrake: true, brakeFault: true, checkEngine: true, engineFault: true } }))).sort(), ["checkEngine", "handbrake"]);
+    assert.deepEqual(litIds(lit(frame({ lamps: { brakeFault: null, engineFault: null } }))), []);
+    assert.equal("brakeFault" in lit(frame()), false, "raw fields, not lamps of their own");
+    for (const ignition of [0, 1]) {
+      assert.deepEqual(litIds(lit(frame({ ignition, engineRunning: false, lamps: { brakeFault: true, engineFault: true } }))), [], `ignition ${ignition}`);
+    }
+    assert.deepEqual(litIds(lit(frame({ ignition: null, lamps: { brakeFault: true } }))), ["handbrake"]);
   });
 
   it("follows blinking signal bits (hazards blink both)", () => {

@@ -6,7 +6,7 @@ import { STAGE } from "../../stage.js";
  * large as the stage height allows; everything else lives in the reserved
  * slots between and around them.
  *
- *   +-topLeft--(row)[strip](leg)(sigL)(temp)(sigR)(leg)[strip](row)--topRight-+
+ *   +-topLeft-(row)(in)[st](leg)(sigL)(temp)(sigR)(leg)[st](in)(row)-topRight-+
  *   |            ____                                    ____                 |
  *   |          /      \                                /      \               |
  *   |         |  tach  |                              |  speedo |             |
@@ -64,6 +64,11 @@ export const SLOTS = Object.freeze({
     left: Object.freeze({ cx: 256, cy: 48, r: LAMP_R }),
     right: Object.freeze({ cx: STAGE.width - 256, cy: 48, r: LAMP_R }),
   }),
+  /** And one more on each side, another cell spacing further in along the top edge. */
+  topRowInner: Object.freeze({
+    left: Object.freeze({ cx: 342, cy: 48, r: LAMP_R }),
+    right: Object.freeze({ cx: STAGE.width - 342, cy: 48, r: LAMP_R }),
+  }),
   /** Warning-lamp cells in the four corners, listed from the side edge to the top/bottom edge. */
   lamps: Object.freeze({
     topLeft: corner(1, 1),
@@ -73,11 +78,11 @@ export const SLOTS = Object.freeze({
   }),
   /**
    * Narrow strips along the top and bottom edges, between the corner lamps and the centre (the
-   * top ones lie between the top-row lamp cells and the legend cells).
+   * top ones lie between the inner top-row lamp cells and the legend cells).
    */
   strips: Object.freeze({
-    topLeft: Object.freeze({ x: 300, y: 10, w: 188, h: 58 }),
-    topRight: Object.freeze({ x: 1112, y: 10, w: 188, h: 58 }),
+    topLeft: Object.freeze({ x: 386, y: 10, w: 102, h: 58 }),
+    topRight: Object.freeze({ x: 1112, y: 10, w: 102, h: 58 }),
     bottomLeft: Object.freeze({ x: 216, y: 932, w: 376, h: 58 }),
     bottomRight: Object.freeze({ x: 1008, y: 932, w: 376, h: 58 }),
   }),
@@ -94,7 +99,7 @@ export const LAYOUT = Object.freeze({
   outlines: Object.freeze({
     circles: [
       DIALS.tach, DIALS.speedo, SLOTS.temp, SLOTS.fuel, ...Object.values(SLOTS.signals), ...Object.values(SLOTS.legends),
-      ...Object.values(SLOTS.topRow), ...Object.values(SLOTS.lamps).flat(),
+      ...Object.values(SLOTS.topRow), ...Object.values(SLOTS.topRowInner), ...Object.values(SLOTS.lamps).flat(),
     ],
     rects: Object.values(SLOTS.strips),
   }),

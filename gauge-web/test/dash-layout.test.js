@@ -9,7 +9,7 @@ import { DEFAULT_STYLE } from "../public/js/dash/styles/list.js";
 
 const circles = [
   SLOTS.temp, SLOTS.fuel, ...Object.values(SLOTS.signals), ...Object.values(SLOTS.legends), ...Object.values(SLOTS.topRow),
-  ...Object.values(SLOTS.lamps).flat(),
+  ...Object.values(SLOTS.topRowInner), ...Object.values(SLOTS.lamps).flat(),
 ];
 const rects = Object.values(SLOTS.strips);
 
@@ -107,7 +107,30 @@ describe("Carina layout", () => {
     const step = Math.hypot(top.cx - middle.cx, top.cy - middle.cy);
     assert.ok(Math.abs(checkEngine.cx - place.cx - step) < 1, "one cell spacing further in");
     assert.ok(place.cx > SLOTS.strips.topRight.x + SLOTS.strips.topRight.w);
-    assert.ok(!LAMP_DEFS.some((l) => lampSlot(l) === SLOTS.topRow.left), "the left cell stays free");
+  });
+
+  it("adds ESC OFF beside the oil level lamp, and 4WD and LOW mirrored in the top-left row by the headlamps", () => {
+    const def = (id) => LAMP_DEFS.find((l) => l.id === id);
+    const step = SLOTS.topRow.right.cx - SLOTS.topRowInner.right.cx;
+    const [, middle, top] = SLOTS.lamps.topRight;
+    assert.ok(Math.abs(step - Math.hypot(top.cx - middle.cx, top.cy - middle.cy)) < 1, "one cell spacing further in");
+    assert.equal(SLOTS.topRowInner.right.cy, SLOTS.topRow.right.cy);
+    assert.ok(SLOTS.topRowInner.right.cx - SLOTS.topRowInner.right.r > SLOTS.strips.topRight.x + SLOTS.strips.topRight.w);
+    assert.deepEqual([def("escOff").color, def("escOff").icon, lampSlot(def("escOff"))], ["amber", "skidOff", SLOTS.topRowInner.right]);
+    assert.deepEqual([def("fourWd").color, def("fourWd").icon, lampSlot(def("fourWd"))], ["green", "fourWd", SLOTS.topRow.left]);
+    assert.deepEqual([def("lowRange").color, def("lowRange").icon, lampSlot(def("lowRange"))], ["green", "lowRange", SLOTS.topRowInner.left]);
+    // The strips by the legend cells stay as wide as a legend.
+    assert.ok(SLOTS.strips.topLeft.w >= 100 && SLOTS.strips.topRight.w >= 100);
+  });
+
+  it("puts the red door lamp and the amber tyre lamp in the free middle cells of the bottom corners", () => {
+    const door = LAMP_DEFS.find((l) => l.id === "doorAjar");
+    const tyre = LAMP_DEFS.find((l) => l.id === "tyre");
+    assert.deepEqual([door.color, door.icon, door.slot], ["red", "door", ["bottomLeft", 1]]);
+    assert.deepEqual([tyre.color, tyre.icon, tyre.slot], ["amber", "tyre", ["bottomRight", 1]]);
+    // The corner neighbours keep their cells.
+    const slotOf = (id) => LAMP_DEFS.find((l) => l.id === id).slot.join(" ");
+    assert.deepEqual(["oil", "battery", "handbrake", "lowFuel"].map(slotOf), ["bottomLeft 0", "bottomLeft 2", "bottomRight 0", "bottomRight 2"]);
   });
 });
 
@@ -178,6 +201,8 @@ describe("page params", () => {
     assert.deepEqual(parseParams("?lamps=all").lamps, [...LAMP_IDS]);
     assert.deepEqual(parseParams("?lamps=cruise,lowBeam").lamps, ["cruise", "lowBeam"]);
     assert.deepEqual(parseParams("?lamps=oilLevel,oil").lamps, ["oilLevel", "oil"]);
+    assert.deepEqual(parseParams("?lamps=doorAjar,tyre,fourWd,lowRange,escOff").lamps, ["doorAjar", "tyre", "fourWd", "lowRange", "escOff"]);
+    assert.deepEqual(parseParams("?lamps=brakeFault,engineFault").lamps, [], "raw frame fields, not lamps");
   });
 
   it("shows the bulb check only when asked: static mode never runs it by itself", () => {

@@ -13,7 +13,7 @@
  */
 export const LAMP_IDS = Object.freeze([
   "signalL", "signalR", "fog", "highBeam", "lowBeam", "tc", "abs", "checkEngine", "oil", "battery", "handbrake", "lowFuel",
-  "cruise", "oilLevel",
+  "cruise", "oilLevel", "doorAjar", "tyre", "fourWd", "lowRange", "escOff",
 ]);
 
 /** Wired past the ignition switch on a real car: turn signals / hazards and the headlamp indicators. */
@@ -21,7 +21,14 @@ const UNSWITCHED = new Set(["signalL", "signalR", "lowBeam", "highBeam"]);
 /** Lamps taken from the frame's lamp bits as they are. */
 const FROM_FRAME = [
   "signalL", "signalR", "lowBeam", "highBeam", "fog", "handbrake", "oil", "battery", "checkEngine", "abs", "tc", "cruise", "oilLevel",
+  "doorAjar", "tyre", "fourWd", "lowRange", "escOff",
 ];
+/**
+ * Lamps that also light for a second signal, as on a real cluster: the brake
+ * warning for a brake failure as well as the parking brake, check engine for
+ * engine damage the game tracks as well as its own check engine value.
+ */
+const ALSO_LIT_BY = Object.freeze({ handbrake: "brakeFault", checkEngine: "engineFault" });
 
 /** Low-fuel lamp derived from the fuel level when the source has no lamp bit (fraction of the tank). */
 export const LOW_FUEL = Object.freeze({ on: 0.1, off: 0.13 });
@@ -83,6 +90,8 @@ export function lightBulbCheck(lamps, rules = {}) {
  * - Lamp bits are true / false / null; null (the source cannot report the
  *   lamp, or the car lacks it) stays dark. Exception: a null low-fuel bit is
  *   derived from the fuel level with hysteresis.
+ * - The brake lamp (`handbrake`) also lights for `brakeFault`, and
+ *   `checkEngine` also for `engineFault`.
  * - With the ignition off or at accessory only the turn signals / hazards and
  *   the headlamp indicators can light; with no signal nothing does. With the
  *   ignition unknown (null, OutGauge) the bits are trusted as they are.
@@ -110,6 +119,7 @@ export function resolveLamps(frame, now, memory, rules = {}) {
   const ign = frame.ignition ?? null;
   const powered = ign === null || ign >= 2;
   for (const id of FROM_FRAME) lamps[id] = bits[id] === true && (powered || UNSWITCHED.has(id));
+  for (const [id, other] of Object.entries(ALSO_LIT_BY)) lamps[id] ||= bits[other] === true && powered;
 
   const fuel = frame.fuel ?? 1;
   const lowFuel = memory.lowFuel ? fuel < LOW_FUEL.off : fuel < LOW_FUEL.on;

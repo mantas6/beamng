@@ -72,9 +72,13 @@ The mod (in `mod/`) adds a small UDP protocol to the game that sends
 everything OutGauge lacks: the rev limit and idle rpm, the odometer, the
 ignition position, the fuel type, the vehicle name, the outside air
 temperature, the low beam, fog, hazard, check engine and low fuel lamps,
-whether cruise control is engaged and whether the engine oil level is low.
-Lamps a car does not have (e.g. ABS, traction control, or the oil level on
-an electric car) are reported as unknown instead of off. The charge and oil
+whether cruise control is engaged and whether the engine oil level is low,
+and, from the game's damage and vehicle state, an open door, a failed or
+overheated brake, engine damage, a flat or punctured tyre, engaged
+four-wheel drive and low range, and stability control switched off or
+failed. Lamps a car does not have (e.g. ABS, traction control, the oil level
+on an electric car, or 4WD on a two-wheel-drive car) are reported as unknown
+instead of off. The charge and oil
 lamps light, as on a real dash, when the ignition is on and the engine is not
 running.
 
@@ -117,10 +121,13 @@ constants at the top of `lua/vehicle/protocols/gaugeweb.lua`.
   the game or press Ctrl+L) so the game sends what the new version expects.
   An older installed mod keeps working, only without the newer values: a mod
   installed before the outside temperature was added (packet version 1)
-  leaves `ambientTemp` unknown, and one installed before the cruise control
-  or the oil level lamp was added never lights that lamp. Both bits were
-  added to the existing lamp bits without a new packet version, so an older
-  gauge-web simply ignores them.
+  leaves `ambientTemp` unknown, and one installed before the cruise control,
+  oil level, door, brake and engine fault, tyre, 4WD, LOW or ESC OFF lamps
+  were added never reports those: the lamps stay dark, and the brake and
+  check engine lamps light only for the parking brake and the game's own
+  check engine value. Those lamps took spare bits of the existing lamp bits
+  without a new packet version, so a newer mod also works with an older
+  gauge-web, which simply ignores the bits it does not know.
 
 ### OutGauge (no mod needed)
 
@@ -151,6 +158,10 @@ OutGauge cannot provide:
 - cruise control (OutGauge has no bit for it), so the CRUISE lamp stays dark
 - the engine oil level (no bit for it either), so the oil level lamp stays
   dark; the oil pressure lamp works
+- open doors, brake and engine faults, tyre pressure, four-wheel drive, low
+  range and stability control off, so the door, tyre, 4WD, LOW and ESC OFF
+  lamps stay dark, and the brake and check engine lamps light only for what
+  OutGauge has (the parking brake; it has no check engine bit)
 
 ## Using the dashboard
 
@@ -251,21 +262,28 @@ passes the red mark at about 125 °C and reaches H at about 128 °C
 | Front fog | top-left corner | green | `fog` | no |
 | High beam | top-left corner | blue | `highBeam` | yes |
 | Low beam (lights on) | top-left corner | green | `lowBeam` | no |
+| 4WD (four-wheel drive engaged) | top edge, right of the headlamps | green | `fourWd` | no |
+| LOW (low range) | top edge, right of 4WD | green | `lowRange` | no |
 | Traction / stability control | top-right corner | amber | `tc` | yes |
 | ABS | top-right corner | amber | `abs` | yes |
-| Check engine | top-right corner | amber | `checkEngine` | no |
+| Check engine | top-right corner | amber | `checkEngine` or `engineFault` | no |
 | Low oil level | top edge, left of check engine | amber | `oilLevel` | no |
+| ESC OFF (stability control off or failed) | top edge, left of the oil level | amber | `escOff` | no |
 | Oil pressure | bottom-left corner | red | `oil` | yes |
+| Door open | bottom-left corner | red | `doorAjar` | no |
 | Charge (battery) | bottom-left corner | red | `battery` | yes |
-| Brake (parking brake) | bottom-right corner | red | `handbrake` | yes |
+| Brake (parking brake, brake failure) | bottom-right corner | red | `handbrake` or `brakeFault` | parking brake |
+| Tyre pressure | bottom-right corner | amber | `tyre` | no |
 | Low fuel | bottom-right corner | amber | `lowFuel`, else derived from the fuel level | derived |
 
 The lamps are grouped by what they mean: the turn signals and the lettered
-CRUISE indicator in a row at the top, headlamps top left, system faults top
-right (with the oil level beside check engine, as on the real cluster, where
-the two amber engine lamps sit side by side), the lamps that light from
-ignition-on until the engine runs bottom left, and the parking brake and low
-fuel bottom right; the red warnings sit in the two bottom corners.
+CRUISE indicator in a row at the top, headlamps top left with the green 4WD
+and LOW legends beside them along the top edge, system faults top right
+(with the oil level beside check engine, as on the real cluster, where the
+two amber engine lamps sit side by side, and ESC OFF next in the row), the
+lamps that light from ignition-on until the engine runs bottom left with the
+door lamp between them, and the brake, tyre pressure and low fuel bottom
+right; the red warnings sit in the two bottom corners.
 
 CRUISE is a word legend in the lettering of the ABS lamp, in green, as on
 Toyota clusters of the 1990s, which used the word rather than the later
@@ -287,6 +305,67 @@ piston rings, or a car left upside down), so in practice the lamp comes on
 after a crash or a hard knock to the underside, and it goes out when the
 vehicle is reset or repaired. Cars without a combustion engine report the
 lamp as unknown, and it stays dark.
+
+The mod reports the remaining signals as raw frame fields, each true, false
+or unknown, and the dashboard combines them (the debug page shows them as
+they arrive):
+
+- **Door open** (`doorAjar`, red, a car seen from above with its doors open):
+  lit while the latch of a cabin door is not closed, read from the game's
+  door latches (which report each latch as attached or not). Doors are the
+  latches named as doors, so car and van doors, sliding doors and the doors
+  of trucks; hoods, boots, tailgates, cargo-box and barn doors, sleeper and
+  storage lockers and the separate lock bolts of armoured doors are left
+  out. After a spawn or reset every latch starts open and closes by itself
+  a moment later; a door counts only once it has latched, so that does not
+  flash the lamp. The city bus has no latches but reports its doors itself,
+  which counts too. A car with no door latches (buggies, quad bikes, race
+  trucks and the like) reports the lamp as unknown. Open a door in the game
+  (for example with the open-latches action in the radial menu) to light it;
+  it goes out when the door is shut, and a door torn off in a crash keeps it
+  lit until the vehicle is reset.
+- **Brake** (`brakeFault`, lights the red brake lamp): a brake has failed or
+  is fading from heat. The game flags a brake as failed when it melts or is
+  torn off with its wheel, and reports a brake fading while its efficiency
+  has dropped from heat. Long downhill braking or repeated hard stops from
+  high speed light it; fading clears once the brake cools, a failed brake
+  only when the vehicle is reset or repaired. Unknown without wheels or the
+  game's damage tracker. The game updates the fade only while the player
+  sits in the car.
+- **Check engine** (`engineFault`, lights the amber check engine lamp):
+  engine damage a real engine control unit would see through its sensors:
+  coolant or oil overheating, a damaged head gasket, damaged piston rings,
+  valves damaged by an over-rev, ignition faults after a hard knock to the
+  engine, a damaged turbocharger or supercharger, and the engine making less
+  power from damage. Leaks, worn bearings and a broken exhaust are purely
+  mechanical and left out; a stopped, seized, hydrolocked or melted engine
+  and running out of fuel are what the game's own check engine value already
+  shows. Overheating clears when the engine cools; the rest clears when the
+  vehicle is repaired (head gasket and ring damage can survive a reset, as
+  in the game). Overheat the engine or over-rev it with a missed
+  downshift to light it. Unknown without a combustion engine.
+- **Tyre pressure** (`tyre`, amber, the usual tyre-pressure symbol): a tyre
+  has gone flat (the game's own low-pressure value, set when a tyre bursts
+  or a slow puncture has let all the air out, and kept until the vehicle is
+  reset) or is losing air after a spike strip. Unknown for cars whose tyres
+  hold no air.
+- **4WD** (`fourWd`, green legend): part-time four-wheel drive is engaged,
+  that is the shaft the driver can connect from the transfer case to the
+  front axle is connected (pickups, vans, off-roaders and trucks with a 4WD
+  drive mode). Locking hubs do not count, and a front shaft broken in a crash
+  disconnects it and puts the lamp out. Unknown on two-wheel-drive and
+  full-time all-wheel-drive cars, whose front axle is always driven.
+- **LOW** (`lowRange`, green legend): the transfer case's range box is in
+  low range. Range boxes that are part of a truck gearbox (range groups)
+  do not count. Unknown without a transfer case range box.
+- **ESC OFF** (`escOff`, amber, the skidding-car symbol over OFF): stability
+  control switched off (with the game's ESC mode key, a drive mode or a
+  configuration without it) or failed (the older system after losing a wheel, the newer
+  one with its sensors degraded by damage or shut down). The game's warning
+  values flash while the system intervenes, which the traction / stability
+  lamp shows, and stay on while it is off or failed; ESC OFF lights once one
+  of them has stayed on for 0.4 s over at least three packets. Unknown on
+  cars without stability control.
 
 The mod and the demo report every lamp bit; lamps a car does not have arrive
 as unknown. Unknown lamps stay dark (outside the bulb check below), except
@@ -461,6 +540,7 @@ node scripts/send-mod.js                       # fake mod packets to 127.0.0.1:4
 node scripts/send-mod.js --drive gears --fps 12 --jitter 0.3
 node scripts/send-mod.js --fps 30 --hitch-every 3 --hitch-ms 250-400
 node scripts/send-mod.js --oil-low             # with the oil level reported low
+node scripts/send-mod.js --door-ajar --tyre    # also --brake-fault, --engine-fault, --4wd, --low-range, --esc-off
 node scripts/send-mod.js --drive ignition      # parked key cycle, for the bulb check
 ```
 
@@ -469,9 +549,11 @@ looping drive with the engine off for the first few seconds; the mod packets
 also engage cruise control near the top speed until the brake comes on), so
 both UDP paths can be tested without the game. The demo drive likewise sets
 cruise control on its steady stretch and cancels it when braking. Neither
-shows a fault: the oil level lamp lights from the mod packets only with
-`--oil-low`, and the demo never reports ABS, traction control or the oil
-level as lit; those light only in the dashboard's bulb check, which the
+shows a fault: the oil level, door, brake fault, engine fault, tyre, 4WD,
+LOW and ESC OFF lamps light from the mod packets only with their options,
+and the demo never reports ABS, traction control, the oil level, an open
+door, a fault, a flat tyre or ESC OFF as lit (its cars have no 4WD, so those
+two are unknown); those light only in the dashboard's bulb check, which the
 demo shows at the start of each loop as it turns the ignition from off
 through accessory to on. The mod packets turn the ignition from accessory to
 on at the start of each loop, so the bulb check shows there too, with the
@@ -512,7 +594,7 @@ Static mode has no controls, status line or keys other than `D`.
 | `odometer=<km>`, `trip=<km>` | counter readings, e.g. `odometer=323166.4&trip=30.7` (fractions show drums mid-roll) |
 | `fuel=<0..1>`, `temp=<deg C>` | small gauge readings (omitted: needle at rest) |
 | `ignition=0\|1\|2\|3` | ignition position; below 2 the tachometer and small gauges rest (default: unknown, counts as on) |
-| `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc`, `cruise`, `oilLevel` |
+| `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc`, `cruise`, `oilLevel`, `doorAjar`, `tyre`, `fourWd`, `lowRange`, `escOff` |
 | `bulbCheck=1` | show the bulb check as it looks while it runs: its lamps lit as well as those in `lamps=` (static mode never runs the check by itself) |
 | `night=1` | illumination on (the night look) |
 | `slots=1` | outline the layout slots (works live too) |
