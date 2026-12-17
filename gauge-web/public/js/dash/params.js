@@ -19,6 +19,7 @@ import { DEFAULT_STYLE, DEV_STYLE_ID, STYLE_IDS } from "./styles/list.js";
  * @property {number|null} temp       coolant deg C; null leaves the gauge on its pin
  * @property {0|1|2|3|null} ignition  null: as a source that cannot report it (on)
  * @property {string[]} lamps         lamp ids to light (`lamps=all` gives every one)
+ * @property {boolean} bulbCheck      also light the lamps of the style's bulb check, as while it runs
  * @property {boolean} night          dash illumination on
  * @property {boolean} rest           needles on their stop pins (no signal)
  * @property {boolean} slots          outline the reserved layout slots
@@ -70,6 +71,7 @@ export function parseParams(search) {
     temp: num(q.get("temp"), null),
     ignition: ign === 0 || ign === 1 || ign === 2 || ign === 3 ? ign : null,
     lamps,
+    bulbCheck: flag(q.get("bulbCheck")),
     night: flag(q.get("night")),
     rest: flag(q.get("rest")),
     slots: flag(q.get("slots")),

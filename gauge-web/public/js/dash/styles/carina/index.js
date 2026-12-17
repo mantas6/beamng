@@ -9,7 +9,7 @@ import { gaugeInputs, needleInputs } from "../../needle-physics.js";
 import { STAGE } from "../../stage.js";
 import { svgEl } from "../../svg.js";
 import { SMALL_GAUGES, VARIANTS } from "./faces.js";
-import { lampPlaces } from "./lamps.js";
+import { LAMP_RULES, lampPlaces } from "./lamps.js";
 import { DIALS, LAYOUT, SLOTS } from "./layout.js";
 import { GLOW, createLighting } from "./lighting.js";
 import { NIGHT } from "./palette.js";
@@ -24,6 +24,7 @@ import { TEMP_POINTS, THERMAL, TUNING } from "./tuning.js";
 export default {
   id: "carina",
   layout: LAYOUT,
+  lampRules: LAMP_RULES,
   mount({ root, setVars, resetTrip }) {
     const lighting = createLighting(root, setVars);
     const defs = svgEl("defs", {}, root);

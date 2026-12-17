@@ -179,4 +179,13 @@ describe("page params", () => {
     assert.deepEqual(parseParams("?lamps=cruise,lowBeam").lamps, ["cruise", "lowBeam"]);
     assert.deepEqual(parseParams("?lamps=oilLevel,oil").lamps, ["oilLevel", "oil"]);
   });
+
+  it("shows the bulb check only when asked: static mode never runs it by itself", () => {
+    assert.equal(parseParams("?static=1").bulbCheck, false);
+    assert.equal(parseParams("?static=1&lamps=all").bulbCheck, false);
+    assert.equal(parseParams("?static=1&bulbCheck=1").bulbCheck, true);
+    assert.equal(parseParams("?static=1&bulbCheck=0").bulbCheck, false);
+    assert.equal(parseParams("?static=1&bulbcheck=1").bulbCheck, false, "names are case-sensitive, like maxRpm");
+    assert.deepEqual(parseParams("?static=1&bulbCheck=1").lamps, [], "lamps= stays as given");
+  });
 });

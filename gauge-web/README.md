@@ -142,7 +142,8 @@ OutGauge cannot provide:
 
 - the rev limit, so choose the 6k or 8k dials by hand (`display.variant`)
 - the odometer (the browser adds up the distance instead)
-- the ignition state (only whether the engine runs)
+- the ignition state (only whether the engine runs), so there is no bulb
+  check when the ignition comes on
 - the outside air temperature (`ambientTemp` stays unknown)
 - the low beam, fog, check engine and low fuel lamps (shown as unknown; low
   fuel is then derived from the fuel level), so `auto` illumination follows
@@ -288,8 +289,9 @@ vehicle is reset or repaired. Cars without a combustion engine report the
 lamp as unknown, and it stays dark.
 
 The mod and the demo report every lamp bit; lamps a car does not have arrive
-as unknown. Unknown lamps stay dark, except that an unknown low-fuel lamp is
-derived from the fuel level (on below 10 %, off again above 13 %).
+as unknown. Unknown lamps stay dark (outside the bulb check below), except
+that an unknown low-fuel lamp is derived from the fuel level (on below 10 %,
+off again above 13 %).
 
 With the ignition off or at accessory only the turn signals / hazards and the
 headlamp indicators can light, as on the real car; with no signal nothing
@@ -297,6 +299,24 @@ does. When the ignition is unknown (OutGauge) the lamp bits are shown as
 given. Unlit lamps are almost invisible, like the dead-front panel of the
 original. Lamps fade like incandescent bulbs, up in about 22 ms and down in
 about 65 ms (time constants), so blinking indicators have soft edges.
+
+When the ignition comes on, every lamp lights at once for 3 s as a bulb
+check, unknown ones included; then each shows what the telemetry says, so
+lamps that are really on (oil pressure and charge until the engine runs, the
+parking brake) simply stay lit and the rest go out together. A real cluster
+tests only its warning lamps; this one tests all of them, the turn signals,
+headlamp indicators and CRUISE included. The check starts when the ignition
+reaches on, or goes straight to starting, from off or accessory. Starting
+the engine during it does not cut it short; turning the ignition back off
+ends it at once, and turning it on again starts a new one. It needs the
+change itself: opening or reloading the page, a reconnect or a change of
+source with the ignition already on shows no check, and neither does an
+unknown ignition, so there is none with OutGauge. A vehicle reset or a newly
+spawned car in the game starts with the ignition the game's spawn setting
+gives, by default on with the engine running, so that shows no check either;
+with that setting at off or accessory the check runs when the ignition is
+then turned on. The duration is `BULB_CHECK_MS` in `public/js/dash/lamps.js`;
+the lamps it lights are `BULB_CHECK_LAMPS` in `styles/carina/lamps.js`.
 
 ### Illumination
 
@@ -437,6 +457,7 @@ node scripts/send-mod.js                       # fake mod packets to 127.0.0.1:4
 node scripts/send-mod.js --drive gears --fps 12 --jitter 0.3
 node scripts/send-mod.js --fps 30 --hitch-every 3 --hitch-ms 250-400
 node scripts/send-mod.js --oil-low             # with the oil level reported low
+node scripts/send-mod.js --drive ignition      # parked key cycle, for the bulb check
 ```
 
 The sender scripts send synthetic packets with slowly varying values (a
@@ -444,9 +465,13 @@ looping drive with the engine off for the first few seconds; the mod packets
 also engage cruise control near the top speed until the brake comes on), so
 both UDP paths can be tested without the game. The demo drive likewise sets
 cruise control on its steady stretch and cancels it when braking. Neither
-shows a fault while driving: the oil level lamp lights from the mod packets
-only with `--oil-low`, and in the demo only in the bulb check at start-up,
-with ABS and traction control.
+shows a fault: the oil level lamp lights from the mod packets only with
+`--oil-low`, and the demo never reports ABS, traction control or the oil
+level as lit; those light only in the dashboard's bulb check, which the
+demo shows at the start of each loop as it turns the ignition from off
+through accessory to on. The mod packets turn the ignition from accessory to
+on at the start of each loop, so the bulb check shows there too, with the
+engine starting during it.
 
 They send the way the game does: at most one packet per graphics frame
 (`--fps`, default 60, with `--jitter` as a share of the frame time), capped
@@ -455,8 +480,11 @@ frame like the game's electrics (`--raw` sends them unsmoothed). `--hitch-every
 <s>` with `--hitch-ms <ms or min-max>` adds stalls like the game's while it
 loads terrain. `--drive gears` replaces the slow loop with a 30 s run through
 the gears (upshifts, speed waves, braking with rev-matched downshifts and a
-blip in neutral) for watching the needles at low frame rates. `--help` lists
-the options.
+blip in neutral) for watching the needles at low frame rates. `--drive
+ignition` parks the car and turns the key on a 24 s loop: off, accessory, on
+for 9 s with the engine stopped (the bulb check, then the lamps that stay
+on), starting, idling and off; only the mod packets carry the ignition.
+`--help` lists the options.
 
 `test/mod.test.js` also runs the mod's Lua code through
 `test/lua/gaugeweb_harness.lua` and checks its packets with the Node parser.
@@ -481,16 +509,20 @@ Static mode has no controls, status line or keys other than `D`.
 | `fuel=<0..1>`, `temp=<deg C>` | small gauge readings (omitted: needle at rest) |
 | `ignition=0\|1\|2\|3` | ignition position; below 2 the tachometer and small gauges rest (default: unknown, counts as on) |
 | `lamps=<id,id,...>`, `lamps=all` | light these lamps: `signalL`, `signalR`, `lowBeam`, `highBeam`, `fog`, `handbrake`, `oil`, `battery`, `checkEngine`, `lowFuel`, `abs`, `tc`, `cruise`, `oilLevel` |
+| `bulbCheck=1` | show the bulb check as it looks while it runs: its lamps lit as well as those in `lamps=` (static mode never runs the check by itself) |
 | `night=1` | illumination on (the night look) |
 | `slots=1` | outline the layout slots (works live too) |
 | `devstyle=1` | also load the crude test style `dev` (`style=dev`; live, key `Y` toggles it), for checking style switching |
 
 For example `/?static=1&variant=6k&rpm=2000&speed=60&fuel=0.6&temp=90&lamps=all`
-shows every lamp lit, and adding `&night=1` the night look.
+shows every lamp lit, and adding `&night=1` the night look;
+`/?static=1&variant=8k&ignition=2&fuel=0.6&temp=40&bulbCheck=1` shows the
+bulb check with the engine not yet started.
 
 `/?script=1` (not static) plays a looping scripted sequence of sharp steps
-instead of live data, to review the needle physics: ignition on, cranking,
-start, a blip, a speed step, an upshift, ignition off while rolling, the stop
+instead of live data, to review the needle physics: ignition on (with the
+bulb check, during which the engine starts), cranking, start, a blip, a
+speed step, an upshift, ignition off while rolling, the stop
 and an ignition-unknown (OutGauge-like) stretch. Add `variant=6k` or `8k` to
 pick the dial. It does not change the stored distances.
 
@@ -520,12 +552,13 @@ sans-serif they are narrowed slightly instead of running into the ticks.
     install command), `settings-dialog.js`, `script.js` (the `?script=1`
     sequence);
   - pure logic: `variants.js` (6k / 8k selection), `lamps.js` (lamp signals
-    and rules: which lamps are lit, the derived low-fuel lamp, bulb fading,
-    when the illumination is wanted), `odometer.js` (distance tracking, drum
-    maths), `needle-physics.js` (needle and thermal gauge dynamics, ignition
-    rules, the temperature mapping), `reconstruct.js` (rpm and speed between
-    the readings of a slow stream from the game), `geometry.js` (dial
-    maths), `palette.js` (palette blending), `stage.js` (the 1600 x 1000
+    and rules: which lamps are lit, the derived low-fuel lamp, the bulb check
+    when the ignition comes on, bulb fading, when the illumination is
+    wanted), `odometer.js` (distance tracking, drum maths),
+    `needle-physics.js` (needle and thermal gauge dynamics, ignition rules,
+    the temperature mapping), `reconstruct.js` (rpm and speed between the
+    readings of a slow stream from the game), `geometry.js` (dial maths),
+    `palette.js` (palette blending), `stage.js` (the 1600 x 1000
     stage);
   - building blocks for styles: `dial.js` (generic dial renderer and
     variant cross-fade), `needle.js`, `counters.js` (digit drums),
@@ -537,9 +570,10 @@ sans-serif they are narrowed slightly instead of running into the ticks.
   also read by the server), `registry.js`, and one folder per style:
   - `carina/`: `index.js` (builds the cluster), `layout.js` (dial centres
     and slots), `faces.js` (dial and small gauge faces of both variants),
-    `lamps.js` (lamp placement), `palette.js` (day and night colours),
-    `lighting.js` (day / night blend; glow strength), `tuning.js` (needle
-    and thermal gauge tuning, temperature scale);
+    `lamps.js` (lamp placement and the lamps of the bulb check),
+    `palette.js` (day and night colours), `lighting.js` (day / night blend;
+    glow strength), `tuning.js` (needle and thermal gauge tuning,
+    temperature scale);
   - `dev/`: the `?devstyle=1` test style.
 
 ### Adding a dashboard style
@@ -550,7 +584,9 @@ the contract is in `public/js/dash/styles/contract.js`. To add one:
 
 1. `public/js/dash/styles/<id>/index.js`: a default export with `id`,
    `layout` and `mount(ctx)` returning a StyleInstance (`carina/` is the
-   example). Keep data and maths in DOM-free modules next to it.
+   example), and optionally `lampRules` (the lamps its bulb check lights;
+   without them it has none). Keep data and maths in DOM-free modules next
+   to it.
 2. `public/js/dash/styles/list.js`: add `{ id, label }`. The server then
    accepts `display.style: "<id>"`, and the settings dialog offers the
    choice (its Dashboard row appears once more than one style is listed).

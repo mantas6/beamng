@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { CARS, LOOP_S, ambientAt, createDemoModel } from "../server/sources/demo.js";
 import { normalise } from "../server/telemetry.js";
+import { BULB_CHECK_MS, initialLampMemory, resolveLamps } from "../public/js/dash/lamps.js";
+import carina from "../public/js/dash/styles/carina/index.js";
 
 const DT = 1 / 60;
 
@@ -79,15 +81,40 @@ describe("demo model", () => {
       assert.equal(f.lamps.oil, ignOnEngineOff);
       assert.equal(f.lamps.battery, ignOnEngineOff);
       assert.equal(f.lamps.checkEngine, ignOnEngineOff);
-      // Oil level: only the start-up bulb check, like ABS and TC; never a fault while driving
-      assert.equal(f.lamps.oilLevel, f.lamps.abs);
-      if (f.engineRunning && f.speed > 1) assert.equal(f.lamps.oilLevel, false);
+      // Fitted, and nothing on the drive calls for them: no faked start-up lighting (the dashboard has the bulb check)
+      for (const key of ["abs", "tc", "oilLevel"]) assert.equal(f.lamps[key], false, key);
       if (f.ignition < 2) assert.equal(f.lamps.handbrake, false);
       if (f.lamps.highBeam) assert.ok(f.lamps.lowBeam);
     }
     const seen = (key) => frames.some((f) => f.lamps[key]);
-    for (const key of Object.keys(frames[0].lamps)) assert.ok(seen(key), `${key} never lit`);
+    for (const key of Object.keys(frames[0].lamps)) if (!["abs", "tc", "oilLevel"].includes(key)) assert.ok(seen(key), `${key} never lit`);
     assert.ok(loop1.some((f) => f.lamps.lowFuel), "diesel shows low fuel");
+  });
+
+  it("turns the ignition on from off at its start and on every loop, so the dashboard runs its bulb check", () => {
+    // The dashboard's lamp logic fed the demo frames as they would arrive (from the first one, and joining mid-loop).
+    const check = (list) => {
+      let memory = initialLampMemory();
+      const runs = [];
+      for (const [i, f] of list.entries()) {
+        const t = i * DT * 1000;
+        const r = resolveLamps({ ...f, source: "demo" }, t, memory, carina.lampRules);
+        if (r.memory.checkFrom !== null && r.memory.checkFrom !== memory.checkFrom) runs.push({ t, loopTime: f.pos.loopTime });
+        memory = r.memory;
+      }
+      return runs;
+    };
+    assert.equal(frames[0].ignition, 0, "starts with the ignition off");
+    const runs = check(frames);
+    assert.equal(runs.length, 2, "one check per loop");
+    for (const r of runs) assert.ok(Math.abs(r.loopTime - 3) < 2 * DT, `at the ignition-on step, ${r.loopTime} s into the loop`);
+    for (const loop of [loop0, loop1]) {
+      const on = loop.findIndex((f) => f.ignition >= 2);
+      assert.equal(loop[on - 1].ignition, 1, "from accessory");
+      const lit = loop.slice(on, on + Math.round(BULB_CHECK_MS / 1000 / DT));
+      assert.ok(lit.every((f) => f.ignition >= 2), "the ignition stays on through the check");
+    }
+    assert.deepEqual(check(frames.filter((f) => f.pos.loop === 0 && f.pos.loopTime > 20).concat(loop1)).length, 1, "opened mid-loop: only the next loop's");
   });
 
   it("sets cruise control on the steady stretch and cancels it with the brake", () => {

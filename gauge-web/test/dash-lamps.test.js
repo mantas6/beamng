@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { BULB, LAMP_IDS, LOW_FUEL, bulbStep, illuminationWanted, initialLampMemory, resolveLamps } from "../public/js/dash/lamps.js";
+import {
+  BULB, BULB_CHECK_MS, LAMP_IDS, LOW_FUEL, bulbCheckRunning, bulbStep, illuminationWanted, initialLampMemory, lightBulbCheck, resolveLamps,
+} from "../public/js/dash/lamps.js";
+import { BULB_CHECK_LAMPS, LAMP_DEFS, LAMP_RULES } from "../public/js/dash/styles/carina/lamps.js";
+import carina from "../public/js/dash/styles/carina/index.js";
 
 const RAW = [
   "signalL", "signalR", "hazard", "lowBeam", "highBeam", "fog", "handbrake", "oil", "battery", "checkEngine", "lowFuel", "abs", "tc", "cruise",
@@ -17,15 +21,19 @@ function frame(over = {}) {
   };
 }
 
-const lit = (f) => resolveLamps(f, initialLampMemory()).lamps;
+const lit = (f) => resolveLamps(f, 0, initialLampMemory()).lamps;
 const litIds = (lamps) => Object.keys(lamps).filter((k) => lamps[k]);
 
-/** Feed frames through resolveLamps in order. */
-function run(frames) {
+/**
+ * Feed frames through resolveLamps in order: plain frames 1 ms apart, or
+ * [ms, frame] pairs.
+ */
+function run(steps, rules = undefined) {
   let memory = initialLampMemory();
   const out = [];
-  for (const f of frames) {
-    const r = resolveLamps(f, memory);
+  for (const [i, step] of steps.entries()) {
+    const [t, f] = Array.isArray(step) ? step : [i, step];
+    const r = resolveLamps(f, t, memory, rules);
     memory = r.memory;
     out.push(r.lamps);
   }
@@ -107,6 +115,112 @@ describe("low fuel", () => {
       f(LOW_FUEL.off - 0.005), f(LOW_FUEL.off + 0.005), f(0.05, 0),
     ]).map((l) => l.lowFuel);
     assert.deepEqual(out, [false, false, true, true, true, false, false]);
+  });
+});
+
+describe("bulb check", () => {
+  const rules = { bulbCheck: LAMP_IDS };
+  const off = frame({ ignition: 0, engineRunning: false, rpm: 0 });
+  const acc = frame({ ignition: 1, engineRunning: false, rpm: 0 });
+  /** Ignition on, engine stopped: the mod reports oil pressure and charge lit, and the parking brake is on. */
+  const on = (over = {}) => frame({ ignition: 2, engineRunning: false, rpm: 0, ...over, lamps: { oil: true, battery: true, handbrake: true, ...over.lamps } });
+  const real = ["battery", "handbrake", "oil"];
+  const all = [...LAMP_IDS].sort();
+  const ids = (lamps) => litIds(lamps).sort();
+
+  it("lights every listed lamp for BULB_CHECK_MS after the ignition comes on, then the lamps the frame has on", () => {
+    assert.equal(BULB_CHECK_MS, 3000);
+    const out = run([[0, off], [100, on()], [1600, on()], [100 + BULB_CHECK_MS - 1, on()], [100 + BULB_CHECK_MS, on()], [5000, on()]], rules);
+    assert.deepEqual(ids(out[0]), []);
+    for (const i of [1, 2, 3]) assert.deepEqual(ids(out[i]), all, `frame ${i}`);
+    assert.deepEqual(ids(out[4]), real, "ends after exactly BULB_CHECK_MS");
+    assert.deepEqual(ids(out[5]), real);
+  });
+
+  it("starts when the ignition reaches on or starting from off or accessory", () => {
+    for (const [from, to] of [[0, 2], [1, 2], [0, 3], [1, 3]]) {
+      const out = run([[0, frame({ ignition: from, engineRunning: false })], [10, on({ ignition: to })]], rules);
+      assert.deepEqual(ids(out[1]), all, `${from} -> ${to}`);
+    }
+    for (const [from, to] of [[2, 3], [3, 2], [0, 1], [1, 0], [2, 2]]) {
+      const out = run([[0, frame({ ignition: from, engineRunning: false })], [10, frame({ ignition: to, engineRunning: false })]], rules);
+      assert.deepEqual(ids(out[1]), [], `${from} -> ${to}`);
+    }
+  });
+
+  it("lights lamps the source cannot report (null) or does not send at all", () => {
+    const unknown = on({ lamps: { ...allBits(null), oil: true } });
+    delete unknown.lamps.cruise;
+    const out = run([[0, off], [10, unknown], [10 + BULB_CHECK_MS, unknown]], rules);
+    assert.deepEqual(ids(out[1]), all);
+    assert.deepEqual(ids(out[2]), ["oil"]);
+  });
+
+  it("is not cut short by the engine starting; lamps the running engine puts out go out with the rest", () => {
+    const running = on({ ignition: 2, engineRunning: true, rpm: 800, lamps: { oil: false, battery: false } });
+    const out = run([[0, off], [10, on()], [800, on({ ignition: 3, rpm: 250 })], [1500, running], [2000, running], [10 + BULB_CHECK_MS, running]], rules);
+    for (const i of [1, 2, 3, 4]) assert.deepEqual(ids(out[i]), all, `frame ${i}`);
+    assert.deepEqual(ids(out[5]), ["handbrake"]);
+  });
+
+  it("never starts without a known edge: first frame, unknown ignition, no signal in between, another source", () => {
+    assert.deepEqual(ids(run([[0, on()]], rules)[0]), real, "page opened (or reconnected) with the ignition on");
+    assert.deepEqual(ids(run([[0, frame({ ignition: 3, engineRunning: false })]], rules)[0]), [], "first frame while starting");
+    const og = (f) => ({ ...f, ignition: null });
+    assert.deepEqual(ids(run([[0, og(off)], [10, og(on())]], rules)[1]), real, "OutGauge: ignition unknown");
+    assert.deepEqual(ids(run([[0, off], [10, og(on())], [20, on()]], rules)[2]), real, "off -> unknown -> on");
+    assert.deepEqual(ids(run([[0, og(on())], [10, on()]], rules)[1]), real, "unknown -> on");
+    assert.deepEqual(ids(run([[0, off], [10, null], [20, on()]], rules)[2]), real, "stream lost (null frame) in between");
+    assert.deepEqual(ids(run([[0, off], [10, { ...off, source: null }], [20, on()]], rules)[2]), real, "no source in between");
+    assert.deepEqual(ids(run([[0, { ...off, source: "demo" }], [10, on()]], rules)[1]), real, "demo with the ignition off, then the mod with it on");
+    assert.deepEqual(ids(run([[0, on({ source: "demo" })], [10, on()]], rules)[1]), real, "source switch with the ignition on");
+  });
+
+  it("ends at once when the ignition leaves on, the source changes or the signal goes; on again restarts it in full", () => {
+    const out = run([[0, off], [100, on()], [1000, acc], [1100, on()], [1100 + BULB_CHECK_MS - 1, on()], [1100 + BULB_CHECK_MS, on()]], rules);
+    assert.deepEqual(ids(out[1]), all);
+    assert.deepEqual(ids(out[2]), [], "accessory: the check ends (and these lamps have no power)");
+    assert.deepEqual(ids(out[3]), all, "restarted");
+    assert.deepEqual(ids(out[4]), all, "a full BULB_CHECK_MS from the second edge");
+    assert.deepEqual(ids(out[5]), real);
+    const og = (f) => ({ ...f, ignition: null });
+    assert.deepEqual(ids(run([[0, off], [100, on()], [200, og(on())]], rules)[2]), real, "ignition becomes unknown");
+    assert.deepEqual(ids(run([[0, off], [100, on()], [200, on({ source: "outgauge" })]], rules)[2]), real, "another source takes over");
+    assert.deepEqual(ids(run([[0, off], [100, on()], [200, null], [300, on()]], rules)[3]), real, "stream lost and back");
+  });
+
+  it("runs out on the clock alone: resolving the same frame again later ends it and changes nothing else", () => {
+    let memory = initialLampMemory();
+    const rules1 = { bulbCheck: ["abs"] };
+    memory = resolveLamps(off, 0, memory, rules1).memory;
+    assert.equal(bulbCheckRunning(memory), false);
+    const f = on({ fuel: LOW_FUEL.on - 0.01, lamps: { lowFuel: null } });
+    let r = resolveLamps(f, 10, memory, rules1);
+    assert.equal(bulbCheckRunning(r.memory), true);
+    assert.equal(r.lamps.abs, true);
+    r = resolveLamps(f, 1000, r.memory, rules1);
+    assert.equal(r.lamps.abs, true);
+    r = resolveLamps(f, 10 + BULB_CHECK_MS, r.memory, rules1);
+    assert.equal(bulbCheckRunning(r.memory), false);
+    assert.deepEqual(ids(r.lamps), [...real, "lowFuel"].sort());
+    assert.deepEqual(resolveLamps(f, 10 + BULB_CHECK_MS + 5000, r.memory, rules1), r, "idle afterwards");
+  });
+
+  it("lights only the lamps the style lists, and nothing for a style without rules", () => {
+    const out = run([[0, off], [10, on({ lamps: { oil: false, battery: false, handbrake: false } })]], { bulbCheck: ["abs", "cruise", "nope"] });
+    assert.deepEqual(ids(out[1]), ["abs", "cruise"]);
+    assert.deepEqual(ids(run([[0, off], [10, on()]])[1]), real);
+    assert.deepEqual(lightBulbCheck({ abs: false, tc: true }, { bulbCheck: ["abs", "oil"] }), { abs: true, tc: true });
+    assert.deepEqual(lightBulbCheck({ abs: false }), { abs: false });
+  });
+
+  it("Carina: tests every lamp on the cluster, from one list in its lamp module", () => {
+    assert.equal(carina.lampRules, LAMP_RULES);
+    assert.equal(LAMP_RULES.bulbCheck, BULB_CHECK_LAMPS);
+    assert.deepEqual([...BULB_CHECK_LAMPS].sort(), LAMP_DEFS.map((d) => d.id).sort());
+    assert.deepEqual([...BULB_CHECK_LAMPS].sort(), all);
+    const out = run([[0, off], [10, on()]], carina.lampRules);
+    assert.deepEqual(ids(out[1]), all);
   });
 });
 

@@ -48,6 +48,8 @@
  * @property {string} id
  * @property {StyleLayout} layout
  * @property {(ctx: StyleContext) => StyleInstance} mount
+ * @property {import("../lamps.js").LampRules} [lampRules]
+ *   lamp behaviour the style opts into, e.g. which lamps the bulb check lights
  */
 
 /**
@@ -93,7 +95,7 @@
  * @property {(frame: Frame|null, now: number) => void} setFrame
  *   a new frame (null: no stream), `now` its arrival time in ms: retarget needles and gauges
  * @property {(lamps: Record<string, boolean>) => void} setLamps
- *   lamp states for the ids in LAMP_IDS (lamps.js resolveLamps)
+ *   lamp states for the ids in LAMP_IDS (lamps.js resolveLamps, bulb check included)
  * @property {(on: boolean) => void} setNight
  *   whether the dash illumination is wanted (lamps.js illuminationWanted);
  *   what that looks like is the style's lighting model

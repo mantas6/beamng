@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { GAME_SMOOTHING } from "../public/js/dash/reconstruct.js";
 import {
-  GEARS_LOOP_S, createFrameClock, createGameSmoother, createSendGate, gearsDrive,
+  DRIVES, GEARS_LOOP_S, IGNITION_LOOP_S, IGNITION_STEPS, createFrameClock, createGameSmoother, createSendGate, fakeDrive, gearsDrive, ignitionDrive,
 } from "../scripts/lib/fake-sender.js";
 
 /** Frame times (ms) for `seconds` of a frame clock. */
@@ -80,5 +80,39 @@ describe("gears drive", () => {
     assert.equal(at(1).kmh, 0);
     assert.ok(at(28).rpm > 4000 && at(28).kmh === 0 && at(28).gear === 0, "blip in neutral");
     assert.deepEqual(at(5.5), { ...at(5.5 + GEARS_LOOP_S), t: 5.5 });
+  });
+});
+
+describe("ignition in the drives", () => {
+  it("loop: accessory, then on with the engine still off (the bulb check runs into the start), then on", () => {
+    assert.equal(fakeDrive(0).ignition, 1);
+    assert.equal(fakeDrive(1.6).ignition, 2);
+    assert.equal(fakeDrive(1.6).running, false);
+    assert.equal(fakeDrive(3.5).running, true);
+    assert.equal(fakeDrive(41).ignition, 1, "and again on the next loop");
+    for (let t = 0; t < GEARS_LOOP_S; t += 0.5) assert.equal(gearsDrive(t).ignition, 2);
+  });
+
+  it("ignition: a parked key cycle from off, with a long stop at on before the start", () => {
+    assert.equal(DRIVES.ignition, ignitionDrive);
+    const changes = [];
+    for (let i = 0; i < IGNITION_LOOP_S * 2 * 100; i++) {
+      const t = i / 100;
+      const d = ignitionDrive(t);
+      if (d.ignition !== changes.at(-1)?.ignition) changes.push({ t: Math.round(d.cycle * 100) / 100, ignition: d.ignition });
+      assert.equal(d.kmh, 0);
+      assert.equal(d.handbrake, true);
+      assert.equal(d.running, d.rpm === 800, `idling exactly while running, ${t} s`);
+      if (d.ignition < 2) assert.equal(d.running, false);
+    }
+    assert.deepEqual(changes.slice(0, IGNITION_STEPS.length).map((c) => c.ignition), [0, 1, 2, 3, 2, 0]);
+    assert.deepEqual(changes.slice(0, IGNITION_STEPS.length).map((c) => c.t), IGNITION_STEPS.map(([from]) => from));
+    assert.equal(changes.length, 2 * IGNITION_STEPS.length - 1, "loops (off at the end runs into off at the start)");
+    const on = IGNITION_STEPS.find(([, level]) => level === 2)[0];
+    const start = IGNITION_STEPS.find(([, level]) => level === 3)[0];
+    assert.ok(start - on >= 6, "engine stopped well past the end of the bulb check");
+    assert.equal(ignitionDrive(on + 5).running, false);
+    assert.equal(ignitionDrive(start + 0.5).rpm, 250, "cranking");
+    assert.equal(ignitionDrive(start + 2).running, true);
   });
 });

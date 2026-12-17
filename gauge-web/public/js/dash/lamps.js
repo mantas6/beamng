@@ -1,8 +1,9 @@
 // @ts-check
 /**
  * Warning and indicator lamps, no DOM, shared by every style: which lamps
- * are lit for a frame, how bright an incandescent bulb is while it
- * switches, and whether the dash illumination is wanted.
+ * are lit for a frame (with the bulb check after the ignition comes on),
+ * how bright an incandescent bulb is while it switches, and whether the
+ * dash illumination is wanted.
  */
 
 /**
@@ -26,14 +27,45 @@ const FROM_FRAME = [
 export const LOW_FUEL = Object.freeze({ on: 0.1, off: 0.13 });
 
 /**
+ * Bulb check: how long, ms, the lamps a style lists in `LampRules.bulbCheck`
+ * stay lit from the moment the ignition comes on, as a cluster tests its
+ * bulbs. Lamps the frame has on stay on afterwards.
+ */
+export const BULB_CHECK_MS = 3000;
+
+/**
+ * @typedef {object} LampRules
+ * Lamp behaviour a style opts into (DashStyle.lampRules).
+ * @property {readonly string[]} [bulbCheck]  lamp ids the bulb check lights (none if absent)
+ */
+
+/**
  * @typedef {object} LampMemory
- * State the derived low-fuel lamp carries between frames (its hysteresis).
- * @property {boolean} lowFuel
+ * State carried between frames.
+ * @property {boolean} lowFuel            the derived low-fuel lamp (its hysteresis)
+ * @property {string|null} source         source of the previous frame; null: none since (re)starting
+ * @property {boolean|null} ignitionOn    the previous frame's ignition at "on" or beyond; null: unknown
+ * @property {number|null} checkFrom      ms, start of the running bulb check; null: none running
  */
 
 /** @returns {LampMemory} */
 export function initialLampMemory() {
-  return { lowFuel: false };
+  return { lowFuel: false, source: null, ignitionOn: null, checkFrom: null };
+}
+
+/**
+ * Whether a bulb check is running, so the lamps need resolving again when it
+ * runs out even if no frame arrives. @param {LampMemory} memory
+ */
+export const bulbCheckRunning = (memory) => memory.checkFrom !== null;
+
+/**
+ * Light the bulb-check lamps on top of resolved lamp states (in place).
+ * @param {Record<string, boolean>} lamps @param {LampRules} [rules]
+ */
+export function lightBulbCheck(lamps, rules = {}) {
+  for (const id of rules.bulbCheck ?? []) if (id in lamps) lamps[id] = true;
+  return lamps;
 }
 
 /**
@@ -45,8 +77,8 @@ export function initialLampMemory() {
  */
 
 /**
- * The full set of lamp states for a frame. Pure: the derived low-fuel
- * lamp's memory goes in and comes out.
+ * The full set of lamp states for a frame. Pure: the memory goes in and
+ * comes out, and `now` is the dashboard's clock.
  *
  * - Lamp bits are true / false / null; null (the source cannot report the
  *   lamp, or the car lacks it) stays dark. Exception: a null low-fuel bit is
@@ -54,12 +86,21 @@ export function initialLampMemory() {
  * - With the ignition off or at accessory only the turn signals / hazards and
  *   the headlamp indicators can light; with no signal nothing does. With the
  *   ignition unknown (null, OutGauge) the bits are trusted as they are.
+ * - Bulb check: when the ignition reaches on (2) or starting (3) from off or
+ *   accessory, the lamps in `rules.bulbCheck` light for BULB_CHECK_MS
+ *   whatever their bits say (unknown ones too), the engine starting or not.
+ *   It needs a known edge between two frames of the same source: not on the
+ *   first frame after (re)connecting, a gap in the signal or a change of
+ *   source, and never with an unknown ignition. The ignition leaving on, or
+ *   becoming unknown, ends it at once; coming on again starts a full one.
  *
  * @param {LampFrame|null} frame
+ * @param {number} now ms
  * @param {LampMemory} memory
+ * @param {LampRules} [rules]  the mounted style's
  * @returns {{ lamps: Record<string, boolean>, memory: LampMemory }}
  */
-export function resolveLamps(frame, memory) {
+export function resolveLamps(frame, now, memory, rules = {}) {
   /** @type {Record<string, boolean>} */
   const lamps = {};
   for (const id of LAMP_IDS) lamps[id] = false;
@@ -71,10 +112,17 @@ export function resolveLamps(frame, memory) {
   for (const id of FROM_FRAME) lamps[id] = bits[id] === true && (powered || UNSWITCHED.has(id));
 
   const fuel = frame.fuel ?? 1;
-  const next = { lowFuel: memory.lowFuel ? fuel < LOW_FUEL.off : fuel < LOW_FUEL.on };
-  lamps.lowFuel = powered && (bits.lowFuel == null ? next.lowFuel : bits.lowFuel === true);
+  const lowFuel = memory.lowFuel ? fuel < LOW_FUEL.off : fuel < LOW_FUEL.on;
+  lamps.lowFuel = powered && (bits.lowFuel == null ? lowFuel : bits.lowFuel === true);
 
-  return { lamps, memory: next };
+  const ignitionOn = ign === null ? null : ign >= 2;
+  const sameSource = memory.source === frame.source;
+  let checkFrom = ignitionOn && sameSource ? memory.checkFrom : null;
+  if (ignitionOn && sameSource && memory.ignitionOn === false) checkFrom = now;
+  if (checkFrom !== null && now - checkFrom >= BULB_CHECK_MS) checkFrom = null;
+  if (checkFrom !== null) lightBulbCheck(lamps, rules);
+
+  return { lamps, memory: { lowFuel, source: frame.source, ignitionOn, checkFrom } };
 }
 
 /**

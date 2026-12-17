@@ -15,8 +15,7 @@ runSender({
   defaultPort: 4445,
   flags: { "oil-low": "report the engine oil level as low (the oil-level lamp)" },
   packet(d, flags) {
-    // Accessory for the first 1.5 s, then ignition on (cranking is not simulated).
-    const ignition = d.running || d.cycle >= 1.5 ? 2 : 1;
+    const { ignition } = d;
     let on = 0;
     if (!d.running && ignition >= 2) on |= L.oil | L.battery;
     if (d.handbrake) on |= L.handbrake;

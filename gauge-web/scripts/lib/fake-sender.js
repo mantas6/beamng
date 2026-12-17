@@ -9,13 +9,16 @@ import { GAME_SMOOTHING } from "../../public/js/dash/reconstruct.js";
 const RATIOS = [0, 7.2, 12.8, 19, 25.5, 32]; // km/h per 1000 rpm, per gear
 
 /**
- * State of a 40 s looping drive at `t` seconds: engine off for the first
- * 3 s, then a slow speed wave between 0 and ~120 km/h.
+ * State of a 40 s looping drive at `t` seconds: ignition at accessory for the
+ * first 1.5 s, then on with the engine off until 3 s (cranking is not
+ * simulated), then a slow speed wave between 0 and ~120 km/h.
  * @param {number} t
  */
 export function fakeDrive(t) {
   const cycle = t % 40;
   const running = cycle >= 3;
+  // 0 off, 1 accessory, 2 on, 3 starting
+  const ignition = /** @type {0|1|2|3} */ (running || cycle >= 1.5 ? 2 : 1);
   const kmh = running ? Math.max(0, 60 - 60 * Math.cos(((cycle - 3) / 37) * 2 * Math.PI)) : 0;
   let gear = 1;
   while (gear < RATIOS.length - 1 && kmh / RATIOS[gear] > 4.5) gear++;
@@ -24,6 +27,7 @@ export function fakeDrive(t) {
   return {
     t,
     cycle,
+    ignition,
     running,
     kmh,
     /** 0 = neutral (stopped), else 1..5 */
@@ -156,8 +160,55 @@ export function gearsDrive(t) {
   };
 }
 
+/** Length of the `ignition` drive's loop, s. */
+export const IGNITION_LOOP_S = 24;
+
+/**
+ * The `ignition` drive's key positions, [from s, ignition]: off, accessory,
+ * on with the engine stopped for long enough to see the lamps that stay on
+ * after the bulb check, starting, idling, off again; parked throughout.
+ * @type {readonly [number, 0|1|2|3][]}
+ */
+export const IGNITION_STEPS = Object.freeze([[0, 0], [2, 1], [3, 2], [12, 3], [13, 2], [19, 0]]);
+/** When the engine fires in the `ignition` drive, s: 0.8 s on the starter. */
+const IGNITION_FIRES_S = 12.8;
+
+/**
+ * State of the `ignition` drive at `t` seconds (loops every IGNITION_LOOP_S):
+ * a parked car through a key cycle (IGNITION_STEPS), for the lamps; the
+ * engine idles from when it fires until the ignition goes off.
+ * @param {number} t
+ * @returns {DriveState}
+ */
+export function ignitionDrive(t) {
+  const lt = ((t % IGNITION_LOOP_S) + IGNITION_LOOP_S) % IGNITION_LOOP_S;
+  /** @type {0|1|2|3} */
+  let ignition = 0;
+  for (const [from, level] of IGNITION_STEPS) if (lt >= from) ignition = level;
+  const running = ignition >= 2 && lt >= IGNITION_FIRES_S;
+  const base = fakeDrive(lt + 10);
+  return {
+    ...base,
+    t,
+    cycle: lt,
+    ignition,
+    running,
+    kmh: 0,
+    gear: 0,
+    rpm: running ? 800 : ignition === 3 ? 250 : 0,
+    accelerating: false,
+    boost: 0,
+    throttle: 0,
+    brake: 0,
+    signalL: false,
+    highBeam: false,
+    handbrake: true,
+    cruise: false,
+  };
+}
+
 /** Drives selectable with --drive. */
-export const DRIVES = Object.freeze({ loop: fakeDrive, gears: gearsDrive });
+export const DRIVES = Object.freeze({ loop: fakeDrive, gears: gearsDrive, ignition: ignitionDrive });
 
 /**
  * When the game produces graphics frames: `next()` returns the time to the
@@ -265,8 +316,10 @@ the game does.
   --jitter <0..0.9>    random frame-time variation, share of a frame (default 0)
   --hitch-every <s>    a stall every this many seconds (default 0 = none)
   --hitch-ms <ms>      stall length, or a range such as 250-400 (default 300)
-  --drive loop|gears   loop: slow 40 s drive with lamps; gears: a 30 s run
-                       through the gears with shifts and blips (default loop)
+  --drive <name>       loop: slow 40 s drive with lamps; gears: a 30 s run
+                       through the gears with shifts and blips; ignition: a
+                       parked 24 s key cycle (off, accessory, on with the
+                       engine stopped, start, idle, off) (default loop)
   --raw                send rpm and speed without the game's smoothing${Object.entries(flags).map(([name, help]) => `\n  --${name.padEnd(19)}${help}`).join("")}`);
     process.exit(0);
   }

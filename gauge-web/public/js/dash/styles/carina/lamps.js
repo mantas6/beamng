@@ -45,6 +45,19 @@ export const LAMP_DEFS = Object.freeze([
 ]);
 
 /**
+ * Lamps the bulb check lights when the ignition comes on (for how long:
+ * BULB_CHECK_MS in ../../lamps.js): every lamp of the cluster, the turn
+ * signals, headlamp indicators and CRUISE included. A real cluster tests only
+ * its warning lamps; to do that, list their ids here instead, e.g.
+ * ["tc", "abs", "checkEngine", "oilLevel", "oil", "battery", "handbrake", "lowFuel"].
+ * @type {readonly string[]}
+ */
+export const BULB_CHECK_LAMPS = Object.freeze(LAMP_DEFS.map((def) => def.id));
+
+/** The lamp rules the core applies for this style (DashStyle.lampRules). */
+export const LAMP_RULES = Object.freeze({ bulbCheck: BULB_CHECK_LAMPS });
+
+/**
  * The slot circle of a lamp.
  * @param {LampDef} def
  */

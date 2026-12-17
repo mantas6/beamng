@@ -216,7 +216,6 @@ export function createDemoModel() {
     const ignOn = s.ignition >= 2;
     const anyPower = s.ignition >= 1;
     const blink = lt % 0.7 < 0.35;
-    const bulbCheck = ignOn && (!st.running || st.runningFor < 2);
     const signalL = (anyPower && s.signalL) || s.hazard;
     const signalR = (anyPower && s.signalR) || s.hazard;
 
@@ -251,11 +250,11 @@ export function createDemoModel() {
         battery: ignOn && !st.running,
         checkEngine: ignOn && !st.running,
         lowFuel: ignOn && st.fuel < LOW_FUEL,
-        abs: bulbCheck,
-        tc: bulbCheck,
+        // Fitted but never needed on this drive (the dashboard's bulb check lights them when the ignition comes on)
+        abs: false,
+        tc: false,
         cruise: st.running && s.cruise,
-        // The oil level is fine on the demo drive: only the bulb check at start-up
-        oilLevel: bulbCheck,
+        oilLevel: false,
       },
     };
   }

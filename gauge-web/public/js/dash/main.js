@@ -1,7 +1,7 @@
 // @ts-check
 import { connectStream } from "../stream.js";
 import { autoHide, shortcutAllowed } from "./controls.js";
-import { illuminationWanted, initialLampMemory, resolveLamps } from "./lamps.js";
+import { LAMP_IDS, bulbCheckRunning, illuminationWanted, initialLampMemory, lightBulbCheck, resolveLamps } from "./lamps.js";
 import { createDistanceTracker } from "./odometer.js";
 import { parseParams } from "./params.js";
 import { fullscreen, keepScreenAwake } from "./screen.js";
@@ -115,7 +115,9 @@ function runStatic() {
     fuel: params.fuel ?? NaN,
     waterTemp: params.temp ?? NaN,
   };
-  const lamps = Object.fromEntries(params.lamps.map((id) => [id, true]));
+  const lamps = Object.fromEntries(LAMP_IDS.map((id) => [id, params.lamps.includes(id)]));
+  // Static mode never runs the bulb check by itself; `bulbCheck=1` shows it as it looks while it runs.
+  if (params.bulbCheck) lightBulbCheck(lamps, switcher.mounted?.style.lampRules);
   style().snap(frame, { lamps, night: params.night }, createDistanceTracker({ total: params.odometer, trip: params.trip }));
 }
 
@@ -184,6 +186,14 @@ function runLive() {
   };
   switcher.start(getStyle(params.style).id);
 
+  /** @param {any} f @param {number} now */
+  function updateLamps(f, now) {
+    const resolved = resolveLamps(f, now, lampMemory, switcher.mounted?.style.lampRules);
+    lampMemory = resolved.memory;
+    lamps = resolved.lamps;
+    style().setLamps(lamps);
+  }
+
   /** @param {any} f */
   function onFrame(f) {
     const now = performance.now();
@@ -191,10 +201,7 @@ function runLive() {
     view.setFrame(f, now);
     tracker.update(f, now);
     if (f) view.showVariant(selector.update(f));
-    const resolved = resolveLamps(f, lampMemory);
-    lampMemory = resolved.memory;
-    lamps = resolved.lamps;
-    view.setLamps(lamps);
+    updateLamps(f, now);
     lastFrame = f;
     haveFrame = true;
     night = illuminationWanted(illuminationSetting, f);
@@ -234,6 +241,8 @@ function runLive() {
 
   /** @param {number} now */
   function tick(now) {
+    // A running bulb check ends on time even when frames come slowly or stall; the same frame again changes nothing else.
+    if (haveFrame && bulbCheckRunning(lampMemory)) updateLamps(lastFrame, now);
     style().render(now, tracker);
     statusLine?.set(statusDelay.update(connectionMessage(streamState, lastFrame), now));
     requestAnimationFrame(tick);
