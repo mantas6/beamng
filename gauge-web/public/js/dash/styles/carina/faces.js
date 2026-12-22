@@ -112,10 +112,11 @@ const markRadius = SECTOR.arc - SECTOR.mark.length / 2;
 
 /**
  * Fuel and temperature needle: the real one is broad at the hub and tapers to
- * half that; it reaches the inner end of the marks. The fuel needle rests on
- * E; the temperature needle's cold stop is below C, where it lies until the
- * engine warms up.
- * @param {number} restBelow
+ * half that; it reaches the inner end of the marks. Unpowered, both needles
+ * fall well past the bottom mark, onto a stop beside the E or C (an empty
+ * tank with the ignition on reads exactly E); the temperature needle also
+ * lies on that cold stop until the engine warms up.
+ * @param {number} restBelow  degrees below the bottom mark
  * @returns {NeedleShape}
  */
 const sectorNeedle = (restBelow) => ({
@@ -173,8 +174,8 @@ function sector(kind, side, ends, extraTicks, icon, iconAt, restBelow) {
 export const SMALL_GAUGES = Object.freeze({
   fuel: sector("fuel", 1, ["E", "F"], [
     { at: [0.25, 0.5, 0.75], rOuter: SECTOR.arc, ...SECTOR.minor, cls: "minor" },
-  ], "fuel", { size: 0.28, y: 0 }, 0),
+  ], "fuel", { size: 0.28, y: 0 }, 22),
   temp: sector("temp", -1, ["C", "H"], [
     { at: [TEMP_RED], rOuter: SECTOR.arc - 0.093, length: 0.11, width: 0.046, cls: "zone-red" },
-  ], "temp", { size: 0.28, y: -0.03 }, 10),
+  ], "temp", { size: 0.28, y: -0.03 }, 22),
 });

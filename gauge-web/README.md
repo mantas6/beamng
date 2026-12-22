@@ -242,13 +242,13 @@ without overshoot. They are modelled as two lags in series (heater coil 1.0 s,
 then bimetal and needle 1.8 s for the temperature; 2.0 s and 3.6 s for the
 slower fuel gauge), so the temperature needle takes about 7 s and the fuel
 needle about 14 s to cover most of a change. They are on the ignition circuit:
-with the ignition off or no signal they sink slowly back, the fuel needle onto
-E and the temperature needle onto its cold stop just below C, and climb slowly
-to the reading when it comes on (an unknown ignition, as from OutGauge, counts
-as on).
+with the ignition off or no signal they sink slowly back well past the bottom
+mark, onto a stop beside E or C (22° below the mark), and climb slowly to the
+reading when it comes on (an unknown ignition, as from OutGauge, counts as on).
+An empty tank with the ignition on reads exactly E.
 
 The temperature scale is deliberately not linear, like the original: the
-needle stays on the cold stop below C up to 35 °C, reaches C at 55 °C, sits
+needle stays on the cold stop below C up to 30 °C, reaches C at 55 °C, sits
 nearly still a little below the middle across the normal 80-100 °C range,
 passes the red mark at about 125 °C and reaches H at about 128 °C
 (`TEMP_POINTS` in `styles/carina/tuning.js`).
