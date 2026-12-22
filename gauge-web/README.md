@@ -243,7 +243,7 @@ then bimetal and needle 1.8 s for the temperature; 2.0 s and 3.6 s for the
 slower fuel gauge), so the temperature needle takes about 7 s and the fuel
 needle about 14 s to cover most of a change. They are on the ignition circuit:
 with the ignition off or no signal they sink slowly back well past the bottom
-mark, onto a stop beside E or C (22° below the mark), and climb slowly to the
+mark, onto a stop beside E or C (18° below the mark), and climb slowly to the
 reading when it comes on (an unknown ignition, as from OutGauge, counts as on).
 An empty tank with the ignition on reads exactly E.
 

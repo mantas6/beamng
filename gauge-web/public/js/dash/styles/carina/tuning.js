@@ -32,14 +32,14 @@ export const THERMAL = Object.freeze({
 /**
  * Coolant temperature (deg C) to gauge position (0 = the C mark, 1 = the H
  * mark). Like a real gauge it is deliberately not linear: a cold engine
- * leaves the needle on its cold stop 22 degrees below C (the temperature
- * needle's restBelow in faces.js, 22/80 of the scale) up to 30, it climbs
+ * leaves the needle on its cold stop 18 degrees below C (the temperature
+ * needle's restBelow in faces.js, 18/80 of the scale) up to 30, it climbs
  * gently to C at 55, sits nearly still a little below the middle across the
  * normal running range and only then rises past the red mark (from about 125)
  * to H.
  */
 export const TEMP_POINTS = Object.freeze([
-  Object.freeze([30, -0.275]), // leaves the cold stop
+  Object.freeze([30, -0.225]), // leaves the cold stop
   Object.freeze([55, 0]), // C
   Object.freeze([80, 0.42]), // warm
   Object.freeze([100, 0.48]), // end of the normal plateau, still below mid-scale

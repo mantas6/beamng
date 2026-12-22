@@ -174,8 +174,8 @@ function sector(kind, side, ends, extraTicks, icon, iconAt, restBelow) {
 export const SMALL_GAUGES = Object.freeze({
   fuel: sector("fuel", 1, ["E", "F"], [
     { at: [0.25, 0.5, 0.75], rOuter: SECTOR.arc, ...SECTOR.minor, cls: "minor" },
-  ], "fuel", { size: 0.28, y: 0 }, 22),
+  ], "fuel", { size: 0.28, y: 0 }, 18),
   temp: sector("temp", -1, ["C", "H"], [
     { at: [TEMP_RED], rOuter: SECTOR.arc - 0.093, length: 0.11, width: 0.046, cls: "zone-red" },
-  ], "temp", { size: 0.28, y: -0.03 }, 22),
+  ], "temp", { size: 0.28, y: -0.03 }, 18),
 });

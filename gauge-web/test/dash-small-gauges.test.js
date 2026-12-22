@@ -167,10 +167,10 @@ describe("sector gauge faces", () => {
 
   it("rest like the real gauges: well below E and C, but an empty tank reads E", () => {
     const fuelStop = restAngle(fuel.scale, fuel.needle);
-    assert.equal(fuel.scale.startAngle - fuelStop, 22, "22 degrees below E, away from the scale");
+    assert.equal(fuel.scale.startAngle - fuelStop, 18, "18 degrees below E, away from the scale");
     assert.equal(needleAngle(fuel.scale, fuel.needle, 0), fuel.scale.startAngle);
     const coldStop = restAngle(temp.scale, temp.needle);
-    assert.equal(coldStop - temp.scale.startAngle, 22, "22 degrees below C, away from the scale");
+    assert.equal(coldStop - temp.scale.startAngle, 18, "18 degrees below C, away from the scale");
     assert.equal(needleAngle(temp.scale, temp.needle, tempGaugePosition(20)), coldStop);
     assert.equal(needleAngle(temp.scale, temp.needle, tempGaugePosition(55)), temp.scale.startAngle);
     assert.equal(needleAngle(fuel.scale, fuel.needle, 1), fuel.scale.endAngle);
