@@ -516,7 +516,7 @@ async function until(fn, ms = 1000) {
 describe("mod source", () => {
   it("receives a real datagram and outranks outgauge", async () => {
     const hub = createHub();
-    const source = createModSource({ hub, settings: fakeSettings({ enabled: true, port: 0 }), log: { log() {}, error() {} } });
+    const source = createModSource({ hub, settings: fakeSettings({ enabled: true }), port: 0, log: { log() {}, error() {} } });
     try {
       await source.settled();
       const { port, listening } = source.state();

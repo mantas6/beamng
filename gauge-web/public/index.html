@@ -86,32 +86,20 @@
         <fieldset class="group">
           <legend>BeamNG mod <span class="tag">recommended</span></legend>
           <label class="check"><input type="checkbox" name="mod.enabled"><span>Receive mod packets</span></label>
-          <div class="field">
-            <label for="f-mod-port">UDP port</label>
-            <input id="f-mod-port" name="mod.port" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" class="port">
-          </div>
-          <div class="field">
-            <label for="f-mod-host">Address the game sends to</label>
-            <input id="f-mod-host" name="mod.targetHost" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="f-mod-host-hint">
-            <p class="hint" id="f-mod-host-hint">Leave it at 127.0.0.1 when the game runs on the same machine as this server; otherwise enter this server's address.</p>
-          </div>
-          <p class="sub" id="install-label">Install command for the saved values</p>
+          <p class="hint">On UDP port <span id="mod-port">4445</span> (the server's <code>--mod-port</code>).</p>
+          <p class="sub" id="install-label">Install command for this port</p>
           <div class="command">
-            <code id="install-command" aria-labelledby="install-label"></code>
+            <code id="install-command" aria-labelledby="install-label">scripts/install-mod.sh</code>
             <button type="button" class="small" id="copy-command">Copy</button>
           </div>
-          <p class="hint">Run it in the gauge-web folder on the machine with the game. Re-run it after changing the port or the address, then restart the game.</p>
+          <p class="hint">Run it in the gauge-web folder on the machine with the game, then restart the game. When the game runs on another machine, add <code>--host</code> with this server's address.</p>
         </fieldset>
 
         <fieldset class="group">
           <legend>OutGauge</legend>
           <label class="check"><input type="checkbox" name="outgauge.enabled"><span>Receive OutGauge packets</span></label>
-          <div class="field">
-            <label for="f-og-port">UDP port</label>
-            <input id="f-og-port" name="outgauge.port" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" class="port">
-          </div>
           <p class="hint">In the game: <b>Options</b>, the OutGauge settings (with the protocol / UDP output options); enable OutGauge.<br>
-            Set its IP to 127.0.0.1 (same machine) or this server's address, and its port to <span id="og-port-hint">4444</span>.</p>
+            Set its IP to 127.0.0.1 (same machine) or this server's address, and its port to <span id="og-port">4444</span> (the server's <code>--outgauge-port</code>).</p>
         </fieldset>
 
         <fieldset class="group">
@@ -120,28 +108,6 @@
           <p class="hint" id="demo-hint">Shown only while neither the mod nor OutGauge sends data.</p>
         </fieldset>
 
-        <div class="actions">
-          <p class="error" role="alert" data-error></p>
-          <p class="ok" role="status" data-ok></p>
-          <button type="submit" class="primary" disabled>Save</button>
-        </div>
-      </form>
-
-      <form id="form-server" class="settings-form" novalidate aria-labelledby="h-server">
-        <h2 id="h-server">Server</h2>
-        <p class="note">Changes here take effect only after the server is restarted. <code>--host</code>, <code>--port</code> and <code>PORT</code> override them for a run.</p>
-        <div class="row">
-          <div class="field">
-            <label for="f-http-host">Listen address</label>
-            <input id="f-http-host" name="http.host" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="f-http-host-hint">
-          </div>
-          <div class="field">
-            <label for="f-http-port">Web port</label>
-            <input id="f-http-port" name="http.port" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" class="port">
-          </div>
-        </div>
-        <p class="hint" id="f-http-host-hint">0.0.0.0 accepts connections from every network interface.</p>
-        <p class="hint" id="server-running"></p>
         <div class="actions">
           <p class="error" role="alert" data-error></p>
           <p class="ok" role="status" data-ok></p>

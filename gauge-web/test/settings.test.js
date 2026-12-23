@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
-import { DEFAULT_SETTINGS, SettingsError, createSettingsStore, defaultSettings, mergeSettings, validateSettings } from "../server/settings.js";
+import { DEFAULT_SETTINGS, SettingsError, createSettingsStore, defaultSettings, dropMovedSettings, mergeSettings, validateSettings } from "../server/settings.js";
 
 const silent = { warnings: [], warn(...args) { this.warnings.push(args.join(" ")); } };
 const dirs = [];
@@ -17,25 +17,19 @@ after(() => dirs.forEach((dir) => rmSync(dir, { recursive: true, force: true }))
 describe("validateSettings", () => {
   it("accepts the defaults", () => {
     assert.doesNotThrow(() => validateSettings(defaultSettings()));
-    assert.equal(DEFAULT_SETTINGS.http.host, "0.0.0.0");
-    assert.equal(DEFAULT_SETTINGS.http.port, 8500);
+    assert.deepEqual(DEFAULT_SETTINGS.mod, { enabled: true });
   });
 
   const bad = [
-    [{ http: { port: 0 } }, /http.port/],
-    [{ http: { port: 8500.5 } }, /http.port/],
-    [{ http: { port: "8500" } }, /http.port/],
-    [{ http: { host: "" } }, /http.host/],
     [{ outgauge: { enabled: "yes" } }, /outgauge.enabled/],
-    [{ mod: { targetHost: "a b" } }, /mod.targetHost/],
+    [{ mod: { port: 4445 } }, /unknown setting "mod.port"/],
+    [{ http: { port: 8500 } }, /unknown setting "http"/],
     [{ demo: 1 }, /demo/],
     [{ display: { variant: "9k" } }, /display.variant/],
     [{ display: { style: "avensis" } }, /display.style/],
     [{ display: { illumination: "dim" } }, /display.illumination/],
     [{ display: null }, /display must be an object/],
     [{ extra: true }, /unknown setting "extra"/],
-    [{ http: { tls: true } }, /unknown setting "http.tls"/],
-    [{ outgauge: { port: 4445 } }, /must be different/],
   ];
   for (const [patch, message] of bad) {
     it(`rejects ${JSON.stringify(patch)}`, () => {
@@ -49,8 +43,23 @@ describe("validateSettings", () => {
 
   it("reports missing keys", () => {
     const s = defaultSettings();
-    delete s.mod.port;
-    assert.throws(() => validateSettings(s), /missing setting "mod.port"/);
+    delete s.mod.enabled;
+    assert.throws(() => validateSettings(s), /missing setting "mod.enabled"/);
+  });
+});
+
+describe("dropMovedSettings", () => {
+  it("removes the addresses and ports of older versions", () => {
+    const old = {
+      http: { host: "0.0.0.0", port: 8500 },
+      outgauge: { enabled: false, port: 4444 },
+      mod: { enabled: true, port: 4445, targetHost: "127.0.0.1" },
+      demo: true,
+    };
+    assert.deepEqual(dropMovedSettings(old), ["http.host", "http.port", "outgauge.port", "mod.port", "mod.targetHost"]);
+    assert.deepEqual(old, { outgauge: { enabled: false }, mod: { enabled: true }, demo: true });
+    assert.deepEqual(dropMovedSettings(old), []);
+    assert.deepEqual(dropMovedSettings(null), []);
   });
 });
 
@@ -81,23 +90,18 @@ describe("settings store", () => {
     const seen = [];
     store.onChange((next, prev) => seen.push([next.demo, prev.demo]));
     const result = store.update({ demo: true });
-    assert.equal(result.settings.demo, true);
-    assert.equal(result.restartRequired, false);
+    assert.deepEqual(result, { settings: { ...defaultSettings(), demo: true } });
     assert.deepEqual(seen, [[true, false]]);
     assert.equal(JSON.parse(readFileSync(path.join(dataDir, "settings.json"), "utf8")).demo, true);
     assert.equal(createSettingsStore({ dataDir, log: silent }).get().demo, true);
   });
 
-  it("flags http changes as needing a restart", () => {
-    const store = createSettingsStore({ dataDir: tempDir(), log: silent });
-    assert.equal(store.update({ http: { port: 8600 } }).restartRequired, true);
-  });
-
   it("rejects invalid updates and keeps the old state", () => {
     const store = createSettingsStore({ dataDir: tempDir(), log: silent });
-    assert.throws(() => store.update({ outgauge: { port: 70000 } }), SettingsError);
+    assert.throws(() => store.update({ outgauge: { enabled: "no" } }), SettingsError);
+    assert.throws(() => store.update({ mod: { port: 5000 } }), SettingsError);
     assert.throws(() => store.update([]), SettingsError);
-    assert.equal(store.get().outgauge.port, 4444);
+    assert.equal(store.get().outgauge.enabled, true);
   });
 
   it("fills keys missing from an older file", () => {
@@ -105,7 +109,26 @@ describe("settings store", () => {
     writeFileSync(path.join(dataDir, "settings.json"), JSON.stringify({ demo: true }));
     const store = createSettingsStore({ dataDir, log: silent });
     assert.equal(store.get().demo, true);
-    assert.equal(store.get().http.port, 8500);
+    assert.equal(store.get().display.variant, "auto");
+  });
+
+  it("loads a file with the addresses and ports of an older version, warning once and saving without them", () => {
+    const dataDir = tempDir();
+    const file = path.join(dataDir, "settings.json");
+    writeFileSync(file, JSON.stringify({
+      http: { host: "0.0.0.0", port: 8600 },
+      outgauge: { enabled: false, port: 4444 },
+      mod: { enabled: true, port: 5000, targetHost: "127.0.0.1" },
+      demo: true,
+      display: { style: "carina", variant: "8k", illumination: "auto" },
+    }));
+    const log = { warnings: [], warn: silent.warn };
+    const store = createSettingsStore({ dataDir, log });
+    assert.deepEqual(store.get(), mergeSettings(defaultSettings(), { outgauge: { enabled: false }, demo: true, display: { variant: "8k" } }));
+    assert.equal(log.warnings.length, 1);
+    assert.match(log.warnings[0], /ignoring http.host, http.port, outgauge.port, mod.port, mod.targetHost .* startup options/);
+    store.update({ demo: false });
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(file, "utf8"))), ["outgauge", "mod", "demo", "display"]);
   });
 
   it("loads a file saved before display.style existed, with the default style", () => {
@@ -121,7 +144,7 @@ describe("settings store", () => {
 
   it("loads a file naming a style that is not offered any more with the default style, keeping the rest", () => {
     const dataDir = tempDir();
-    const old = mergeSettings(defaultSettings(), { demo: true, outgauge: { port: 4500 }, display: { style: "avensis", variant: "6k", illumination: "off" } });
+    const old = mergeSettings(defaultSettings(), { demo: true, outgauge: { enabled: false }, display: { style: "avensis", variant: "6k", illumination: "off" } });
     writeFileSync(path.join(dataDir, "settings.json"), JSON.stringify(old));
     const log = { warnings: [], warn: silent.warn };
     const store = createSettingsStore({ dataDir, log });
@@ -135,7 +158,7 @@ describe("settings store", () => {
 
   for (const [name, content] of [
     ["corrupt JSON", "{ not json"],
-    ["invalid values", JSON.stringify({ http: { port: -1 } })],
+    ["invalid values", JSON.stringify({ demo: "yes" })],
     ["unknown keys", JSON.stringify({ bogus: 1 })],
   ]) {
     it(`falls back to defaults with a warning on ${name}`, () => {
@@ -151,7 +174,7 @@ describe("settings store", () => {
 
   it("returns copies, not live state", () => {
     const store = createSettingsStore({ dataDir: tempDir(), log: silent });
-    store.get().http.port = 1;
-    assert.equal(store.get().http.port, 8500);
+    store.get().display.variant = "8k";
+    assert.equal(store.get().display.variant, "auto");
   });
 });

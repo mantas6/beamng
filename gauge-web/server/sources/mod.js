@@ -236,17 +236,19 @@ export function encodeModPacket(f = {}) {
 }
 
 /**
- * Listens for mod packets on `settings.mod.port` and pushes them to the hub
- * as the "mod" source.
+ * Listens for mod packets on `port` while `settings.mod.enabled` and pushes
+ * them to the hub as the "mod" source.
  *
  * @param {object} opts
  * @param {import("../telemetry.js").Hub} opts.hub
+ * @param {number} opts.port  UDP port
  * @param {import("../settings.js").SettingsStore | { get: () => any, onChange: (fn: () => void) => () => void }} opts.settings
  * @param {{ log: (...args: any[]) => void, error: (...args: any[]) => void }} [opts.log]
  */
-export function createModSource({ hub, settings, log = console }) {
+export function createModSource({ hub, settings, port, log = console }) {
   return createUdpListener({
     name: "mod",
+    port,
     settings,
     log,
     onMessage(msg) {

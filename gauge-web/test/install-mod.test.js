@@ -18,7 +18,7 @@ after(() => tmp && rmSync(tmp, { recursive: true, force: true }));
 const shims = path.join(tmp, "shims");
 if (hasBash) {
   mkdirSync(shims);
-  writeFileSync(path.join(shims, "trash"), '#!/usr/bin/env bash\necho "$@" >> "$(dirname "$0")/trash.log"\nrm -rf -- "$@"\n');
+  writeFileSync(path.join(shims, "trash"), '#!/bin/sh\necho "$@" >> "$(dirname "$0")/trash.log"\nrm -rf -- "$@"\n');
   chmodSync(path.join(shims, "trash"), 0o755);
 }
 

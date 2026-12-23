@@ -135,7 +135,7 @@ describe("parseOutGauge", () => {
   });
 });
 
-/** Minimal settings store stand-in that allows port 0 (ephemeral). */
+/** Minimal settings store stand-in. */
 function fakeSettings(outgauge) {
   const events = new EventEmitter();
   let current = { outgauge };
@@ -179,8 +179,8 @@ async function until(fn, ms = 1000) {
 describe("outgauge source and UDP listener", () => {
   it("receives a real datagram and pushes it to the hub", async () => {
     const hub = createHub();
-    const settings = fakeSettings({ enabled: true, port: 0 });
-    const source = createOutGaugeSource({ hub, settings, log: quietLog() });
+    const settings = fakeSettings({ enabled: true });
+    const source = createOutGaugeSource({ hub, settings, port: 0, log: quietLog() });
     try {
       await source.settled();
       const st = source.state();
@@ -196,35 +196,35 @@ describe("outgauge source and UDP listener", () => {
     }
   });
 
-  it("rebinds when the port or enabled flag changes", async () => {
+  it("closes and rebinds its port when the enabled flag changes", async () => {
     const got = [];
-    const settings = fakeSettings({ enabled: true, port: 0 });
+    const settings = fakeSettings({ enabled: true });
+    // A known-free port.
+    const probe = dgram.createSocket("udp4");
+    await new Promise((r) => probe.bind(0, "127.0.0.1", r));
+    const port = probe.address().port;
+    await new Promise((r) => probe.close(r));
     let stops = 0;
-    const l = createUdpListener({ name: "outgauge", settings, log: quietLog(), onMessage: (m) => got.push(m.length), onStop: () => stops++ });
+    const l = createUdpListener({ name: "outgauge", port, settings, log: quietLog(), onMessage: (m) => got.push(m.length), onStop: () => stops++ });
     try {
       await l.settled();
-      const first = l.state().port;
-
-      // Move to a known-free port.
-      const probe = dgram.createSocket("udp4");
-      await new Promise((r) => probe.bind(0, "127.0.0.1", r));
-      const next = probe.address().port;
-      await new Promise((r) => probe.close(r));
-      settings.update({ port: next });
-      await l.settled();
-      assert.deepEqual(l.state(), { enabled: true, listening: true, port: next, error: null });
-      assert.equal(stops, 1);
-      await send(Buffer.alloc(5), next);
+      assert.deepEqual(l.state(), { enabled: true, listening: true, port, error: null });
+      await send(Buffer.alloc(5), port);
       await until(() => got.length === 1);
-      assert.notEqual(first, next);
+
+      settings.update({}); // unrelated change: stays bound
+      await l.settled();
+      assert.equal(stops, 0);
 
       settings.update({ enabled: false });
-      assert.deepEqual(l.state(), { enabled: false, listening: false, port: next, error: null });
-      assert.equal(stops, 2);
+      assert.deepEqual(l.state(), { enabled: false, listening: false, port, error: null });
+      assert.equal(stops, 1);
 
       settings.update({ enabled: true });
       await l.settled();
-      assert.equal(l.state().listening, true);
+      assert.deepEqual(l.state(), { enabled: true, listening: true, port, error: null });
+      await send(Buffer.alloc(5), port);
+      await until(() => got.length === 2);
     } finally {
       l.close();
     }
@@ -236,8 +236,8 @@ describe("outgauge source and UDP listener", () => {
     await new Promise((r) => blocker.bind(0, "0.0.0.0", r));
     const busy = blocker.address().port;
     const out = quietLog();
-    const settings = fakeSettings({ enabled: true, port: busy });
-    const l = createUdpListener({ name: "outgauge", settings, log: out, onMessage() {} });
+    const settings = fakeSettings({ enabled: true });
+    const l = createUdpListener({ name: "outgauge", port: busy, settings, log: out, onMessage() {} });
     try {
       await l.settled();
       assert.deepEqual(l.state(), { enabled: true, listening: false, port: busy, error: `UDP port ${busy} is already in use` });
