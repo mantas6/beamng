@@ -94,7 +94,8 @@ in {
         StateDirectory = "gauge-web";
         Restart = "on-failure";
         CapabilityBoundingSet = "";
-        RestrictAddressFamilies = ["AF_INET" "AF_INET6"];
+        # AF_NETLINK: listing the network interfaces for the dashboard URLs
+        RestrictAddressFamilies = ["AF_INET" "AF_INET6" "AF_NETLINK"];
         ProtectKernelTunables = true;
         ProtectKernelModules = true;
         ProtectControlGroups = true;
