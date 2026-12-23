@@ -26,9 +26,9 @@ npm start             # node server/index.js, listens on 0.0.0.0:8500
 npm run demo          # same, with the built-in demo drive forced on
 ```
 
-On NixOS without Node.js installed, `nix run nixpkgs#nodejs -- server/index.js`
-(add `--demo` for the demo drive) does the same with flakes enabled;
-`nix-shell -p nodejs --run "node server/index.js"` works without them.
+With Nix, `nix run github:mantas6/gauge-web` (add `-- --demo` for the demo
+drive) runs it without a checkout or Node.js installed; on NixOS it can also
+run as a service (see [NixOS](#nixos)).
 
 On start the server prints the addresses to open, e.g.
 `http://192.168.1.50:8500/`. Open `http://<server-ip>:8500` in a browser on
@@ -62,9 +62,13 @@ whether each UDP port is open.
 
 | Port | Protocol | Purpose |
 | ---- | -------- | ------- |
-| 8500 | TCP | dashboard, API and event stream (`http.port`) |
-| 4445 | UDP | packets from the gauge-web mod (`mod.port`) |
-| 4444 | UDP | BeamNG OutGauge packets (`outgauge.port`) |
+| 8500 | TCP | dashboard, API and event stream (`--port`) |
+| 4445 | UDP | packets from the gauge-web mod (`--mod-port`) |
+| 4444 | UDP | BeamNG OutGauge packets (`--outgauge-port`) |
+
+The ports are startup options of the server (see
+[Command line](#command-line)), not settings: the settings dialog shows them
+but does not change them.
 
 ### The gauge-web mod (recommended)
 
@@ -103,10 +107,10 @@ hand: copy the contents of `mod/` to that `gaugeweb` folder and edit the two
 constants at the top of `lua/vehicle/protocols/gaugeweb.lua`.
 
 - **Address and port**: the mod sends to the host and port written into that
-  file (default `127.0.0.1:4445`). The port must equal gauge-web's `mod.port`
-  setting; the host is the machine running gauge-web (`mod.targetHost`; leave
-  `127.0.0.1` when the game and the server share a machine). Re-run the script
-  with `--host`/`--port` after changing either.
+  file (default `127.0.0.1:4445`). The port must equal the server's
+  `--mod-port`; the host is the machine running gauge-web (leave `127.0.0.1`
+  when the game and the server share a machine). Re-run the script with
+  `--host`/`--port` after changing either.
 - **Game setting**: the game only loads such protocols when the option for
   third-party UDP protocols is on (setting `protocols_others_enabled`; the
   menu label may differ by version). The mod switches it on when it is
@@ -140,7 +144,7 @@ BeamNG.drive can send the standard OutGauge packet on its own:
 3. Set the IP address to `127.0.0.1` when gauge-web runs on the same PC as the
    game, or to the server machine's address (e.g. `192.168.1.50`) if it runs
    elsewhere.
-4. Set the port to gauge-web's `outgauge.port` setting (default `4444`).
+4. Set the port to the server's `--outgauge-port` (default `4444`).
 5. Keep its update rate at 60 or higher. The game cannot send more often
    than it draws frames anyway, and the dashboard's handling of low frame
    rates expects a packet for every frame (see Dials).
@@ -425,7 +429,7 @@ simulated data is never mistaken for the game.
 
 ### Settings dialog
 
-Press `S` or the gear button. It has five sections:
+Press `S` or the gear button. It has four sections:
 
 - **Status** (live): server connection, active source, whether the mod and
   OutGauge listeners are listening (or the error, e.g. port already in use),
@@ -433,15 +437,14 @@ Press `S` or the gear button. It has five sections:
   opened at.
 - **Display**: dials (Auto / Diesel 6k / Petrol 8k) and illumination
   (Auto / On / Off). These apply at once, on every open dashboard.
-- **Game connection**: OutGauge and the mod on/off and their UDP ports, the
-  address the mod sends to with the matching install command, and demo mode.
-- **Server**: web listen address and port. These take effect only after a
-  restart; the dialog says so after saving.
+- **Game connection**: OutGauge and the mod on/off, their UDP ports (shown,
+  set when starting the server), the mod install command for the server's
+  mod port, and demo mode.
 - **Dashboard**: reset trip, fullscreen, the debug page and the keys.
 
-The game connection and server sections have their own Save button (enabled
-once something changed); a value the server rejects is reported next to the
-button and the input is kept. Settings changed from another device while the
+The game connection section has its own Save button (enabled once something
+changed); a value the server rejects is reported next to the button and the
+input is kept. Settings changed from another device while the
 dialog is open update every field that has not been edited here.
 
 ### Keeping the screen awake
@@ -463,31 +466,39 @@ change. Change them with the settings dialog or the API.
 
 | Setting | Default | Meaning | Applies |
 | ------- | ------- | ------- | ------- |
-| `http.host` | `0.0.0.0` | address the web server listens on | after restart |
-| `http.port` | `8500` | web port | after restart |
 | `outgauge.enabled` | `true` | listen for OutGauge packets | at once |
-| `outgauge.port` | `4444` | OutGauge UDP port | at once |
 | `mod.enabled` | `true` | listen for mod packets | at once |
-| `mod.port` | `4445` | mod UDP port (must match the installed mod) | at once |
-| `mod.targetHost` | `127.0.0.1` | address the installed mod sends to; only used to build the install command | re-run the install script |
 | `demo` | `false` | run the demo drive | at once |
 | `display.style` | `carina` | dashboard style; `carina` (Toyota Carina E) is the only one. An id in the file that is not available is replaced by `carina` with a warning when the server starts | at once |
 | `display.variant` | `auto` | `auto`, `6k` or `8k` | at once |
 | `display.illumination` | `auto` | `auto`, `on` or `off` (the night look) | at once |
 
-The two UDP ports must differ while both are enabled. A UDP listener that
-cannot open its port (e.g. another program uses it) reports the error in the
-status and tries again when its settings change.
+A UDP listener that cannot open its port (e.g. another program uses it)
+reports the error in the status and tries again when its settings change.
 
-Command line (`node server/index.js --help`):
+Settings files of older versions also held the addresses and ports
+(`http.host`, `http.port`, `outgauge.port`, `mod.port`, `mod.targetHost`).
+They are ignored with a warning when the server starts and left out on the
+next save; pass them as startup options instead.
+
+### Command line
+
+Addresses and ports are fixed for a run (`node server/index.js --help`, or
+`gauge-web --help` when installed with Nix):
 
 ```sh
-node server/index.js [--port <n>] [--host <addr>] [--demo]
+node server/index.js [--host <addr>] [--port <n>] [--mod-port <n>] [--outgauge-port <n>] [--demo]
 ```
 
-`--port`, `--host` and the `PORT` environment variable override the HTTP
-address for one run without changing the file; `--demo` runs the demo drive
-regardless of the `demo` setting.
+| Option | Default | Meaning |
+| ------ | ------- | ------- |
+| `--host` | `0.0.0.0` | address the web server listens on |
+| `--port` | `8500` | web port (also the `PORT` environment variable) |
+| `--mod-port` | `4445` | UDP port for the mod; must match the installed mod |
+| `--outgauge-port` | `4444` | UDP port for OutGauge; must differ from `--mod-port` |
+| `--demo` | off | run the demo drive regardless of the `demo` setting |
+
+With npm, pass them after `--`, e.g. `npm start -- --mod-port 5000`.
 
 API:
 
@@ -500,8 +511,36 @@ API:
 - `GET /api/status` - active source, per-source packet rates, listener
   states, uptime, URLs
 - `GET /api/settings`; `PUT /api/settings` with a partial object, which is
-  merged. Answers `{ settings, restartRequired }`, or 400 with `{ error }`
+  merged. Answers `{ settings }`, or 400 with `{ error }`
   when the result is invalid (nothing is changed then).
+
+## NixOS
+
+The flake provides the server (`packages.default`, run as `gauge-web`), the
+mod as a zip (`packages.mod`) and a NixOS module:
+
+```nix
+{
+  inputs.gauge-web.url = "github:mantas6/gauge-web";
+
+  # in the NixOS configuration
+  imports = [ inputs.gauge-web.nixosModules.default ];
+  services.gauge-web = {
+    enable = true;
+    openFirewall = true; # the web port; the UDP ports only for a game on another machine
+    # host, port, modPort and outgaugePort set the startup options
+  };
+}
+```
+
+Settings changed in the dashboard are kept in `/var/lib/gauge-web`.
+
+`services.gauge-web.modPackage` is the mod zip sending to `modPort` on
+`127.0.0.1`, for a game on the same machine. Place it in the `mods` folder of
+the game's user folder, e.g. with a home-file manager. For a game elsewhere,
+build it for this server's address:
+`packages.mod.override { targetHost = "192.168.1.50"; targetPort = 4445; }`.
+`nix flake check` runs the tests.
 
 ## Troubleshooting
 
@@ -518,9 +557,9 @@ API:
   (or OutGauge's IP) must be this server's address and that machine's UDP
   traffic must be allowed through this server's firewall.
 - **Port already in use**: the listener shows "UDP port … is already in use".
-  Pick another port in the settings (and in the game or the mod install to
-  match); the listener rebinds at once, no restart needed. For the web port,
-  start with `--port <n>` or change `http.port` and restart.
+  Restart the server with another port (`--mod-port`, `--outgauge-port` or
+  `--port`), and change the game's OutGauge port or re-run the mod install
+  with `--port` to match.
 - **Wrong dial range with OutGauge**: choose Diesel 6k or Petrol 8k by hand.
 
 ## Security
@@ -619,8 +658,9 @@ sans-serif they are narrowed slightly instead of running into the ticks.
 
 ### Code overview
 
-- `server/`: `index.js` (start-up, CLI), `http.js` (static files, API, event
-  stream), `settings.js` (schema, validation, persistence), `telemetry.js`
+- `server/`: `index.js` (start-up), `config.js` (startup options), `http.js`
+  (static files, API, event stream), `settings.js` (schema, validation,
+  persistence), `telemetry.js`
   (frame format and the hub that picks the active source),
   `sources/` (`mod.js`, `outgauge.js`, `demo.js`, and `udp.js`, the shared
   UDP listener).

@@ -8,9 +8,10 @@ const SOURCE_NAMES = { mod: "BeamNG mod", outgauge: "OutGauge", demo: "Demo" };
 
 /**
  * The settings dialog (`<dialog id="settings">` in index.html). Display
- * options are sent as soon as they change; the connection and server forms
- * have their own Save buttons. Settings that change elsewhere while it is
- * open update every field the user has not edited.
+ * options are sent as soon as they change; the connection form has its own
+ * Save button. Settings that change elsewhere while it is open update every
+ * field the user has not edited. Ports are startup options of the server:
+ * shown from its status, not edited here.
  *
  * @param {object} opts
  * @param {HTMLDialogElement} opts.dialog
@@ -39,7 +40,7 @@ export function createSettingsDialog({ dialog, opener, streamState, resetTrip, f
       save: /** @type {HTMLButtonElement} */ (form.querySelector("button[type=submit]")),
       error: /** @type {HTMLElement} */ (form.querySelector("[data-error]")),
       ok: /** @type {HTMLElement} */ (form.querySelector("[data-ok]")),
-      /** @type {Record<string, string|boolean>} */
+      /** @type {Record<string, boolean>} */
       baseline: {},
       saving: false,
     };
@@ -51,20 +52,14 @@ export function createSettingsDialog({ dialog, opener, streamState, resetTrip, f
 
   /** @param {FormState} f */
   function readForm(f) {
-    return Object.fromEntries(f.fields.map((field) => {
-      const el = input(f, field.path);
-      return [field.path, field.kind === "bool" ? el.checked : el.value];
-    }));
+    return Object.fromEntries(f.fields.map((field) => [field.path, input(f, field.path).checked]));
   }
 
-  /** Write values, touching only inputs that differ (keeps the caret where it is). @param {FormState} f @param {Record<string, string|boolean>} values */
+  /** Write values, touching only inputs that differ. @param {FormState} f @param {Record<string, boolean>} values */
   function writeForm(f, values) {
     for (const field of f.fields) {
       const el = input(f, field.path);
-      const v = values[field.path];
-      if (field.kind === "bool") {
-        if (el.checked !== v) el.checked = /** @type {boolean} */ (v);
-      } else if (el.value !== v) el.value = /** @type {string} */ (v);
+      if (el.checked !== values[field.path]) el.checked = values[field.path];
     }
   }
 
@@ -132,20 +127,13 @@ export function createSettingsDialog({ dialog, opener, streamState, resetTrip, f
       f.baseline = formValues(body.settings, f.fields);
       writeForm(f, f.baseline);
       applySettings(body.settings);
-      f.ok.textContent = body.restartRequired ? restartNotice(body.settings.http) : "Saved.";
+      f.ok.textContent = "Saved.";
     } catch {
       f.error.textContent = "Not saved: the server cannot be reached.";
     } finally {
       f.saving = false;
       updateSave(f);
     }
-  }
-
-  /** @param {{ host: string, port: number }} http */
-  function restartNotice(http) {
-    const wildcard = http.host === "0.0.0.0" || http.host === "::";
-    const url = wildcard || http.host === location.hostname ? ` Then open http://${location.hostname}:${http.port}/.` : "";
-    return `Saved. Restart the server to listen on ${http.host}:${http.port}.${url}`;
   }
 
   // Display: applied at once. The style choice is built from the style list, and shown only when there is a choice.
@@ -199,8 +187,6 @@ export function createSettingsDialog({ dialog, opener, streamState, resetTrip, f
       writeForm(f, merged.values);
       updateSave(f);
     }
-    $("#install-command").textContent = installCommand(next.mod);
-    $("#og-port-hint").textContent = String(next.outgauge.port);
     renderStatus();
   }
 
@@ -267,11 +253,13 @@ export function createSettingsDialog({ dialog, opener, streamState, resetTrip, f
       }));
     }
 
-    const running = status.http;
-    const pending = settings && running && (settings.http.host !== running.host || settings.http.port !== running.port);
-    $("#server-running").textContent = running
-      ? `Running on ${running.host}:${running.port}.${pending ? ` The saved ${settings.http.host}:${settings.http.port} is used after a restart, unless --host, --port or PORT override it.` : ""}`
-      : "";
+    const modPort = status.listeners?.mod?.port;
+    if (modPort) {
+      $("#mod-port").textContent = String(modPort);
+      $("#install-command").textContent = installCommand(modPort);
+    }
+    const outgaugePort = status.listeners?.outgauge?.port;
+    if (outgaugePort) $("#og-port").textContent = String(outgaugePort);
     const demoForced = Boolean(status.demo?.forced);
     $("#demo-hint").textContent = demoForced
       ? "The server was started with --demo, so the demo runs regardless of this setting."

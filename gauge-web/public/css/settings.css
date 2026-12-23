@@ -196,14 +196,6 @@
   margin-top: 0.8rem;
 }
 
-.note {
-  padding: 0.5rem 0.75rem;
-  border-left: 3px solid var(--ui-accent);
-  background: var(--ui-raised);
-  border-radius: 0 6px 6px 0;
-  font-size: 0.9rem;
-}
-
 .settings a {
   color: var(--ui-focus);
 }
@@ -341,43 +333,6 @@
   color: var(--ui-muted);
   font-size: 0.75rem;
   font-weight: 500;
-}
-
-.field {
-  margin: 0.6rem 0;
-}
-
-.field label {
-  display: block;
-  margin-bottom: 0.25rem;
-  font-size: 0.9rem;
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1rem;
-}
-
-.row .field:first-child {
-  flex: 1 1 12rem;
-}
-
-.settings input[type="text"] {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 22rem;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid var(--ui-line);
-  border-radius: 6px;
-  background: var(--ui-field);
-  color: var(--ui-fg);
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-}
-
-.settings input.port {
-  width: 7rem;
 }
 
 .settings input[aria-invalid="true"] {

@@ -78,8 +78,8 @@ describe("http server", () => {
     const put = await fetch(`${base}/api/settings`, { method: "PUT", body: JSON.stringify({ display: { variant: "8k" } }) });
     assert.equal(put.status, 200);
     const body = await put.json();
+    assert.deepEqual(Object.keys(body), ["settings"]);
     assert.equal(body.settings.display.variant, "8k");
-    assert.equal(body.restartRequired, false);
 
     const after = await (await fetch(`${base}/api/settings`)).json();
     assert.equal(after.display.variant, "8k");
@@ -87,7 +87,7 @@ describe("http server", () => {
   });
 
   it("rejects invalid settings with 400", async () => {
-    for (const body of ['{"display":{"variant":"9k"}}', '{"nope":1}', "not json", "[]"]) {
+    for (const body of ['{"display":{"variant":"9k"}}', '{"nope":1}', '{"mod":{"port":5000}}', "not json", "[]"]) {
       const res = await fetch(`${base}/api/settings`, { method: "PUT", body });
       assert.equal(res.status, 400, body);
       assert.ok((await res.json()).error);
@@ -132,7 +132,7 @@ describe("http server", () => {
       controller.abort();
     }
     assert.equal(events[0].event, "settings");
-    assert.ok(events[0].data.http);
+    assert.ok(events[0].data.display);
     const frame = events.find((e) => e.event === "frame" && e.data.source === "demo");
     assert.equal(frame.data.rpm, 4321);
     assert.equal(frame.data.v, 1);

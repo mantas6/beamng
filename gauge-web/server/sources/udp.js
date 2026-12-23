@@ -5,37 +5,36 @@ import dgram from "node:dgram";
  * @typedef {object} ListenerState
  * @property {boolean} enabled    `settings.<name>.enabled`
  * @property {boolean} listening  socket is bound and receiving
- * @property {number|null} port   bound port when listening, else the configured one
+ * @property {number} port        bound port when listening, else the configured one
  * @property {string|null} error  last bind/socket error, cleared on a successful bind
  */
 
 /**
- * A UDP socket that follows `settings.<name>.{enabled,port}`: bound on
- * `host` while enabled, rebound when the port changes, closed when disabled.
- * Bind errors (e.g. EADDRINUSE) never throw; they are logged once and kept in
- * `state().error`, and the bind is retried on the next settings change.
+ * A UDP socket on `port` that follows `settings.<name>.enabled`: bound on
+ * `host` while enabled, closed when disabled. Bind errors (e.g. EADDRINUSE)
+ * never throw; they are logged once and kept in `state().error`, and the bind
+ * is retried on the next settings change.
  *
  * @param {object} opts
  * @param {string} opts.name  settings key, e.g. "outgauge"
+ * @param {number} opts.port  UDP port (0 picks a free one, for tests)
  * @param {{ get: () => any, onChange: (fn: () => void) => () => void }} opts.settings
  * @param {(msg: Buffer, rinfo: dgram.RemoteInfo) => void} opts.onMessage
  * @param {() => void} [opts.onStop]  called when a bound socket is closed
  * @param {string} [opts.host]
  * @param {{ log: (...args: any[]) => void, error: (...args: any[]) => void }} [opts.log]
  */
-export function createUdpListener({ name, settings, onMessage, onStop, host = "0.0.0.0", log = console }) {
+export function createUdpListener({ name, port, settings, onMessage, onStop, host = "0.0.0.0", log = console }) {
   /** @type {dgram.Socket|null} */
   let socket = null;
   /** @type {ListenerState} */
-  let state = { enabled: false, listening: false, port: null, error: null };
+  let state = { enabled: false, listening: false, port, error: null };
   /** Bumped on every (re)bind so events from an old socket are ignored. */
   let generation = 0;
   /** @type {Promise<void>} */
   let pending = Promise.resolve();
   /** @type {string|null} */
   let lastLogged = null;
-  /** Port the current socket was asked to bind (may be 0 = ephemeral). */
-  let socketPort = -1;
   let closed = false;
 
   function closeSocket() {
@@ -53,12 +52,10 @@ export function createUdpListener({ name, settings, onMessage, onStop, host = "0
     if (wasListening) onStop?.();
   }
 
-  /** @param {number} port */
-  function bind(port) {
+  function bind() {
     const gen = ++generation;
     const s = dgram.createSocket("udp4");
     socket = s;
-    socketPort = port;
     state = { enabled: true, listening: false, port, error: null };
     pending = new Promise((resolve) => {
       s.once("listening", () => {
@@ -95,16 +92,14 @@ export function createUdpListener({ name, settings, onMessage, onStop, host = "0
 
   function apply() {
     if (closed) return;
-    const { enabled, port } = settings.get()[name];
-    if (!enabled) {
+    if (!settings.get()[name].enabled) {
       closeSocket();
       state = { enabled: false, listening: false, port, error: null };
       return;
     }
-    // Same port and either bound or still binding: nothing to do.
-    if (socket && socketPort === port) return;
-    closeSocket();
-    bind(port);
+    // Bound or still binding: nothing to do.
+    if (socket) return;
+    bind();
   }
 
   const unsubscribe = settings.onChange(apply);

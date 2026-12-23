@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
+import { ConfigError, USAGE, parseConfig } from "./config.js";
 import { createHttpServer, listenUrls } from "./http.js";
 import { createSettingsStore } from "./settings.js";
 import { createDemoSource } from "./sources/demo.js";
@@ -14,49 +14,36 @@ import { createHub } from "./telemetry.js";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const { version } = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 
-const { values: args } = parseArgs({
-  options: {
-    port: { type: "string" },
-    host: { type: "string" },
-    demo: { type: "boolean", default: false },
-    help: { type: "boolean", short: "h", default: false },
-  },
-});
+/** @type {import("./config.js").Config} */
+let config;
+try {
+  config = parseConfig(process.argv.slice(2), process.env);
+} catch (err) {
+  if (!(err instanceof ConfigError)) throw err;
+  console.error(`${err.message}\n\n${USAGE}`);
+  process.exit(1);
+}
 
-if (args.help) {
-  console.log(`gauge-web ${version}
-
-Usage: node server/index.js [--port <n>] [--host <addr>] [--demo]
-
-  --port <n>     HTTP port for this run (also: PORT env var)
-  --host <addr>  HTTP listen address for this run (default from settings: 0.0.0.0)
-  --demo         run the built-in demo drive regardless of settings
-
-Settings are stored in $GAUGE_WEB_DATA_DIR/settings.json (default ./data).`);
+if (config.help) {
+  console.log(`gauge-web ${version}\n\n${USAGE}`);
   process.exit(0);
 }
 
+const { host, port } = config;
 const settings = createSettingsStore();
-const portArg = args.port ?? process.env.PORT;
-const port = portArg !== undefined ? Number(portArg) : settings.get().http.port;
-const host = args.host ?? settings.get().http.host;
-if (!Number.isInteger(port) || port < 1 || port > 65535) {
-  console.error(`Invalid port "${portArg}"`);
-  process.exit(1);
-}
 
 const hub = createHub();
 hub.start();
 
 const demo = createDemoSource({ hub });
-const applyDemo = () => (args.demo || settings.get().demo ? demo.start() : demo.stop());
+const applyDemo = () => (config.demo || settings.get().demo ? demo.start() : demo.stop());
 applyDemo();
 settings.onChange(applyDemo);
 
-// UDP sources bind on start and follow their settings live.
+// UDP sources bind on start and follow their enabled setting live.
 const listeners = {
-  mod: createModSource({ hub, settings }),
-  outgauge: createOutGaugeSource({ hub, settings }),
+  mod: createModSource({ hub, settings, port: config.modPort }),
+  outgauge: createOutGaugeSource({ hub, settings, port: config.outgaugePort }),
 };
 
 const startedAt = Date.now();
@@ -69,7 +56,7 @@ const server = createHttpServer({
     uptimeS: Math.round((Date.now() - startedAt) / 1000),
     http: { host, port },
     urls: listenUrls(host, port),
-    demo: { running: demo.running, forced: args.demo },
+    demo: { running: demo.running, forced: config.demo },
     listeners: Object.fromEntries(Object.entries(listeners).map(([name, l]) => [name, l.state()])),
   }),
 });
@@ -80,7 +67,7 @@ server.on("error", (err) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`gauge-web ${version} listening on ${host}:${port}${args.demo ? " (demo forced on)" : ""}`);
+  console.log(`gauge-web ${version} listening on ${host}:${port}${config.demo ? " (demo forced on)" : ""}`);
   console.log("Open the dashboard at:");
   for (const url of listenUrls(host, port)) console.log(`  ${url}`);
 });

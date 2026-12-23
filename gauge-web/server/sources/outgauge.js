@@ -147,17 +147,19 @@ export function encodeOutGauge(f = {}) {
 }
 
 /**
- * Listens for OutGauge packets on `settings.outgauge.port` and pushes them to
- * the hub as the "outgauge" source.
+ * Listens for OutGauge packets on `port` while `settings.outgauge.enabled`
+ * and pushes them to the hub as the "outgauge" source.
  *
  * @param {object} opts
  * @param {import("../telemetry.js").Hub} opts.hub
+ * @param {number} opts.port  UDP port
  * @param {import("../settings.js").SettingsStore | { get: () => any, onChange: (fn: () => void) => () => void }} opts.settings
  * @param {{ log: (...args: any[]) => void, error: (...args: any[]) => void }} [opts.log]
  */
-export function createOutGaugeSource({ hub, settings, log = console }) {
+export function createOutGaugeSource({ hub, settings, port, log = console }) {
   return createUdpListener({
     name: "outgauge",
+    port,
     settings,
     log,
     onMessage(msg) {

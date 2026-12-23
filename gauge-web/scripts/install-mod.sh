@@ -22,8 +22,8 @@ replacing an earlier install of this mod. Nothing else is touched.
 Options:
   --user-dir <path>  BeamNG.drive user folder (default: search common places)
   --host <addr>      where the mod sends packets (default $DEFAULT_HOST)
-  --port <n>         UDP port to send to; must match gauge-web's mod.port
-                     setting (default $DEFAULT_PORT)
+  --port <n>         UDP port to send to; must match gauge-web's --mod-port
+                     (default $DEFAULT_PORT)
   --uninstall        remove the mod instead of installing it
   --dry-run          only print what would be done
   -h, --help         show this help
@@ -235,6 +235,6 @@ Next steps:
   2. The mod turns on the game option for third-party UDP protocols when it
      is activated. If no data arrives, check that option in the game's
      options (protocols / UDP output) and that the mod is active.
-  3. Start gauge-web (npm start) with mod.port = $port and open the debug page:
+  3. Start gauge-web (npm start -- --mod-port $port) and open the debug page:
      it should show "source: mod" while you drive.
 EOF
