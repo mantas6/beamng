@@ -1,5 +1,5 @@
 -- Mocks the game and beamngEarth_api, then prints every endpoint for a few scenes:
---   luajit tests/describe/test.lua describe/lua/ge/extensions/gameDescribe.lua
+--   luajit tests/describe/test.lua mods/describe/lua/ge/extensions/gameDescribe.lua
 local modPath = arg[1]
 local function vec(x, y, z) return { x = x, y = y, z = z or 0 } end
 _G.log = function(l, t, m) io.stderr:write(l .. ' ' .. t .. ' ' .. m .. '\n') end

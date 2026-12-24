@@ -1,6 +1,6 @@
 # BeamNG mods
 
-Personal mods for BeamNG.drive. Each top-level folder is one unpacked mod: copy it into the game's `mods/unpacked/` folder and it loads at the next start.
+Personal mods for BeamNG.drive. Each folder in `mods/` is one unpacked mod: copy it into the game's `mods/unpacked/` folder and it loads at the next start.
 
 ## describe
 
@@ -20,7 +20,7 @@ Answers are plain sentences with directions relative to the car and rounded dist
 Tests run outside the game with mocks:
 
 ```sh
-luajit tests/describe/test.lua describe/lua/ge/extensions/gameDescribe.lua
+luajit tests/describe/test.lua mods/describe/lua/ge/extensions/gameDescribe.lua
 ```
 
 ## small_fueltanks
