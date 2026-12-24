@@ -1,9 +1,9 @@
 -- gauge-web: sends instrument cluster data to the gauge-web server over UDP.
 -- Loaded by the game's vehicle protocol loader when "third-party UDP
 -- protocols" are enabled in the game options. Packet layout: see
--- getStructDefinition() below and server/sources/mod.js in gauge-web.
+-- getStructDefinition() below and gauge-web/server/sources/mod.js.
 
--- ==== destination (scripts/install-mod.sh rewrites these two lines) ====
+-- ==== destination (gauge-web/scripts/install-mod.sh rewrites these two lines) ====
 local TARGET_HOST = "127.0.0.1"
 local TARGET_PORT = 4445
 -- ========================================================================

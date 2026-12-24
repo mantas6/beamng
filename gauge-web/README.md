@@ -22,12 +22,13 @@ Requirements: Node.js 22 or newer. There are no npm dependencies and no
 install or build step.
 
 ```sh
+cd gauge-web          # this folder of the repo
 npm start             # node server/index.js, listens on 0.0.0.0:8500
 npm run demo          # same, with the built-in demo drive forced on
 ```
 
-With Nix, `nix run github:mantas6/gauge-web` (add `-- --demo` for the demo
-drive) runs it without a checkout or Node.js installed; on NixOS it can also
+With Nix, `nix run github:mantas6/beamng#gauge-web` (add `-- --demo` for the
+demo drive) runs it without a checkout or Node.js installed; on NixOS it can also
 run as a service (see [NixOS](#nixos)).
 
 On start the server prints the addresses to open, e.g.
@@ -72,17 +73,16 @@ but does not change them.
 
 ### The gauge-web mod (recommended)
 
-The mod (in `mod/`) adds a small UDP protocol to the game that sends
-everything OutGauge lacks: the rev limit and idle rpm, the odometer, the
-ignition position, the fuel type, the vehicle name, the outside air
-temperature, the low beam, fog, hazard, check engine and low fuel lamps,
-whether cruise control is engaged and whether the engine oil level is low,
-and, from the game's damage and vehicle state, an open door, a failed or
-overheated brake, engine damage, a flat or punctured tyre, engaged
-four-wheel drive and low range, and stability control switched off or
-failed. Lamps a car does not have (e.g. ABS, traction control, the oil level
-on an electric car, or 4WD on a two-wheel-drive car) are reported as unknown
-instead of off. The charge and oil
+The mod (in [`mods/gaugeweb/`](../mods/gaugeweb)) adds a small UDP protocol to
+the game that sends everything OutGauge lacks: the rev limit and idle rpm, the
+odometer, the ignition position, the fuel type, the vehicle name, the outside
+air temperature, the low beam, fog, hazard, check engine and low fuel lamps,
+whether cruise control is engaged and whether the engine oil level is low, and,
+from the game's damage and vehicle state, an open door, a failed or overheated
+brake, engine damage, a flat or punctured tyre, engaged four-wheel drive and
+low range, and stability control switched off or failed. Lamps a car does not
+have (e.g. ABS, traction control, the oil level on an electric car, or 4WD on a
+two-wheel-drive car) are reported as unknown instead of off. The charge and oil
 lamps light, as on a real dash, when the ignition is on and the engine is not
 running.
 
@@ -99,11 +99,11 @@ scripts/install-mod.sh --uninstall
 
 The settings dialog shows the exact command for the current settings.
 
-It copies `mod/` to `<user folder>/mods/unpacked/gaugeweb/` and touches nothing
-else. Without `--user-dir` it looks for the native Linux build and for the
-Windows build under Steam/Proton; if it finds none or several, it asks for
-`--user-dir` (the game launcher's **Manage User Folder** shows the folder). By
-hand: copy the contents of `mod/` to that `gaugeweb` folder and edit the two
+It copies `mods/gaugeweb/` to `<user folder>/mods/unpacked/gaugeweb/` and
+touches nothing else. Without `--user-dir` it looks for the native Linux build
+and for the Windows build under Steam/Proton; if it finds none or several, it
+asks for `--user-dir` (the game launcher's **Manage User Folder** shows the
+folder). By hand: copy `mods/gaugeweb/` to that place and edit the two
 constants at the top of `lua/vehicle/protocols/gaugeweb.lua`.
 
 - **Address and port**: the mod sends to the host and port written into that
@@ -516,15 +516,15 @@ API:
 
 ## NixOS
 
-The flake provides the server (`packages.default`, run as `gauge-web`), the
-mod as a zip (`packages.mod`) and a NixOS module:
+The repo's flake provides the server (`packages.gauge-web`), the mod as a zip
+(`packages.mod-gaugeweb`) and a NixOS module:
 
 ```nix
 {
-  inputs.gauge-web.url = "github:mantas6/gauge-web";
+  inputs.beamng.url = "github:mantas6/beamng";
 
   # in the NixOS configuration
-  imports = [ inputs.gauge-web.nixosModules.default ];
+  imports = [ inputs.beamng.nixosModules.gauge-web ];
   services.gauge-web = {
     enable = true;
     openFirewall = true; # the web port; the UDP ports only for a game on another machine
@@ -539,7 +539,7 @@ Settings changed in the dashboard are kept in `/var/lib/gauge-web`.
 `127.0.0.1`, for a game on the same machine. Place it in the `mods` folder of
 the game's user folder, e.g. with a home-file manager. For a game elsewhere,
 build it for this server's address:
-`packages.mod.override { targetHost = "192.168.1.50"; targetPort = 4445; }`.
+`packages.mod-gaugeweb.override { targetHost = "192.168.1.50"; targetPort = 4445; }`.
 `nix flake check` runs the tests.
 
 ## Troubleshooting
@@ -664,7 +664,8 @@ sans-serif they are narrowed slightly instead of running into the ticks.
   (frame format and the hub that picks the active source),
   `sources/` (`mod.js`, `outgauge.js`, `demo.js`, and `udp.js`, the shared
   UDP listener).
-- `mod/`: the BeamNG Lua mod; `scripts/install-mod.sh` installs it.
+- `../mods/gaugeweb/`: the BeamNG Lua mod; `scripts/install-mod.sh` installs it.
+- `nix/`: the packages, tests and NixOS module used by the repo's `flake.nix`.
 - `public/`: `index.html` (dashboard and settings dialog), `debug.html`,
   `js/stream.js` (event stream client with reconnect), `js/debug.js`, `css/`
   (`dash.css` for the page and the shared parts, `styles/<id>.css` per
@@ -724,4 +725,4 @@ the contract is in `public/js/dash/styles/contract.js`. To add one:
 
 ## License
 
-This project is released under the [MIT License](LICENSE).
+gauge-web and its mod in `mods/gaugeweb/` are released under the [MIT License](LICENSE).

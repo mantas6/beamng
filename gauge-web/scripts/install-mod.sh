@@ -9,8 +9,8 @@ DEFAULT_HOST="127.0.0.1"
 DEFAULT_PORT="4445"
 PROTOCOL_FILE="lua/vehicle/protocols/gaugeweb.lua"
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-mod_src="$repo_root/mod"
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+mod_src="$repo_root/mods/$MOD_NAME"
 
 usage() {
   cat <<EOF

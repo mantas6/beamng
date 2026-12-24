@@ -302,7 +302,7 @@ describe("parseModPacket", () => {
 /** LuaJIT for the cross-check: $LUAJIT or `luajit` on PATH; the test skips without it. */
 function runHarness() {
   const luajit = process.env.LUAJIT || "luajit";
-  const res = spawnSync(luajit, ["test/lua/gaugeweb_harness.lua", "mod/lua/vehicle/protocols/gaugeweb.lua"], {
+  const res = spawnSync(luajit, ["test/lua/gaugeweb_harness.lua", "../mods/gaugeweb/lua/vehicle/protocols/gaugeweb.lua"], {
     cwd: root,
     encoding: "utf8",
   });

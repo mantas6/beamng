@@ -9,7 +9,7 @@
 
 local ffi = require("ffi")
 
-local modulePath = arg[1] or "mod/lua/vehicle/protocols/gaugeweb.lua"
+local modulePath = arg[1] or "../mods/gaugeweb/lua/vehicle/protocols/gaugeweb.lua"
 
 local logged = {}
 function log(level, tag, msg) logged[#logged + 1] = level .. " " .. tag .. " " .. msg end

@@ -2,7 +2,7 @@
 import { createUdpListener } from "./udp.js";
 
 /**
- * The gauge-web BeamNG mod packet (mod/lua/vehicle/protocols/gaugeweb.lua).
+ * The gauge-web BeamNG mod packet (mods/gaugeweb/lua/vehicle/protocols/gaugeweb.lua).
  * Little-endian, naturally aligned without padding. Version 2 is 160 bytes;
  * version 1 (mods installed before the outside temperature was added) is the
  * same up to offset 152 and ends there. Both are accepted; the version field

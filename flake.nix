@@ -1,22 +1,36 @@
 {
-  description = "Web instrument cluster for BeamNG.drive";
+  description = "Mods for BeamNG.drive, and the gauge-web instrument cluster";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs = {nixpkgs, ...}: let
+    inherit (nixpkgs) lib;
     systems = ["x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin"];
-    forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    forAllSystems = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+
+    # Every folder in mods/ as a zip, packages.mod-<folder>
+    modNames = lib.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./mods));
+    modPackages = pkgs:
+      lib.listToAttrs (map (name:
+        lib.nameValuePair "mod-${name}" (pkgs.callPackage ./nix/mod.nix {inherit name;}))
+      modNames);
   in {
-    packages = forAllSystems (pkgs: {
-      default = pkgs.callPackage ./nix/package.nix {};
-      mod = pkgs.callPackage ./nix/mod.nix {};
-    });
+    packages = forAllSystems (pkgs:
+      modPackages pkgs
+      // {
+        gauge-web = pkgs.callPackage ./gauge-web/nix/package.nix {};
+        # Takes the address it sends to
+        mod-gaugeweb = pkgs.callPackage ./gauge-web/nix/mod.nix {};
+      });
 
-    checks = forAllSystems (pkgs: {
-      tests = pkgs.callPackage ./nix/tests.nix {};
-    });
+    checks = forAllSystems (pkgs:
+      modPackages pkgs
+      // {
+        gauge-web = pkgs.callPackage ./gauge-web/nix/tests.nix {};
+        describe = pkgs.callPackage ./nix/describe-tests.nix {};
+      });
 
-    nixosModules.default = ./nix/module.nix;
+    nixosModules.gauge-web = ./gauge-web/nix/module.nix;
 
     formatter = forAllSystems (pkgs: pkgs.alejandra);
   };

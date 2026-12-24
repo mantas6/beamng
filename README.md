@@ -1,6 +1,27 @@
 # BeamNG mods
 
-Personal mods for BeamNG.drive. Each folder in `mods/` is one unpacked mod: copy it into the game's `mods/unpacked/` folder and it loads at the next start.
+Personal mods for BeamNG.drive, and the programs that go with them.
+
+| Folder | Contents |
+|---|---|
+| [`mods/describe`](#describe) | Describes the game in plain text over HTTP |
+| [`mods/gaugeweb`](#gaugeweb) | Sends the instrument cluster to gauge-web |
+| [`mods/small_fueltanks`](#small_fueltanks) | 5 L and 10 L fuel tanks for the Covet and Burnside |
+| [`gauge-web`](gauge-web) | The gauge-web server and dashboard |
+| `tests` | Tests for the mods, run outside the game |
+| `nix` | Packaging used by `flake.nix` |
+
+## Installing a mod
+
+Each folder in `mods/` is one unpacked mod: copy it into the game's `mods/unpacked/` folder and it loads at the next start.
+
+With Nix, each is also a zip for the game's `mods/` folder, as the flake package `mod-<folder>`:
+
+```sh
+nix build github:mantas6/beamng#mod-small_fueltanks
+```
+
+Use one or the other, not both, or the game loads the mod twice. A new folder in `mods/` becomes a package by itself. `nix flake check` builds every mod and runs the tests.
 
 ## describe
 
@@ -23,6 +44,14 @@ Tests run outside the game with mocks:
 luajit tests/describe/test.lua mods/describe/lua/ge/extensions/gameDescribe.lua
 ```
 
+## gaugeweb
+
+Sends the car's instruments and lamps over UDP to [gauge-web](gauge-web), which shows them as a 1990s Toyota Carina E cluster in any browser on the LAN. Setup, the NixOS module and the install script that sets the address are in [its README](gauge-web/README.md).
+
 ## small_fueltanks
 
 Adds 5 L and 10 L fuel tanks for the Ibishu Covet and the Burnside Special, as alternatives in the Fuel Tank slot. Each is the stock tank with only the capacity and the fuel slider changed; the car carries only the fuel in the tank. The mid-engine Covet is not covered.
+
+## License
+
+`gauge-web/` and `mods/gaugeweb/` are released under the [MIT License](gauge-web/LICENSE).
