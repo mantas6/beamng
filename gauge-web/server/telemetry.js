@@ -35,7 +35,9 @@
  * @property {1} v
  * @property {number} t                 server timestamp, ms since epoch: when the frame was
  *                                      emitted, normally the moment its packet arrived (the
- *                                      dashboard reads sample intervals from it)
+ *                                      dashboard reads sample intervals from it). Never steps
+ *                                      back, so it can differ from the system clock once that
+ *                                      has been adjusted
  * @property {SourceName|null} source   null = nothing is sending
  * @property {number} speed             km/h, >= 0
  * @property {number} rpm
@@ -183,9 +185,14 @@ export function normalise(partial, base = emptyFrame()) {
 const BURST = 2;
 const MIN_SPACING = 0.75;
 
-/** @type {Clock} */
+/**
+ * Epoch-like ms that only ever move forward. `Date.now()` follows the system
+ * clock, and when time sync sets that back the emit limiter would wait for it
+ * to catch up, sending nothing for as long as the clock was ahead.
+ * @type {Clock}
+ */
 const realClock = {
-  now: () => Date.now(),
+  now: () => Math.round(performance.timeOrigin + performance.now()),
   setTimeout: (fn, ms) => setTimeout(fn, ms),
   clearTimeout: (h) => clearTimeout(h),
 };
