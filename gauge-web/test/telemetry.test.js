@@ -205,6 +205,24 @@ describe("hub", () => {
     assert.equal(s.sources.mod.lastSeen, null);
   });
 
+  it("keeps emitting when the system clock is set back", async (t) => {
+    const systemNow = Date.now;
+    let ahead = 3 * 3600 * 1000;
+    t.mock.method(Date, "now", () => systemNow() + ahead);
+    const hub = createHub(); // the real clock
+    t.after(() => hub.stop());
+    hub.start(); // emits an idle frame while the clock is ahead
+    ahead = 0;
+
+    const emitted = new Promise((resolve) => hub.subscribe(resolve));
+    hub.push("mod", { rpm: 900 });
+    const timeout = new Promise((resolve) => setTimeout(resolve, 500, null));
+    const frame = await Promise.race([emitted, timeout]);
+    assert.ok(frame, "a frame is emitted after the step");
+    assert.equal(frame.source, "mod");
+    assert.equal(frame.rpm, 900);
+  });
+
   it("rejects unknown source names", () => {
     const { hub } = setup();
     assert.throws(() => hub.push("bogus", {}), /unknown telemetry source/);

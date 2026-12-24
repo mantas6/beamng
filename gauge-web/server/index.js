@@ -46,14 +46,13 @@ const listeners = {
   outgauge: createOutGaugeSource({ hub, settings, port: config.outgaugePort }),
 };
 
-const startedAt = Date.now();
 const server = createHttpServer({
   hub,
   settings,
   publicDir: path.join(root, "public"),
   status: () => ({
     version,
-    uptimeS: Math.round((Date.now() - startedAt) / 1000),
+    uptimeS: Math.round(process.uptime()),
     http: { host, port },
     urls: listenUrls(host, port),
     demo: { running: demo.running, forced: config.demo },
