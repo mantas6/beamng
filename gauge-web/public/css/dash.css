@@ -1,0 +1,238 @@
+/*
+ * Dashboard page and the parts the styles share (dial renderer, counters,
+ * lamps). Colours come from CSS custom properties the mounted style sets on
+ * the root; style-specific rules live in css/styles/<id>.css, scoped under
+ * `.style-<id>`.
+ */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--panel, #000); /* letterbox bars match the panel */
+  color-scheme: dark;
+}
+
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Scaled to fit; preserveAspectRatio letterboxes it, centred, on black. */
+#stage {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  font-family: var(--font);
+}
+
+.panel {
+  fill: var(--panel);
+}
+
+/* Switching styles: the root group of a style fades out before it is torn down, and the next one fades in. */
+.style {
+  transition: opacity 0.25s ease;
+}
+
+.style.faded {
+  opacity: 0;
+}
+
+/* Variant cross-fade; the hidden one stops painting once faded out. */
+.variant {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s ease, visibility 0s linear 0.4s;
+}
+
+.variant.active {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.4s ease, visibility 0s;
+}
+
+.instant .variant {
+  transition: none;
+}
+
+/* Printed markings */
+.tick {
+  stroke: var(--mark);
+  fill: none;
+}
+
+.numeral,
+.legend {
+  fill: var(--mark);
+  text-anchor: middle;
+}
+
+/*
+ * Pre-composed layers of the dial renderer (bake.js): daylight on the faces,
+ * the night glow of the print and the needles. Hidden (and not painted)
+ * unless a style's lighting shows them (e.g. css/styles/carina.css).
+ */
+.face-light,
+.face-glow,
+.mark-glow,
+.needle-glow {
+  visibility: hidden;
+}
+
+.face-icon {
+  color: var(--mark);
+}
+
+.numeral {
+  font-weight: 500;
+}
+
+.legend {
+  font-weight: 400;
+}
+
+.zone-red {
+  fill: var(--red);
+}
+
+/* A printed line in the colour of the markings, e.g. the scale arc of a small gauge */
+.zone-mark {
+  fill: var(--mark);
+}
+
+.tick.zone-red {
+  fill: none;
+  stroke: var(--red);
+}
+
+/* Needles */
+.needle-facet {
+  fill: var(--needle-dark);
+  opacity: 0.55;
+}
+
+.needle-shadow path {
+  fill: var(--needle-shadow);
+  stroke: var(--needle-shadow);
+  stroke-linejoin: round;
+}
+
+.hub-shadow {
+  fill: #000;
+  opacity: 0.45;
+}
+
+.hub-grain {
+  opacity: 0.6;
+}
+
+.hub-edge {
+  fill: none;
+  stroke: #fff;
+  opacity: 0.05;
+}
+
+.stop-pin {
+  fill: var(--pin);
+}
+
+/* Counter windows */
+.counter-trip {
+  cursor: pointer; /* click or tap resets the trip, like the reset knob */
+}
+
+.counter-well {
+  fill: var(--window);
+}
+
+.counter-tenths {
+  fill: var(--tenths-bg);
+}
+
+.counter-ledge {
+  stroke: #fff;
+  stroke-width: 1.2;
+  opacity: 0.06;
+}
+
+.counter-divider {
+  stroke: var(--drum-divider);
+  stroke-width: 1.5;
+}
+
+.drum-digit {
+  fill: var(--drum-digit);
+  text-anchor: middle;
+  font-weight: 500;
+}
+
+.drum-digit.tenths {
+  fill: var(--tenths-digit);
+}
+
+/* Warning lamps: dead-front pictograms, lit layer with a faint halo (strength set by the style) */
+.lamp-red {
+  --lamp-on: var(--lamp-red);
+  --lamp-unlit: var(--lamp-red-unlit);
+}
+
+.lamp-amber {
+  --lamp-on: var(--lamp-amber);
+  --lamp-unlit: var(--lamp-amber-unlit);
+}
+
+.lamp-green {
+  --lamp-on: var(--lamp-green);
+  --lamp-unlit: var(--lamp-green-unlit);
+}
+
+.lamp-blue {
+  --lamp-on: var(--lamp-blue);
+  --lamp-unlit: var(--lamp-blue-unlit);
+}
+
+.lamp-unlit {
+  color: var(--lamp-unlit);
+}
+
+.lamp-core,
+.lamp-bloom {
+  color: var(--lamp-on);
+}
+
+/* ?slots=1 overlay */
+.slot-outlines * {
+  fill: none;
+  stroke: #36f;
+  stroke-width: 2;
+  stroke-dasharray: 8 6;
+}
+
+/* Connection status line and DEMO tag in the edge strips */
+.strip-text {
+  fill: var(--mark);
+  font-size: 21px;
+  letter-spacing: 0.08em;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+}
+
+.strip-text.shown {
+  opacity: 0.38;
+}
+
+.demo-tag {
+  font-weight: 500;
+  letter-spacing: 0.3em;
+}
+
+/* No cursor over the dashboard while driving (see js/dash/controls.js). */
+body.idle,
+body.idle * {
+  cursor: none;
+}

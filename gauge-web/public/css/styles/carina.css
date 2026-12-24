@@ -1,0 +1,30 @@
+/*
+ * Toyota Carina E style: its lighting model (js/dash/styles/carina/lighting.js
+ * sets `lit` / `dark` and --illum 0..1 on the style's root). Daylight and
+ * grain on the faces while not fully lit, the night glow of the print and
+ * the needles while lit at all (strengths --mark-glow and --needle-glow
+ * from GLOW in lighting.js).
+ */
+.style-carina.dark .face-light,
+.style-carina.lit .face-glow,
+.style-carina.lit .mark-glow,
+.style-carina.lit .needle-glow {
+  visibility: visible;
+}
+
+.style-carina .face-light {
+  opacity: calc(1 - var(--illum, 0));
+}
+
+.style-carina .mark-glow {
+  opacity: calc(var(--illum, 0) * var(--mark-glow, 0));
+}
+
+/* The grain of the grey hub caps fades with the room light */
+.style-carina .hub-grain {
+  opacity: calc(0.6 - 0.35 * var(--illum, 0));
+}
+
+.style-carina .needle-glow {
+  opacity: calc(var(--illum, 0) * var(--needle-glow, 0));
+}
