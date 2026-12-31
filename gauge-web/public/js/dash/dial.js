@@ -100,6 +100,9 @@ import { r3, svgEl } from "./svg.js";
  * @typedef {{ marks?: readonly number[], needle?: readonly number[] }} GlowSpread
  */
 
+/** Height of a counter window, stage units, whose frame and dividers are drawn at their nominal widths; they scale with the window. */
+const WINDOW_NOMINAL_H = 39.2;
+
 /** Default spread of the print's glow (the needle's default is in needle.js). */
 const MARK_GLOW_SPREAD = Object.freeze([0.011, 0.035]);
 
@@ -265,13 +268,14 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
   for (const win of config.windows) {
     const rect = windowGeometry(win, place);
     const x = rect.x - place.cx, y = rect.y - place.cy;
+    const u = rect.h / WINDOW_NOMINAL_H;
     const wg = svgEl("g", { class: `counter counter-${win.id}` }, g);
-    svgEl("rect", { x: r3(x - 3), y: r3(y - 3), width: r3(rect.w + 6), height: r3(rect.h + 6), rx: 4, fill: "url(#gw-window-lip)" }, wg);
+    svgEl("rect", { x: r3(x - 3 * u), y: r3(y - 3 * u), width: r3(rect.w + 6 * u), height: r3(rect.h + 6 * u), rx: r3(4 * u), fill: "url(#gw-window-lip)" }, wg);
     // The lower edge of the cut-out in the face catches the light.
-    svgEl("path", { class: "counter-ledge", d: `M${r3(x - 1)},${r3(y + rect.h + 3.8)}h${r3(rect.w + 2)}` }, wg);
-    svgEl("rect", { class: "counter-well", x: r3(x), y: r3(y), width: r3(rect.w), height: r3(rect.h), rx: 2 }, wg);
+    svgEl("path", { class: "counter-ledge", d: `M${r3(x - u)},${r3(y + rect.h + 3.8 * u)}h${r3(rect.w + 2 * u)}`, "stroke-width": r3(1.2 * u) }, wg);
+    svgEl("rect", { class: "counter-well", x: r3(x), y: r3(y), width: r3(rect.w), height: r3(rect.h), rx: r3(2 * u) }, wg);
     for (const cell of rect.cells) {
-      if (cell.tenths) svgEl("rect", { class: "counter-tenths", x: r3(cell.x - place.cx + 1.5), y: r3(y + 1.5), width: r3(cell.w - 3), height: r3(rect.h - 3) }, wg);
+      if (cell.tenths) svgEl("rect", { class: "counter-tenths", x: r3(cell.x - place.cx + 1.5 * u), y: r3(y + 1.5 * u), width: r3(cell.w - 3 * u), height: r3(rect.h - 3 * u) }, wg);
     }
     // The clip path is in stage units; the layer undoes the dial translation so it applies as is.
     const clipId = `${idPrefix}-${win.id}-clip`;
@@ -279,8 +283,8 @@ export function renderDial(parent, defs, config, place, idPrefix, light) {
     svgEl("rect", { x: r3(rect.x), y: r3(rect.y), width: r3(rect.w), height: r3(rect.h) }, clip);
     const layer = svgEl("g", { class: "counter-drums", transform: `translate(${-place.cx} ${-place.cy})`, "clip-path": `url(#${clipId})` }, wg);
     const dividers = rect.cells.slice(1).map((c) => `M${r3(c.x - place.cx)},${r3(y)}v${r3(rect.h)}`).join("");
-    svgEl("path", { class: "counter-divider", d: dividers }, wg);
-    svgEl("rect", { x: r3(x), y: r3(y), width: r3(rect.w), height: r3(rect.h), rx: 2, fill: "url(#gw-window-shade)" }, wg);
+    svgEl("path", { class: "counter-divider", d: dividers, "stroke-width": r3(1.5 * u) }, wg);
+    svgEl("rect", { x: r3(x), y: r3(y), width: r3(rect.w), height: r3(rect.h), rx: r3(2 * u), fill: "url(#gw-window-shade)" }, wg);
     windows[win.id] = { rect, layer, element: wg };
   }
 

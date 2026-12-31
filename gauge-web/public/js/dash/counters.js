@@ -1,8 +1,8 @@
 // @ts-check
 import { r3, svgEl } from "./svg.js";
 
-/** Smallest drum movement written to the DOM, in digits (~0.1 stage units). */
-const MIN_STEP = 0.0025;
+/** Smallest drum movement written to the DOM, stage units. */
+const MIN_STEP = 0.1;
 
 /**
  * Fill a counter window with digit drums: one strip of 0-9 plus a second 0
@@ -27,7 +27,7 @@ export function createCounter(win) {
     set(positions) {
       drums.forEach((d, i) => {
         const p = positions[i];
-        if (Math.abs(p - d.pos) < MIN_STEP) return;
+        if (Math.abs(p - d.pos) * pitch < MIN_STEP) return;
         d.pos = p;
         d.g.setAttribute("transform", `translate(0 ${r3(-p * pitch)})`);
       });

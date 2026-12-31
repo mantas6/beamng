@@ -155,13 +155,11 @@ body {
 
 .counter-ledge {
   stroke: #fff;
-  stroke-width: 1.2;
   opacity: 0.06;
 }
 
 .counter-divider {
   stroke: var(--drum-divider);
-  stroke-width: 1.5;
 }
 
 .drum-digit {

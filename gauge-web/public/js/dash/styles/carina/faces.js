@@ -58,8 +58,10 @@ function speedo(max) {
     legends: [{ text: "km/h", x: 0, y: 0.6, size: 0.095 }],
     zones: [],
     windows: [
-      { id: "odometer", x: -0.27, y: -0.33, w: 0.54, h: 0.1, cells: 6 },
-      { id: "trip", x: -0.18, y: 0.22, w: 0.36, h: 0.1, cells: 4, tenths: 1 },
+      // Same digits in both, equally far above and below the hub. Larger than the real ones, to read
+      // from a distance; the numerals beside and above the odometer leave little more room.
+      { id: "odometer", x: -0.378, y: -0.365, w: 0.756, h: 0.14, cells: 6 },
+      { id: "trip", x: -0.252, y: 0.225, w: 0.504, h: 0.14, cells: 4, tenths: 1 },
     ],
     needle: SPEEDO_NEEDLE,
     hub: 0.135,
