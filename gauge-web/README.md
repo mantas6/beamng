@@ -185,11 +185,11 @@ as most MacBooks) and is letterboxed on other screens.
 | `F` | toggle fullscreen (also the button next to the gear, or double-click the dashboard) |
 | `T` | reset the trip counter (also click or tap the trip counter) |
 | `D` | open the debug page |
-| `M` | open the [map page](#the-map-page) (also the button in the settings dialog) |
+| `M` | open the [map page](#the-map-page) (also the map button next to the gear) |
 | `Esc` | close the settings dialog |
 
-Keys do nothing while the settings dialog is open. The gear and fullscreen
-buttons appear in the top-right corner when the mouse moves or the screen is
+Keys do nothing while the settings dialog is open. The map, fullscreen and
+gear buttons appear in the top-right corner when the mouse moves or the screen is
 touched, and fade out (with the mouse cursor) after 3 s without activity.
 Browsers without the Fullscreen API (e.g. Safari on iPhone) do not show the
 fullscreen button; adding the page to the home screen opens it full-screen
@@ -509,10 +509,11 @@ What it shows:
 | `+` `-` | zoom (also pinch or the mouse wheel) |
 | `C` | back to the car after looking around |
 | `F` | toggle fullscreen |
-| `G` | back to the dashboard |
+| `G` | back to the dashboard (also the dial button) |
 
 The same actions are buttons at the right edge, which fade out after 3 s
-without input. Dragging or pinching the map stops it following the car, and
+without input. Going from one page to the other leaves fullscreen, as
+browsers end it when a page is left. Dragging or pinching the map stops it following the car, and
 the Recenter button, or 10 s without touching it, resumes. The zoom,
 orientation and light or dark choice are kept per device; until it is chosen,
 the map is light or dark as the device is.
