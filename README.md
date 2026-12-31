@@ -4,7 +4,7 @@ Personal mods for BeamNG.drive, and the programs that go with them.
 
 | Folder | Contents |
 |---|---|
-| [`mods/clean_hud`](#clean_hud) | Hides the instrument cluster, boost gauge, start/stop button and damage display |
+| [`mods/clean_hud`](#clean_hud) | Hides the instrument cluster, boost gauge, start/stop button, damage display and minimap |
 | [`mods/describe`](#describe) | Describes the game in plain text over HTTP |
 | [`mods/gaugeweb`](#gaugeweb) | Sends the instrument cluster, and the position and GPS route, to gauge-web |
 | [`mods/gpslog`](#gpslog) | Logs the car's latitude and longitude once a minute |
@@ -27,14 +27,15 @@ Use one or the other, not both, or the game loads the mod twice. A new folder in
 
 ## clean_hud
 
-Hides four things on screen while driving:
+Hides five things on screen while driving:
 
 - the instrument cluster (tachometer and speedometer)
 - the boost gauge of cars with a turbo or supercharger
 - the engine start/stop button; the stability, differential and drive mode buttons around it stay
 - the damage display, the car diagram that lights up damaged parts
+- the minimap, with the labels above it (the place, or the coordinates in BeamNG.Earth) and below it (the distance to the GPS destination); the route on the road and the full-screen map stay
 
-It works in every layout, including your own, and changes none of them: remove the mod and all four are back. The layout editor still shows them while you move an app. The split-screen display and the detailed damage and engine diagrams of the crash test missions are not covered.
+It works in every layout, including your own, and changes none of them: remove the mod and all five are back. The layout editor still shows them while you move an app. The split-screen display and the detailed damage and engine diagrams of the crash test missions are not covered.
 
 To show one again, set its line at the top of [`index.js`](mods/clean_hud/ui/ui-vue/mods/clean_hud/index.js) to `false`.
 
