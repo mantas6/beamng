@@ -6,7 +6,7 @@ Personal mods for BeamNG.drive, and the programs that go with them.
 |---|---|
 | [`mods/describe`](#describe) | Describes the game in plain text over HTTP |
 | [`mods/gaugeweb`](#gaugeweb) | Sends the instrument cluster to gauge-web |
-| [`mods/small_fueltanks`](#small_fueltanks) | 5 L and 10 L fuel tanks for the Covet and Burnside |
+| [`mods/small_fueltanks`](#small_fueltanks) | Small fuel tanks for the Covet (5 L and 10 L) and Burnside (10 L and 15 L) |
 | [`gauge-web`](gauge-web) | The gauge-web server and dashboard |
 | `tests` | Tests for the mods, run outside the game |
 | `nix` | Packaging used by `flake.nix` |
@@ -50,7 +50,7 @@ Sends the car's instruments and lamps over UDP to [gauge-web](gauge-web), which 
 
 ## small_fueltanks
 
-Adds 5 L and 10 L fuel tanks for the Ibishu Covet and the Burnside Special, as alternatives in the Fuel Tank slot. Each is the stock tank with only the capacity and the fuel slider changed; the car carries only the fuel in the tank. The mid-engine Covet is not covered.
+Adds 5 L and 10 L fuel tanks for the Ibishu Covet, and 10 L and 15 L ones for the Burnside Special, as alternatives in the Fuel Tank slot. Each is the stock tank with only the capacity and the fuel slider changed; the car carries only the fuel in the tank. The mid-engine Covet is not covered.
 
 ## License
 

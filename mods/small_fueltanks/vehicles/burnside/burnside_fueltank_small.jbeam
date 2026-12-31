@@ -1,8 +1,8 @@
 {
-"burnside_fueltank_5l": {
+"burnside_fueltank_10l": {
     "information":{
         "authors":"BeamNG",
-        "name":"5L Fuel Tank",
+        "name":"10L Fuel Tank",
         "value":500,
     },
     "slotType" : "burnside_fueltank",
@@ -12,7 +12,7 @@
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
-        ["$fuel", "range", "L", "Chassis", 5, 0, 5, "Fuel Volume", "Initial fuel volume", {"stepDis":0.5}],
+        ["$fuel", "range", "L", "Chassis", 10, 0, 10, "Fuel Volume", "Initial fuel volume", {"stepDis":0.5}],
     ],
     "energyStorage": [
         ["type", "name"],
@@ -20,7 +20,7 @@
     ],
     "mainTank": {
         "energyType":"gasoline",
-        "fuelCapacity": 5,
+        "fuelCapacity": 10,
         "startingFuelCapacity": "$fuel",
         "fuel": {"[engineGroup]:":["fuel"]},
         "breakTriggerBeam": "fuelTank",
@@ -118,10 +118,10 @@
           {"breakGroup":""},
     ],
 },
-"burnside_fueltank_10l": {
+"burnside_fueltank_15l": {
     "information":{
         "authors":"BeamNG",
-        "name":"10L Fuel Tank",
+        "name":"15L Fuel Tank",
         "value":500,
     },
     "slotType" : "burnside_fueltank",
@@ -131,7 +131,7 @@
     ],
     "variables": [
         ["name", "type", "unit", "category", "default", "min", "max", "title", "description"],
-        ["$fuel", "range", "L", "Chassis", 10, 0, 10, "Fuel Volume", "Initial fuel volume", {"stepDis":0.5}],
+        ["$fuel", "range", "L", "Chassis", 15, 0, 15, "Fuel Volume", "Initial fuel volume", {"stepDis":0.5}],
     ],
     "energyStorage": [
         ["type", "name"],
@@ -139,7 +139,7 @@
     ],
     "mainTank": {
         "energyType":"gasoline",
-        "fuelCapacity": 10,
+        "fuelCapacity": 15,
         "startingFuelCapacity": "$fuel",
         "fuel": {"[engineGroup]:":["fuel"]},
         "breakTriggerBeam": "fuelTank",
