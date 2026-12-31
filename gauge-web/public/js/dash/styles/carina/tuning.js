@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * How the Carina's needles move: tuning for the shared needle and thermal
- * gauge physics (../../needle-physics.js), and its temperature scale. The
+ * gauge physics (../../needle-physics.js), and the small gauges' scales. The
  * rest behaviour follows from these and the needle shapes in faces.js: with
  * no reading a needle is pulled `preload` degrees past its stop pin, which
  * sits `restBelow` degrees below zero, and bounces off it with
@@ -46,3 +46,19 @@ export const TEMP_POINTS = Object.freeze([
   Object.freeze([115, 0.7]),
   Object.freeze([128, 1]), // H
 ]);
+
+/**
+ * Fraction of the tank to gauge position (0 = the E mark, 1 = the F mark).
+ * The tank spreads evenly over more than the printed scale: brim-full lies
+ * 18 degrees past F, just over the letter, and empty as far below E, on the
+ * stop where the needle also rests unpowered (the fuel needle's restBelow in
+ * faces.js, 18/80 of the scale). Half a tank is mid-scale; the needle passes
+ * F at 84 % and E at 16 %.
+ */
+export const FUEL_POINTS = Object.freeze([
+  Object.freeze([0, -0.225]),
+  Object.freeze([1, 1.225]),
+]);
+
+/** @type {Readonly<import("../../needle-physics.js").GaugeScales>} */
+export const SCALES = Object.freeze({ fuel: FUEL_POINTS, temp: TEMP_POINTS });

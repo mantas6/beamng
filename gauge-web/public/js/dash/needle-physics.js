@@ -221,40 +221,47 @@ export function advanceThermal(sim, elapsed, t) {
 }
 
 /**
- * Coolant temperature (deg C) to gauge position (0 = C, 1 = H), piecewise
- * linear through a style's [deg C, position] points (e.g. TEMP_POINTS in
- * styles/carina/tuning.js); below the first point the first position, above
- * the last the last one. A scale may start below 0 (a cold stop under the C
- * mark) or end above 1.
- * @param {number} celsius @param {readonly (readonly number[])[]} points
+ * A gauge's scale: [reading, position] points, by rising reading. Position 0
+ * is the bottom mark (E or C), 1 the top mark (F or H).
+ * @typedef {readonly (readonly number[])[]} GaugePoints
+ *
+ * A style's scales: the fuel gauge's by fraction of the tank, the temperature
+ * gauge's by coolant temperature in deg C (e.g. SCALES in styles/carina/tuning.js).
+ * @typedef {{ fuel: GaugePoints, temp: GaugePoints }} GaugeScales
+ */
+
+/**
+ * Reading to gauge position, piecewise linear through a scale's points;
+ * below the first point the first position, above the last the last one. A
+ * scale may start below 0 (a stop under the bottom mark) or end above 1.
+ * @param {number} reading @param {GaugePoints} points
  * @returns {number} usually 0..1; not finite: the first position
  */
-export function tempGaugePosition(celsius, points) {
-  const pts = points;
-  if (!Number.isFinite(celsius) || celsius <= pts[0][0]) return pts[0][1];
-  for (let i = 1; i < pts.length; i++) {
-    const [c1, p1] = pts[i];
-    if (celsius <= c1) {
-      const [c0, p0] = pts[i - 1];
-      return p0 + ((celsius - c0) / (c1 - c0)) * (p1 - p0);
+export function gaugePosition(reading, points) {
+  if (!Number.isFinite(reading) || reading <= points[0][0]) return points[0][1];
+  for (let i = 1; i < points.length; i++) {
+    const [r1, p1] = points[i];
+    if (reading <= r1) {
+      const [r0, p0] = points[i - 1];
+      return p0 + ((reading - r0) / (r1 - r0)) * (p1 - p0);
     }
   }
-  return pts[pts.length - 1][1];
+  return points[points.length - 1][1];
 }
 
 /**
- * What the fuel and temperature gauges should show (usually 0..1), or null
- * for the rest pin. Both are on the ignition circuit (null ignition counts as
- * on while a source is alive). The fuel gauge reads the fraction of the tank
- * (clamped to 0..1).
+ * What the fuel and temperature gauges should show (a position on the style's
+ * scale, usually 0..1), or null for the rest pin: also for an unknown reading.
+ * Both are on the ignition circuit (null ignition counts as on while a source
+ * is alive).
  * @param {{ source: string|null, ignition?: number|null, fuel?: number, waterTemp?: number } | null} frame
- * @param {readonly (readonly number[])[]} tempPoints  the style's temperature scale (tempGaugePosition)
+ * @param {GaugeScales} scales  the style's
  * @returns {{ fuel: number|null, temp: number|null }}
  */
-export function gaugeInputs(frame, tempPoints) {
+export function gaugeInputs(frame, scales) {
   if (!frame || frame.source == null) return { fuel: null, temp: null };
   if (frame.ignition != null && frame.ignition < 2) return { fuel: null, temp: null };
-  const fuel = Number.isFinite(frame.fuel) ? Math.min(1, Math.max(0, /** @type {number} */ (frame.fuel))) : null;
-  const temp = Number.isFinite(frame.waterTemp) ? tempGaugePosition(/** @type {number} */ (frame.waterTemp), tempPoints) : null;
-  return { fuel, temp };
+  const position = (/** @type {number|undefined} */ reading, /** @type {GaugePoints} */ points) =>
+    Number.isFinite(reading) ? gaugePosition(/** @type {number} */ (reading), points) : null;
+  return { fuel: position(frame.fuel, scales.fuel), temp: position(frame.waterTemp, scales.temp) };
 }

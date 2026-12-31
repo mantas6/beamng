@@ -249,7 +249,12 @@ needle about 14 s to cover most of a change. They are on the ignition circuit:
 with the ignition off or no signal they sink slowly back well past the bottom
 mark, onto a stop beside E or C (18° below the mark), and climb slowly to the
 reading when it comes on (an unknown ignition, as from OutGauge, counts as on).
-An empty tank with the ignition on reads exactly E.
+
+The fuel level spreads evenly over a little more than the printed scale: a full
+tank lies just over the letter F (18° past the mark), an empty one just under
+the E, on the same stop as with the ignition off. Half a tank is mid-scale; the
+needle passes F at about 84 % and E at about 16 % (`FUEL_POINTS` in
+`styles/carina/tuning.js`).
 
 The temperature scale is deliberately not linear, like the original: the
 needle stays on the cold stop below C up to 30 °C, reaches C at 55 °C, sits

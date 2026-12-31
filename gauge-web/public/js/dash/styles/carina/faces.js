@@ -115,14 +115,15 @@ const markRadius = SECTOR.arc - SECTOR.mark.length / 2;
 /**
  * Fuel and temperature needle: the real one is broad at the hub and tapers to
  * half that; it reaches the inner end of the marks. Unpowered, both needles
- * fall well past the bottom mark, onto a stop beside the E or C (an empty
- * tank with the ignition on reads exactly E); the temperature needle also
- * lies on that cold stop until the engine warms up.
+ * fall well past the bottom mark, onto a stop beside the E or C; there the
+ * fuel needle also lies with an empty tank and the temperature needle until
+ * the engine warms up.
  * @param {number} restBelow  degrees below the bottom mark
+ * @param {number} overshoot  degrees past the top mark, clear of the highest reading (SCALES in tuning.js)
  * @returns {NeedleShape}
  */
-const sectorNeedle = (restBelow) => ({
-  length: 0.95, tail: 0.12, baseWidth: 0.069, tipWidth: 0.034, tailWidth: 0.07, restBelow, overshoot: 4,
+const sectorNeedle = (restBelow, overshoot) => ({
+  length: 0.95, tail: 0.12, baseWidth: 0.069, tipWidth: 0.034, tailWidth: 0.07, restBelow, overshoot,
 });
 
 /** Where the temperature gauge's red mark sits: just below H, 6 degrees in from the H mark. */
@@ -133,10 +134,11 @@ export const TEMP_RED = 1 - 6 / (2 * SECTOR.halfSpan);
  * on the left, reading clockwise upwards (fuel); -1 is its mirror image
  * (temperature).
  * @param {"fuel"|"temp"} kind @param {1|-1} side @param {[string, string]} ends  letters at the low and high end
- * @param {TickClass[]} extraTicks @param {string} icon @param {{ size: number, y: number }} iconAt @param {number} restBelow
+ * @param {TickClass[]} extraTicks @param {string} icon @param {{ size: number, y: number }} iconAt
+ * @param {number} restBelow @param {number} overshoot
  * @returns {DialConfig}
  */
-function sector(kind, side, ends, extraTicks, icon, iconAt, restBelow) {
+function sector(kind, side, ends, extraTicks, icon, iconAt, restBelow, overshoot) {
   const low = -side * (90 + SECTOR.halfSpan), high = -side * (90 - SECTOR.halfSpan);
   const pivot = { x: side * SECTOR.pivotX, y: 0 };
   const { size, inward, outward } = SECTOR.letter;
@@ -161,7 +163,7 @@ function sector(kind, side, ends, extraTicks, icon, iconAt, restBelow) {
     icons: [{ icon, x: r4(letterX), ...iconAt }],
     zones: [{ from: 0, to: 1, cls: "zone-mark", rOuter: SECTOR.arc, width: SECTOR.line }],
     windows: [],
-    needle: sectorNeedle(restBelow),
+    needle: sectorNeedle(restBelow, overshoot),
     pivot,
     hub: SECTOR.hub,
     hubFinish: "grey",
@@ -176,8 +178,8 @@ function sector(kind, side, ends, extraTicks, icon, iconAt, restBelow) {
 export const SMALL_GAUGES = Object.freeze({
   fuel: sector("fuel", 1, ["E", "F"], [
     { at: [0.25, 0.5, 0.75], rOuter: SECTOR.arc, ...SECTOR.minor, cls: "minor" },
-  ], "fuel", { size: 0.28, y: 0 }, 18),
+  ], "fuel", { size: 0.28, y: 0 }, 18, 22),
   temp: sector("temp", -1, ["C", "H"], [
     { at: [TEMP_RED], rOuter: SECTOR.arc - 0.093, length: 0.11, width: 0.046, cls: "zone-red" },
-  ], "temp", { size: 0.28, y: -0.03 }, 18),
+  ], "temp", { size: 0.28, y: -0.03 }, 18, 4),
 });

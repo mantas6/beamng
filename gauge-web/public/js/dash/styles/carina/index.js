@@ -13,7 +13,7 @@ import { LAMP_RULES, lampPlaces } from "./lamps.js";
 import { DIALS, LAYOUT, SLOTS } from "./layout.js";
 import { GLOW, LAMP_GLOW, createLighting } from "./lighting.js";
 import { NIGHT } from "./palette.js";
-import { TEMP_POINTS, THERMAL, TUNING } from "./tuning.js";
+import { SCALES, THERMAL, TUNING } from "./tuning.js";
 
 /**
  * The Toyota Carina E cluster (1990s): tachometer left, speedometer right
@@ -64,7 +64,7 @@ export default {
     const bulbs = createBulbs(Object.fromEntries(Object.keys(panel.lamps).map((id) => [id, (/** @type {number} */ level) => panel.set(id, level)])));
     const variants = createVariantSwitch(allViews);
     const motion = createNeedleMotion(allViews, TUNING);
-    const gaugeMotion = createGaugeMotion(gauges, { thermal: THERMAL, tempPoints: TEMP_POINTS });
+    const gaugeMotion = createGaugeMotion(gauges, { thermal: THERMAL, scales: SCALES });
 
     /** Night glow of every face and needle, baked once in the lit colours; until it is ready the dash is lit without it. */
     const glowColours = { mark: NIGHT.mark, red: NIGHT.red, needle: NIGHT.needle, font: NIGHT.font };
@@ -112,7 +112,7 @@ export default {
           if (needles.speed === null) v.speedo.needle.rest();
           else v.speedo.needle.setValue(needles.speed);
         }
-        const small = gaugeInputs(frame, TEMP_POINTS);
+        const small = gaugeInputs(frame, SCALES);
         for (const kind of /** @type {const} */ (["fuel", "temp"])) {
           const value = small[kind];
           if (value === null) gauges[kind].needle.rest();

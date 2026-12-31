@@ -2,18 +2,22 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createGaugeMotion } from "../public/js/dash/motion.js";
 import {
-  advanceThermal, createThermalSim, gaugeInputs as gaugeInputsFor, setThermalTarget, tempGaugePosition as tempPositionFor,
+  advanceThermal, createThermalSim, gaugeInputs as gaugeInputsFor, gaugePosition, setThermalTarget,
 } from "../public/js/dash/needle-physics.js";
 import { mixPalette, parseColor } from "../public/js/dash/palette.js";
 import { endStopAngle, generateTicks, needleAngle, polar, restAngle, scaleDirection } from "../public/js/dash/geometry.js";
 import { SECTOR, SMALL_GAUGES, TEMP_RED } from "../public/js/dash/styles/carina/faces.js";
 import { GLOW } from "../public/js/dash/styles/carina/lighting.js";
 import { DAY, NIGHT } from "../public/js/dash/styles/carina/palette.js";
-import { TEMP_POINTS, THERMAL } from "../public/js/dash/styles/carina/tuning.js";
+import { FUEL_POINTS, SCALES, TEMP_POINTS, THERMAL } from "../public/js/dash/styles/carina/tuning.js";
 
-/** The shared mappings with the Carina's temperature scale. */
-const tempGaugePosition = (c) => tempPositionFor(c, TEMP_POINTS);
-const gaugeInputs = (frame) => gaugeInputsFor(frame, TEMP_POINTS);
+/** The shared mappings with the Carina's scales. */
+const tempGaugePosition = (c) => gaugePosition(c, TEMP_POINTS);
+const fuelGaugePosition = (level) => gaugePosition(level, FUEL_POINTS);
+const gaugeInputs = (frame) => gaugeInputsFor(frame, SCALES);
+/** Needle angle of a small gauge at a scale position. */
+const angleAt = (g, position) => needleAngle(g.scale, g.needle, position);
+const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
 
 /** Step response 0 -> 100, sampled every 10 ms for `seconds`. */
 function response(kind, seconds = 60) {
@@ -94,6 +98,38 @@ describe("temperature mapping", () => {
   });
 });
 
+describe("fuel mapping", () => {
+  const { fuel } = SMALL_GAUGES;
+  const { startAngle: E, endAngle: F } = fuel.scale;
+
+  it("spreads the tank from the rest stop below E to past F", () => {
+    near(angleAt(fuel, fuelGaugePosition(0)), restAngle(fuel.scale, fuel.needle), "empty lies on the rest stop");
+    near(angleAt(fuel, fuelGaugePosition(0.5)), (E + F) / 2, "half a tank is mid-scale");
+    near(angleAt(fuel, fuelGaugePosition(1)), F + 18, "full is as far past F as empty is below E");
+    assert.ok(endStopAngle(fuel.scale, fuel.needle) > F + 18 + 1, "full stays clear of the end stop");
+    assert.equal(fuelGaugePosition(-0.1), fuelGaugePosition(0));
+    assert.equal(fuelGaugePosition(1.1), fuelGaugePosition(1));
+  });
+
+  it("moves the needle evenly over the whole tank, no stop in the way", () => {
+    const angles = Array.from({ length: 101 }, (_, i) => angleAt(fuel, fuelGaugePosition(i / 100)));
+    for (let i = 1; i < angles.length; i++) near(angles[i] - angles[i - 1], (F - E + 36) / 100, `step to ${i} %`);
+  });
+
+  it("clears the letters at both ends", () => {
+    for (const [i, level] of [0, 1].entries()) {
+      const { x, y, size } = fuel.legends[i];
+      const a = (angleAt(fuel, fuelGaugePosition(level)) * Math.PI) / 180;
+      const half = size * 0.3, cap = size * 0.717;
+      // Distance of the letter's corners from the needle's centre line, all on the scale's side of it
+      for (const [cx, cy] of [[x - half, y], [x + half, y], [x - half, y - cap], [x + half, y - cap]]) {
+        const across = (cx - fuel.pivot.x) * Math.cos(a) + (cy - fuel.pivot.y) * Math.sin(a);
+        assert.ok((level ? -across : across) > fuel.needle.tipWidth / 2, `${fuel.legends[i].text}: ${across}`);
+      }
+    }
+  });
+});
+
 describe("sector gauge faces", () => {
   const { fuel, temp } = SMALL_GAUGES;
   const face = 1; // everything is in face radii
@@ -165,15 +201,13 @@ describe("sector gauge faces", () => {
     }
   });
 
-  it("rest like the real gauges: well below E and C, but an empty tank reads E", () => {
+  it("rest like the real gauges: well below E and C", () => {
     const fuelStop = restAngle(fuel.scale, fuel.needle);
     assert.equal(fuel.scale.startAngle - fuelStop, 18, "18 degrees below E, away from the scale");
-    assert.equal(needleAngle(fuel.scale, fuel.needle, 0), fuel.scale.startAngle);
     const coldStop = restAngle(temp.scale, temp.needle);
     assert.equal(coldStop - temp.scale.startAngle, 18, "18 degrees below C, away from the scale");
     assert.equal(needleAngle(temp.scale, temp.needle, tempGaugePosition(20)), coldStop);
     assert.equal(needleAngle(temp.scale, temp.needle, tempGaugePosition(55)), temp.scale.startAngle);
-    assert.equal(needleAngle(fuel.scale, fuel.needle, 1), fuel.scale.endAngle);
     assert.equal(needleAngle(temp.scale, temp.needle, tempGaugePosition(128)), temp.scale.endAngle);
   });
 });
@@ -182,9 +216,9 @@ describe("gauge inputs", () => {
   const f = (over) => ({ source: "mod", ignition: 2, fuel: 0.6, waterTemp: 90, ...over });
 
   it("read with the ignition on or unknown, rest with it off or without a signal", () => {
-    assert.deepEqual(gaugeInputs(f({})), { fuel: 0.6, temp: tempGaugePosition(90) });
-    assert.deepEqual(gaugeInputs(f({ ignition: null })), { fuel: 0.6, temp: tempGaugePosition(90) });
-    assert.deepEqual(gaugeInputs(f({ ignition: 3 })).fuel, 0.6);
+    assert.deepEqual(gaugeInputs(f({})), { fuel: fuelGaugePosition(0.6), temp: tempGaugePosition(90) });
+    assert.deepEqual(gaugeInputs(f({ ignition: null })), { fuel: fuelGaugePosition(0.6), temp: tempGaugePosition(90) });
+    assert.deepEqual(gaugeInputs(f({ ignition: 3 })).fuel, fuelGaugePosition(0.6));
     for (const over of [{ ignition: 0 }, { ignition: 1 }, { source: null }]) assert.deepEqual(gaugeInputs(f(over)), { fuel: null, temp: null });
     assert.deepEqual(gaugeInputs(null), { fuel: null, temp: null });
     assert.deepEqual(gaugeInputs({ source: "script", ignition: 2 }), { fuel: null, temp: null });
@@ -192,7 +226,7 @@ describe("gauge inputs", () => {
 
   it("drive the needles: climb with the ignition on, sink to the pin with it off", () => {
     const needle = () => ({ restAngle: -54, maxAngle: 54, angleFor: (v) => -50 + 100 * v, setAngle() {} });
-    const motion = createGaugeMotion({ fuel: { needle: needle() }, temp: { needle: needle() } }, { thermal: THERMAL, tempPoints: TEMP_POINTS });
+    const motion = createGaugeMotion({ fuel: { needle: needle() }, temp: { needle: needle() } }, { thermal: THERMAL, scales: SCALES });
     const [fuel] = motion.items;
     let now = 0;
     const run = (frame, ms) => {
@@ -206,7 +240,8 @@ describe("gauge inputs", () => {
     assert.equal(fuel.sim.x, -54 - THERMAL.fuel.preload);
   });
 
-  it("rise smoothly from the stops below E and C: an empty tank onto E, coolant at 55 degC onto C", () => {
+  /** Both gauges driven by `frame` from rest for 40 s: the angles drawn. */
+  const drive = (frame) => {
     const drawn = { fuel: [], temp: [] };
     const gauge = (/** @type {"fuel"|"temp"} */ kind) => {
       const { scale, needle: shape } = SMALL_GAUGES[kind];
@@ -215,20 +250,35 @@ describe("gauge inputs", () => {
         angleFor: (v) => needleAngle(scale, shape, v), setAngle: (a) => drawn[kind].push(a),
       } };
     };
-    const motion = createGaugeMotion({ fuel: gauge("fuel"), temp: gauge("temp") }, { thermal: THERMAL, tempPoints: TEMP_POINTS });
+    const motion = createGaugeMotion({ fuel: gauge("fuel"), temp: gauge("temp") }, { thermal: THERMAL, scales: SCALES });
     for (let now = 0; now < 40000; now += 1000 / 60) {
-      motion.setFrame(f({ fuel: 0, waterTemp: 55 }), now);
+      motion.setFrame(frame, now);
       motion.render(now);
     }
-    const marks = { fuel: SMALL_GAUGES.fuel.scale.startAngle, temp: SMALL_GAUGES.temp.scale.startAngle };
+    return drawn;
+  };
+
+  it("lie on the stops below E and C alike with an empty tank and cold engine or the ignition off", () => {
+    for (const frame of [f({ fuel: 0, waterTemp: 20 }), f({ ignition: 0 }), null]) {
+      const drawn = drive(frame);
+      for (const kind of /** @type {const} */ (["fuel", "temp"])) {
+        const stop = restAngle(SMALL_GAUGES[kind].scale, SMALL_GAUGES[kind].needle);
+        for (const a of drawn[kind]) near(a, stop, kind);
+      }
+    }
+  });
+
+  it("rise smoothly from the stops below E and C: coolant at 55 degC onto C, a full tank past F", () => {
+    const drawn = drive(f({ fuel: 1, waterTemp: 55 }));
+    const marks = { fuel: SMALL_GAUGES.fuel.scale.endAngle + 18, temp: SMALL_GAUGES.temp.scale.startAngle };
     for (const kind of /** @type {const} */ (["fuel", "temp"])) {
       const a = drawn[kind], dir = scaleDirection(SMALL_GAUGES[kind].scale);
       assert.equal(a[0], restAngle(SMALL_GAUGES[kind].scale, SMALL_GAUGES[kind].needle), `${kind} starts on its stop`);
       for (let i = 1; i < a.length; i++) {
         const step = (a[i] - a[i - 1]) * dir;
-        assert.ok(step >= 0 && step < 0.5, `${kind} moves steadily towards the mark: ${a[i - 1]} -> ${a[i]}`);
+        assert.ok(step >= 0 && step < 0.5, `${kind} moves steadily towards its reading: ${a[i - 1]} -> ${a[i]}`);
       }
-      assert.ok(Math.abs(a.at(-1) - marks[kind]) < 0.01, `${kind} ends on its bottom mark: ${a.at(-1)}`);
+      assert.ok(Math.abs(a.at(-1) - marks[kind]) < 0.01, `${kind} ends on its reading: ${a.at(-1)}`);
     }
   });
 });
@@ -239,7 +289,7 @@ describe("gauges on anticlockwise scales", () => {
     // Scale from 150 deg (empty) anticlockwise to 30 deg (full).
     const needle = () => ({ restAngle: 150, maxAngle: 30, angleFor: (v) => 150 - 120 * v, setAngle: (a) => angles.push(a) });
     const thermal = { fuel: { ...THERMAL.fuel, preload: 2 }, temp: { ...THERMAL.temp, preload: 0 } };
-    const motion = createGaugeMotion({ fuel: { needle: needle() }, temp: { needle: needle() } }, { thermal, tempPoints: TEMP_POINTS });
+    const motion = createGaugeMotion({ fuel: { needle: needle() }, temp: { needle: needle() } }, { thermal, scales: SCALES });
     const [fuel, temp] = motion.items;
     assert.equal(fuel.sim.x, 152, "preload pulls past the rest stop, away from the scale");
     assert.equal(temp.sim.x, 150);
