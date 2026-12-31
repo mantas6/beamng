@@ -478,7 +478,7 @@ built from real-world map data, it shows a street map that follows the car,
 the route planned by BeamNG.Earth's GPS, the next turn, and the distance and
 time left. It only displays: the destination is set in the game.
 
-![The map page in the demo: a right turn in 300 m, 2.8 km and 5 minutes to go](docs/map.png)
+![The map page in the demo: the 2nd exit of a roundabout in 150 m, 3.1 km and 6 minutes to go](docs/map.png)
 
 It needs:
 
