@@ -15,9 +15,11 @@ with the route of BeamNG.Earth's GPS.
 > and the receiving side of the gauge-web mod work and are tested. **The mod
 > itself and the in-game steps below have not yet been verified inside the
 > game.** The mod was written against the game's Lua code and tested outside
-> it with LuaJIT and stubbed game values. The same goes for the map page: it
-> works with the demo drive and the test sender, and its sender in the mod has
-> not yet run inside the game.
+> it with LuaJIT and stubbed game values. The map page has run in the game
+> with BeamNG.Earth (API 1.14), the car parked and a route set: the position,
+> the route and the turns arrive, and the car sits on its road on the map.
+> Driving, a route planned again, level changes and long routes have been
+> checked only with the demo drive, the test sender and the tests.
 
 ## Quick start
 
