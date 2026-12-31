@@ -8,6 +8,7 @@ const source = readFileSync(
 
 const APPS = {
   HIDE_CLUSTER: "tacho2",
+  HIDE_BOOST_GAUGE: "forcedInduction",
   HIDE_START_STOP_BUTTON: "simplePowertrainControl",
   HIDE_DAMAGE: "damageApp",
 }
@@ -33,7 +34,7 @@ function load(off = []) {
   return import(`data:text/javascript,${encodeURIComponent(code)}`)
 }
 
-test("hides all three by default", async () => {
+test("hides all four by default", async () => {
   const styles = mockPage()
   const mod = await load()
   mod.onLoad()

@@ -1,5 +1,6 @@
 // Hides HUD elements while driving. Set one to false to show it again.
 const HIDE_CLUSTER = true // tachometer and speedometer
+const HIDE_BOOST_GAUGE = true // shown on cars with a turbo or supercharger
 const HIDE_START_STOP_BUTTON = true // the buttons around it stay
 const HIDE_DAMAGE = true // the car diagram that lights up damaged parts
 
@@ -7,6 +8,7 @@ const HIDE_DAMAGE = true // the car diagram that lights up damaged parts
 // covers all layouts, the player's own included, and changes none of them.
 const APPS = [
   HIDE_CLUSTER && '[data-app-name="tacho2" i]',
+  HIDE_BOOST_GAUGE && '[data-app-name="forcedInduction" i]',
   HIDE_START_STOP_BUTTON && '[data-app-name="simplePowertrainControl" i] .ignition',
   HIDE_DAMAGE && '[data-app-name="damageApp" i]',
 ].filter(Boolean)
