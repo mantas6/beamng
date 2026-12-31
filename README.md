@@ -51,7 +51,7 @@ Describes the game in plain text over HTTP, for voice assistants and small model
 | Path | Answer |
 |---|---|
 | `/describe` | The list of endpoints |
-| `/describe/look` | Where the car is and what is around it within 300 m: street, town, speed and limit, weather, named places, buildings and other vehicles |
+| `/describe/look` | Where the car is and what is around it within 300 m: street, town, speed and limit, weather, named places, buildings, other vehicles and water, and the highest hills within 5 km |
 | `/describe/look/<metres>` | The same for 100 to 1000 m |
 | `/describe/fuel` | The 5 nearest fuel and EV charging stations, by straight-line distance and direction |
 | `/describe/fuel/<km>` | The nearest ones at least that far away (up to 24 km) |

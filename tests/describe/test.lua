@@ -45,9 +45,16 @@ local api = {
     return 1
   end,
   gps = function() return scene.gps end, gpsRoute = function() return scene.route end,
+  toGeo = function(x, y) return geo(x, y) end,
+  groundHeight = function(x, y) if scene.ground then return scene.ground(x, y) end end,
   towns = function(lat, lon, opts, cb) cb({ towns = scene.towns or {} }); return 2 end,
 }
 _G.beamngEarth_api = api
+_G.beamngEarth_core = { _state = function() return { anchorId = 1 } end }
+package.loaded['beamngEarth/sea'] = {
+  rivers = function() if scene.water then return scene.water.rivers, scene.water.anchorId or 1 end end,
+  shores = function() if scene.water then return scene.water.shores, scene.water.anchorId or 1 end end,
+}
 
 local M = dofile(modPath)
 M.onExtensionLoaded()
@@ -155,4 +162,35 @@ placesCb({ places = {}, pending = false })
 show('nothing at all', 100)
 scene.buildings = { { x = 10, y = 30, dist = 32, height = 8 } }
 show('one building ahead', 100)
+-- Water and hills
+scene.water = { rivers = { R1 = { kind = 'river', nodes = { { -120, -500, 0, 40, 5 }, { -120, 500, 0, 40, 5 } } },
+    R2 = { kind = 'stream', nodes = { { -900, 900, 0, 4, 1 }, { 900, 900, 0, 4, 1 } } } },
+  shores = { S1 = { kind = 'lake', nodes = { { 250, -50, 0 }, { 250, 50, 0 } } } } }
+scene.ground = function() return 100 end
+M.onUpdate(61)
+show('river 100 m left, lake 250 m right, stream too far, flat land')
+show('the stream too', 1000)
+scene.buildings = {}
+show('water only', 300)
+scene.water.anchorId = 2
+show("another origin's water is left out")
+scene.water = { rivers = { R1 = { kind = 'river' } }, shores = {} }
+show('water data in an unknown shape is left out')
+scene.water = nil
+-- A fresh copy of the mod each time: the heights are kept while the car stays
+local function hills(title, ground)
+  M = dofile(modPath)
+  M.onExtensionLoaded()
+  scene.ground = ground
+  M.onUpdate(1)
+  show(title .. ', first answer')
+  M.onUpdate(11)
+  show(title .. ', after the wait')
+end
+hills('a 650 m mountain 4 km ahead on the left', function(x, y)
+  return 100 + math.max(0, 650 - math.sqrt((x + 2000) ^ 2 + (y - 3464) ^ 2) / 2)
+end)
+hills('a 120 m hill behind', function(x, y) return (y < -1500 and y > -2500 and math.abs(x) < 300) and 220 or 100 end)
+hills('heights never answered', function() end)
+hills('some heights missing, the rest flat', function(x) if x < 1000 then return 100 end end)
 get('usage', '/describe')

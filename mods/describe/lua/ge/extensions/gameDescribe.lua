@@ -9,7 +9,7 @@
 --
 -- Built on BeamNG.Earth's modding API (beamngEarth_api). look: the street and town,
 -- speed and limit, weather, named places (Overture, cached in the background as the car
--- moves), the buildings and the other vehicles nearby. fuel: Overture's fuel places,
+-- moves), the buildings and the other vehicles nearby, water and higher ground. fuel: Overture's fuel places,
 -- also cached in the background. gps: BeamNG.Earth's GPS and its route's maneuvers.
 -- Directions are relative to the car, distances rounded, unknowns said out loud, so a
 -- model has nothing to fill in.
@@ -31,6 +31,13 @@ local FUEL_NEAR_M, FUEL_FAR_M, FUEL_MOVE_M, FUEL_MAX_AGE_S, FUEL_LIST = 3000, 25
 -- The wide search's limit: enough to reach past a minimum distance in a city
 local FUEL_FAR_LIMIT = 100
 local REQUEST_TIMEOUT_S = 30
+-- Hills: the ground's height in rings around a point, kept until the car is this far from it
+local HILL_RINGS_M, HILL_DIRECTIONS, HILL_MOVE_M = { 500, 1000, 2000, 3000, 4000, 5000 }, 24, 250
+-- Heights come a few frames after they are first asked for; ones still missing after the wait are left out,
+-- and the rings tried again later
+local HILL_POLL_S, HILL_WAIT_S, HILL_RETRY_S = 0.5, 10, 60
+-- How far above the car the ground must rise to be called hills, and mountains
+local HILL_MIN_M, MOUNTAIN_MIN_M = 50, 300
 -- Faster than this (m/s, about 430 km/h) is a glitch, e.g. a car the world holds in place while it loads
 local MAX_SPEED_MS = 120
 -- Farther off the GPS route than this, its next turns no longer fit where the car is
@@ -46,6 +53,7 @@ local placesCache = { list = nil, lat = nil, lon = nil, t = nil, pending = false
 local townsCache = { list = nil, lat = nil, lon = nil, pending = false, sentAt = nil }
 local fuelCache = { near = nil, far = nil, lat = nil, lon = nil, t = nil, pendingNear = false, pendingFar = false,
   sentAt = nil }
+local hillsCache = { top = nil, complete = false, lat = nil, lon = nil, t = nil, job = nil, polledAt = nil }
 
 local function api()
   local a = rawget(_G, 'beamngEarth_api')
@@ -253,6 +261,38 @@ local function refreshFuel(a, pose)
   end
 end
 
+-- The highest ground around: asked for in rings, polled until every height is there
+local function refreshHills(a, pose)
+  local c = hillsCache
+  if not (a.has and a.has('groundHeight')) then return end
+  if c.polledAt and clock - c.polledAt < HILL_POLL_S then return end
+  c.polledAt = clock
+  if c.job and haversine(c.job.lat, c.job.lon, pose.lat, pose.lon) > HILL_MOVE_M then c.job = nil end
+  if not c.job then
+    local moved = c.lat and haversine(c.lat, c.lon, pose.lat, pose.lon) or math.huge
+    if moved < HILL_MOVE_M and (c.complete or clock - c.t < HILL_RETRY_S) then return end
+    c.job = { lat = pose.lat, lon = pose.lon, t = clock }
+  end
+  local job = c.job
+  -- From the latitude and longitude each time: the game's origin can move meanwhile
+  local x, y = a.toGame(job.lat, job.lon)
+  if not x then return end
+  local here = a.groundHeight(x, y)
+  local top, complete = nil, here ~= nil
+  for _, r in ipairs(HILL_RINGS_M) do
+    for i = 1, HILL_DIRECTIONS do
+      local deg = math.rad(i * 360 / HILL_DIRECTIONS)
+      local px, py = x + r * math.sin(deg), y + r * math.cos(deg)
+      local z = a.groundHeight(px, py)
+      if not z then complete = false
+      elseif here and (not top or z - here > top.rise) then top = { x = px, y = py, rise = z - here } end
+    end
+  end
+  if not complete and clock - job.t < HILL_WAIT_S then return end
+  if top then top.lat, top.lon = a.toGeo(top.x, top.y) end
+  c.top, c.complete, c.lat, c.lon, c.t, c.job = top, complete, job.lat, job.lon, clock, nil
+end
+
 -- The text -------------------------------------------------------------------
 
 local NOT_READY = "I can't see anything yet: the area is still loading. I don't know the street, " ..
@@ -386,6 +426,65 @@ local function buildingLines(a, pose, facing, range)
   return { '- ' .. what .. ' ' .. where .. ', the closest ' .. near .. tallText .. '.' }, true
 end
 
+-- BeamNG.Earth's water around the car, which its API does not have: read from its own module, so an update may take
+-- it away. Rivers are centre lines ({x, y, z, width}), lakes and the sea shorelines ({x, y, z}); nil when not known.
+local function waterShapes()
+  local sea = package.loaded['beamngEarth/sea']
+  local earthCore = rawget(_G, 'beamngEarth_core')
+  if type(sea) ~= 'table' or not (sea.rivers and sea.shores and earthCore and earthCore._state) then return nil end
+  local rivers, anchorId = sea.rivers()
+  -- Another origin's coordinates (just teleported) say nothing about here
+  if not rivers or anchorId ~= earthCore._state().anchorId then return nil end
+  return { rivers, (sea.shores()) }
+end
+
+-- (Rivers over about 120 m wide have a shoreline of the lakes' kind)
+local WATER = { river = 'a river', stream = 'a stream', canal = 'a canal', lake = 'a lake or a wide river',
+  sea = 'the sea' }
+
+-- The nearest water of each kind
+local function waterItems(pose, range)
+  local nearest = {}
+  for _, shapes in ipairs(waterShapes() or {}) do
+    for _, shape in pairs(shapes) do
+      for i = 1, WATER[shape.kind] and #shape.nodes - 1 or 0 do
+        local p, q = shape.nodes[i], shape.nodes[i + 1]
+        local px, py, sx, sy = p[1] - pose.x, p[2] - pose.y, q[1] - p[1], q[2] - p[2]
+        local len2 = sx * sx + sy * sy
+        local t = len2 > 0 and math.max(0, math.min(1, -(px * sx + py * sy) / len2)) or 0
+        local dx, dy = px + t * sx, py + t * sy
+        -- To the bank, not the middle
+        local width = (p[4] or 0) + t * ((q[4] or 0) - (p[4] or 0))
+        local d = math.max(0, math.sqrt(dx * dx + dy * dy) - width / 2)
+        local best = nearest[shape.kind]
+        if d <= range and (not best or d < best.d) then
+          nearest[shape.kind] = { d = d, deg = bearing(dx, dy), text = WATER[shape.kind] }
+        end
+      end
+    end
+  end
+  local items = {}
+  for _, it in pairs(nearest) do items[#items + 1] = it end
+  table.sort(items, function(x, y) return x.d < y.d end)
+  return items
+end
+
+local function hillLine(a, pose, facing)
+  local c = hillsCache
+  if not c.lat or haversine(c.lat, c.lon, pose.lat, pose.lon) > 2 * HILL_MOVE_M then return nil end
+  local reach = distance(HILL_RINGS_M[#HILL_RINGS_M])
+  local top = c.top
+  if not top or top.rise < HILL_MIN_M then
+    return c.complete and ('No hills rise much above here within ' .. reach .. '.') or nil
+  end
+  local x, y = a.toGame(top.lat, top.lon)
+  if not x then return nil end
+  return 'There are ' .. (top.rise >= MOUNTAIN_MIN_M and 'mountains ' or 'hills ') ..
+    direction(bearing(x - pose.x, y - pose.y), facing) .. ', about ' ..
+    distance(haversine(pose.lat, pose.lon, top.lat, top.lon)) .. ' away, rising about ' ..
+    math.floor(top.rise / 50 + 0.5) * 50 .. ' m above here.'
+end
+
 local function townLine(a, pose, facing, here)
   local best
   for _, t in ipairs(townsCache.list or {}) do
@@ -436,15 +535,18 @@ function M.look(range)
   table.sort(items, function(x, y) return x.d < y.d end)
 
   local buildings, buildingsKnown = buildingLines(a, pose, facing, range)
+  local okWater, water = pcall(waterItems, pose, range)
+  if not okWater then water = {} end
+  local empty = #items == 0 and #buildings == 0 and #water == 0
   -- While the world loads (not api.ready()) no buildings may only mean none loaded yet
   if #buildings == 0 and not a.ready() then buildingsKnown = false end
   -- Places asked for round somewhere the car has since left (a teleport, before the next answer) don't count
   local c = placesCache
   local placesKnown = c.list and not c.pending and c.lat and
     haversine(c.lat, c.lon, pose.lat, pose.lon) <= 2 * PLACES_MOVE_M
-  if #items == 0 and #buildings == 0 and placesKnown and buildingsKnown then
+  if empty and placesKnown and buildingsKnown then
     out[#out + 1] = 'There is nothing within ' .. distance(range) .. '.'
-  elseif #items == 0 and #buildings == 0 then
+  elseif empty then
     out[#out + 1] = 'Nothing is known within ' .. distance(range) .. ' yet.'
   else
     out[#out + 1] = 'Nearby, within ' .. distance(range) .. ':'
@@ -454,8 +556,9 @@ function M.look(range)
     out[#out + 1] = '- ' .. whereLine(it.deg, facing, it.d) .. ': ' .. it.text .. '.'
   end
   for _, l in ipairs(buildings) do out[#out + 1] = l end
+  for _, it in ipairs(water) do out[#out + 1] = '- ' .. whereLine(it.deg, facing, it.d) .. ': ' .. it.text .. '.' end
 
-  if #items == 0 and #buildings == 0 and placesKnown and buildingsKnown then
+  if empty and placesKnown and buildingsKnown then
     -- (said once, above)
   else
     local named = false
@@ -469,10 +572,10 @@ function M.look(range)
 
   local place = a.place and a.place() or {}
   local town = townLine(a, pose, facing, place.place)
-  if town then
-    out[#out + 1] = ''
-    out[#out + 1] = town
-  end
+  local hills = hillLine(a, pose, facing)
+  if town or hills then out[#out + 1] = '' end
+  if town then out[#out + 1] = town end
+  if hills then out[#out + 1] = hills end
   return table.concat(out, '\n')
 end
 
@@ -752,6 +855,7 @@ function M.onUpdate(dtReal)
       pcall(refreshPlaces, a, pose)
       pcall(refreshTowns, a, pose)
       pcall(refreshFuel, a, pose)
+      pcall(refreshHills, a, pose)
     end
   end
 
