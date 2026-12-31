@@ -27,6 +27,7 @@
       modPackages pkgs
       // {
         gauge-web = pkgs.callPackage ./gauge-web/nix/tests.nix {};
+        clean_hud = pkgs.callPackage ./nix/clean-hud-tests.nix {};
         describe = pkgs.callPackage ./nix/describe-tests.nix {};
         gpslog = pkgs.callPackage ./nix/gpslog-tests.nix {};
       });
