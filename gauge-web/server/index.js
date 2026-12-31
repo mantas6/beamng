@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ConfigError, USAGE, parseConfig } from "./config.js";
 import { createHttpServer, listenUrls } from "./http.js";
+import { createNavState } from "./nav.js";
 import { createSettingsStore } from "./settings.js";
 import { createDemoSource } from "./sources/demo.js";
 import { createModSource } from "./sources/mod.js";
@@ -34,20 +35,23 @@ const settings = createSettingsStore();
 
 const hub = createHub();
 hub.start();
+const nav = createNavState();
+nav.start();
 
-const demo = createDemoSource({ hub });
+const demo = createDemoSource({ hub, nav });
 const applyDemo = () => (config.demo || settings.get().demo ? demo.start() : demo.stop());
 applyDemo();
 settings.onChange(applyDemo);
 
 // UDP sources bind on start and follow their enabled setting live.
 const listeners = {
-  mod: createModSource({ hub, settings, port: config.modPort }),
+  mod: createModSource({ hub, nav, settings, port: config.modPort }),
   outgauge: createOutGaugeSource({ hub, settings, port: config.outgaugePort }),
 };
 
 const server = createHttpServer({
   hub,
+  nav,
   settings,
   publicDir: path.join(root, "public"),
   status: () => ({
@@ -79,6 +83,7 @@ function shutdown(signal) {
   demo.stop();
   for (const listener of Object.values(listeners)) listener.close();
   hub.stop();
+  nav.stop();
   server.closeClients();
   server.close(() => process.exit(0));
   server.closeIdleConnections();

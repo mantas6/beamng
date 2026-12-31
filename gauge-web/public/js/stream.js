@@ -1,10 +1,11 @@
 /**
- * Client for the server's /events stream (Server-Sent Events).
+ * Client for the server's event streams (Server-Sent Events): /events with the
+ * instrument frames and settings, /events/nav with the position and route.
  *
  * EventSource reconnects by itself after a dropped connection, but gives up
  * on HTTP errors and cannot notice a silently dead connection (e.g. after the
- * device sleeps). The server sends a frame at least every 500 ms, so if
- * nothing arrives for `staleMs` we reconnect from scratch.
+ * device sleeps). The server sends a frame at least every 500 ms and a nav
+ * event at least every second, so if nothing arrives for `staleMs` we reconnect from scratch.
  *
  * @typedef {"connecting" | "open" | "closed"} StreamState
  *
@@ -12,6 +13,8 @@
  * @param {string} [opts.url]
  * @param {(frame: object) => void} [opts.onFrame]
  * @param {(settings: object) => void} [opts.onSettings]
+ * @param {(nav: object) => void} [opts.onNav]            /events/nav only
+ * @param {(route: object|null) => void} [opts.onRoute]   /events/nav only
  * @param {(state: StreamState) => void} [opts.onState]
  * @param {number} [opts.staleMs]
  * @returns {{ close: () => void }}
@@ -20,6 +23,8 @@ export function connectStream({
   url = "/events",
   onFrame = () => {},
   onSettings = () => {},
+  onNav = () => {},
+  onRoute = () => {},
   onState = () => {},
   staleMs = 5000,
 } = {}) {
@@ -31,6 +36,9 @@ export function connectStream({
   let closed = false;
   /** @type {StreamState | null} */
   let state = null;
+
+  /** What each kind of event is passed to; a stream only sends its own kinds. */
+  const handlers = Object.entries({ frame: onFrame, settings: onSettings, nav: onNav, route: onRoute });
 
   /** @param {StreamState} next */
   function setState(next) {
@@ -48,14 +56,12 @@ export function connectStream({
       retryDelay = 1000;
       setState("open");
     };
-    source.addEventListener("frame", (e) => {
-      lastMessage = Date.now();
-      onFrame(JSON.parse(e.data));
-    });
-    source.addEventListener("settings", (e) => {
-      lastMessage = Date.now();
-      onSettings(JSON.parse(e.data));
-    });
+    for (const [name, handle] of handlers) {
+      source.addEventListener(name, (e) => {
+        lastMessage = Date.now();
+        handle(JSON.parse(e.data));
+      });
+    }
     source.onerror = () => {
       if (source && source.readyState === EventSource.CLOSED) reconnect();
       else setState("connecting");

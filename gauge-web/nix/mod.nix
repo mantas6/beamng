@@ -12,12 +12,13 @@ assert lib.assertMsg (builtins.isInt targetPort && targetPort >= 1 && targetPort
   callPackage ../../nix/mod.nix {
     name = "gaugeweb";
     prepare = ''
-      protocol=lua/vehicle/protocols/gaugeweb.lua
-      sed -i \
-        -e 's/^local TARGET_HOST = .*/local TARGET_HOST = "${targetHost}"/' \
-        -e 's/^local TARGET_PORT = .*/local TARGET_PORT = ${toString targetPort}/' \
-        $protocol
-      grep -qx 'local TARGET_HOST = "${targetHost}"' $protocol
-      grep -qx 'local TARGET_PORT = ${toString targetPort}' $protocol
+      for sender in lua/vehicle/protocols/gaugeweb.lua lua/ge/extensions/gaugewebNav.lua; do
+        sed -i \
+          -e 's/^local TARGET_HOST = .*/local TARGET_HOST = "${targetHost}"/' \
+          -e 's/^local TARGET_PORT = .*/local TARGET_PORT = ${toString targetPort}/' \
+          $sender
+        grep -qx 'local TARGET_HOST = "${targetHost}"' $sender
+        grep -qx 'local TARGET_PORT = ${toString targetPort}' $sender
+      done
     '';
   }

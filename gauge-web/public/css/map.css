@@ -1,0 +1,563 @@
+/*
+ * Map page. The panels lie over the full-screen map: above and below the car
+ * when the screen is upright, in a column on the left when it is wide.
+ * js/map/main.js sets --covered-*, the edges the panels cover.
+ */
+
+:root {
+  --ground: #f8f4f0;
+  --card: #fff;
+  --card-line: rgb(20 30 45 / 0.12);
+  --fg: #14191f;
+  --muted: #566170;
+  --route: #1c63dc;
+  --turn: #1552bd;
+  --turn-after: #11439b;
+  --off: #b3420a;
+  --stale: #4a5563;
+  --link: #1a58c4;
+  --car: #ff7a1a; /* the needle orange of the dashboard */
+  --stop: #2b7cff;
+  --destination: #d3273e;
+  --focus: #ff8a2a;
+  --shadow: 0 2px 12px rgb(20 30 45 / 0.22);
+  --gap: clamp(8px, 1.6vmin, 16px);
+  --edge-top: max(var(--gap), env(safe-area-inset-top));
+  --edge-right: max(var(--gap), env(safe-area-inset-right));
+  --edge-bottom: max(var(--gap), env(safe-area-inset-bottom));
+  --edge-left: max(var(--gap), env(safe-area-inset-left));
+  /* Room for the line with the map's sources, which nothing may cover */
+  --sources: 26px;
+  --covered-left: 0px;
+  --covered-top: 0px;
+  --covered-bottom: 0px;
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--ground);
+  color: var(--fg);
+}
+
+:root[data-theme="dark"] {
+  --ground: #15191e;
+  --card: #181c21;
+  --card-line: rgb(255 255 255 / 0.1);
+  --fg: #eef0f2;
+  --muted: #a3adb8;
+  --route: #6aacff;
+  --turn: #17427f;
+  --turn-after: #123463;
+  --off: #96400f;
+  --stale: #39424d;
+  --link: #8fbfff;
+  --shadow: 0 2px 14px rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+p {
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#map {
+  position: fixed;
+  inset: 0;
+  background: var(--ground);
+}
+
+/* No map: a plain message where it would be */
+.no-map {
+  position: fixed;
+  left: calc(var(--covered-left) + 24px);
+  right: 24px;
+  top: calc(var(--covered-top) + (100% - var(--covered-top) - var(--covered-bottom)) / 2);
+  transform: translateY(-50%);
+  text-align: center;
+  font-size: clamp(18px, 3vmin, 26px);
+  color: var(--fg);
+  text-shadow: 0 0 6px var(--ground), 0 0 6px var(--ground), 0 0 12px var(--ground);
+  pointer-events: none;
+}
+
+/* Panels */
+.card {
+  position: fixed;
+  left: var(--edge-left);
+  box-sizing: border-box;
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+/* Old data: the panel itself stays solid, or the map would show through the text. */
+.card > * {
+  transition: opacity 0.4s ease;
+}
+
+.card.dimmed > * {
+  opacity: 0.6;
+}
+
+.turn {
+  top: var(--edge-top);
+  background: var(--turn);
+  color: #fff;
+}
+
+.turn.off-route {
+  background: var(--off);
+}
+
+.turn.dimmed {
+  background: var(--stale);
+}
+
+.turn-main {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2.4vmin, 22px);
+  padding: clamp(10px, 2vmin, 18px) clamp(12px, 2.4vmin, 22px);
+}
+
+.turn-icon {
+  flex: none;
+  width: clamp(56px, 12vmin, 92px);
+}
+
+.turn-svg {
+  display: block;
+  width: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.turn-svg .faint {
+  opacity: 0.45;
+}
+
+.turn-svg .flag,
+.turn-svg .solid {
+  fill: currentColor;
+}
+
+.turn-svg text {
+  fill: currentColor;
+  stroke: none;
+  font: 700 16px system-ui, sans-serif;
+}
+
+.turn-words {
+  min-width: 0;
+}
+
+.turn-distance {
+  font-size: clamp(30px, 6.4vmin, 50px);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.turn-title,
+.turn-road {
+  font-size: clamp(17px, 3.1vmin, 25px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.turn-road {
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.turn.dimmed .turn-after {
+  background: none;
+}
+
+.turn-after {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px clamp(12px, 2.4vmin, 22px);
+  background: var(--turn-after);
+  font-size: clamp(14px, 2.2vmin, 18px);
+}
+
+.turn-after-icon {
+  flex: none;
+  width: 26px;
+}
+
+.turn-after p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.trip {
+  bottom: var(--edge-bottom);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: clamp(10px, 1.8vmin, 16px) clamp(12px, 2.4vmin, 22px);
+  background: var(--card);
+  border: 1px solid var(--card-line);
+}
+
+.trip-words {
+  min-width: 0;
+}
+
+.trip-figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5em;
+  font-size: clamp(18px, 3.2vmin, 26px);
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-duration {
+  font-size: 1.35em;
+  font-weight: 700;
+  color: var(--route);
+}
+
+.trip-planning {
+  font-weight: 600;
+}
+
+.trip-target {
+  font-size: clamp(15px, 2.4vmin, 20px);
+  font-weight: 600;
+}
+
+.trip-note {
+  font-size: clamp(13px, 2vmin, 16px);
+  color: var(--muted);
+}
+
+.trip-target,
+.trip-note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.trip-speed {
+  flex: none;
+  min-width: 3.4em;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.trip-speed b {
+  display: block;
+  font-size: clamp(26px, 5vmin, 40px);
+  line-height: 1.05;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (orientation: portrait) {
+  .card {
+    width: min(calc(100% - var(--edge-left) - var(--edge-right)), 620px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .trip {
+    bottom: calc(max(env(safe-area-inset-bottom), 4px) + var(--sources));
+  }
+}
+
+@media (orientation: landscape) {
+  .card {
+    width: clamp(270px, 32vw, 400px);
+  }
+}
+
+/* A phone on its side: both panels must fit above each other */
+@media (orientation: landscape) and (max-height: 480px) {
+  .turn-icon {
+    width: 52px;
+  }
+
+  .turn-distance {
+    font-size: 28px;
+  }
+
+  .turn-title,
+  .turn-road {
+    font-size: 16px;
+  }
+
+  .turn-road {
+    -webkit-line-clamp: 1;
+  }
+}
+
+/* Connection and game status, over the free part of the map */
+.status {
+  position: fixed;
+  top: calc(var(--covered-top) + var(--edge-top));
+  left: calc(var(--covered-left) + (100% - var(--covered-left)) / 2);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  max-width: calc(100% - var(--covered-left) - 24px);
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--card-line);
+  box-shadow: var(--shadow);
+  font-size: clamp(15px, 2.4vmin, 19px);
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Nothing to report but the demo: out of the way in the corner */
+.status.quiet {
+  left: auto;
+  right: var(--edge-right);
+  transform: none;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  box-shadow: none;
+}
+
+/* Buttons */
+.controls {
+  position: fixed;
+  right: var(--edge-right);
+  top: calc(var(--covered-top) + (100% - var(--covered-top) - var(--covered-bottom)) / 2);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+
+.controls.shown {
+  opacity: 1;
+  pointer-events: auto;
+  transition-duration: 0.15s;
+}
+
+.control,
+.recenter {
+  box-sizing: border-box;
+  min-width: 48px;
+  height: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: var(--fg);
+  background: var(--card);
+  border: 1px solid var(--card-line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.control svg,
+.recenter svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.control:active,
+.recenter:active {
+  filter: brightness(0.9);
+}
+
+.control svg .solid {
+  fill: currentColor;
+}
+
+#compass path {
+  stroke: none;
+}
+
+#compass .north {
+  fill: var(--destination);
+}
+
+#compass .south {
+  fill: var(--muted);
+}
+
+.control.north-up {
+  border-color: var(--route);
+  box-shadow: inset 0 0 0 1px var(--route), var(--shadow);
+}
+
+#fullscreen-button .icon-exit,
+#fullscreen-button.on .icon-enter {
+  display: none;
+}
+
+#fullscreen-button.on .icon-exit {
+  display: inline;
+}
+
+.recenter {
+  position: fixed;
+  left: calc(var(--covered-left) + (100% - var(--covered-left)) / 2);
+  bottom: calc(max(var(--covered-bottom), env(safe-area-inset-bottom) + var(--sources)) + var(--gap));
+  transform: translateX(-50%);
+  grid-auto-flow: column;
+  gap: 8px;
+  padding: 0 20px 0 16px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.recenter svg {
+  width: 22px;
+  height: 22px;
+  color: var(--car);
+  fill: currentColor;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* No cursor over the map while driving (see js/dash/controls.js). */
+body.idle,
+body.idle * {
+  cursor: none !important;
+}
+
+/* Markers */
+.marker {
+  pointer-events: none;
+}
+
+.marker svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.car {
+  width: 46px;
+  height: 46px;
+  z-index: 2;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.5));
+  transition: filter 0.4s ease;
+}
+
+.car.dimmed {
+  filter: grayscale(1) drop-shadow(0 1px 3px rgb(0 0 0 / 0.5));
+}
+
+.car path,
+.car circle {
+  fill: var(--car);
+  stroke: #fff;
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+
+.car .dot,
+.car.no-heading .arrow {
+  display: none;
+}
+
+.car.no-heading .dot {
+  display: inline;
+}
+
+.destination,
+.stop {
+  width: 34px;
+  z-index: 1;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45));
+}
+
+.stop {
+  width: 28px;
+}
+
+.marker .pin {
+  fill: var(--destination);
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+
+.stop .pin {
+  fill: var(--stop);
+}
+
+.marker .glyph {
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.marker .glyph-dot {
+  fill: #fff;
+}
+
+/* The map's sources must stay readable (their licences ask for it). */
+#map .maplibregl-ctrl-bottom-right {
+  right: env(safe-area-inset-right);
+  bottom: env(safe-area-inset-bottom);
+  z-index: 3;
+}
+
+#map .maplibregl-ctrl-attrib {
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: 8px 0 0 0;
+  background: var(--card);
+  color: var(--fg);
+  font: 12px/18px system-ui, sans-serif;
+}
+
+#map .maplibregl-ctrl-attrib a {
+  color: var(--link);
+}

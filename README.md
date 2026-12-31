@@ -6,10 +6,10 @@ Personal mods for BeamNG.drive, and the programs that go with them.
 |---|---|
 | [`mods/clean_hud`](#clean_hud) | Hides the instrument cluster, boost gauge, start/stop button and damage display |
 | [`mods/describe`](#describe) | Describes the game in plain text over HTTP |
-| [`mods/gaugeweb`](#gaugeweb) | Sends the instrument cluster to gauge-web |
+| [`mods/gaugeweb`](#gaugeweb) | Sends the instrument cluster, and the position and GPS route, to gauge-web |
 | [`mods/gpslog`](#gpslog) | Logs the car's latitude and longitude once a minute |
 | [`mods/small_fueltanks`](#small_fueltanks) | Small fuel tanks for the Covet (5 L and 10 L) and Burnside (10 L and 15 L) |
-| [`gauge-web`](gauge-web) | The gauge-web server and dashboard |
+| [`gauge-web`](gauge-web) | The gauge-web server, dashboard and map page |
 | `tests` | Tests for the mods, run outside the game |
 | `nix` | Packaging used by `flake.nix` |
 
@@ -67,7 +67,7 @@ luajit tests/describe/test.lua mods/describe/lua/ge/extensions/gameDescribe.lua
 
 ## gaugeweb
 
-Sends the car's instruments and lamps over UDP to [gauge-web](gauge-web), which shows them as a 1990s Toyota Carina E cluster in any browser on the LAN. Setup, the NixOS module and the install script that sets the address are in [its README](gauge-web/README.md).
+Sends the car's instruments and lamps over UDP to [gauge-web](gauge-web), which shows them as a 1990s Toyota Carina E cluster in any browser on the LAN. With [BeamNG.Earth](https://github.com/tecnagamer/beamng.earth) it also sends the car's position and the GPS route, for gauge-web's map page. Setup, the NixOS module and the install script that sets the address are in [its README](gauge-web/README.md).
 
 ## gpslog
 

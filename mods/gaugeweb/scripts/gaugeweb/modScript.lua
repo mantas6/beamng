@@ -6,3 +6,8 @@ if settings.getValue(key) ~= true then
   settings.setValue(key, true)
   log("I", "gaugeweb", "Enabled the game option for third-party UDP protocols (" .. key .. ") so the gauge-web protocol can send data. To stop sending, deactivate the gaugeweb mod.")
 end
+
+-- Keep the extension that sends the map page's data
+-- (lua/ge/extensions/gaugewebNav.lua) loaded across level changes, which also
+-- has the mod manager load it right after the modScripts.
+setExtensionUnloadMode("gaugewebNav", "manual")
