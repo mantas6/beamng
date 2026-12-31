@@ -118,6 +118,8 @@ p {
   top: var(--edge-top);
   background: var(--turn);
   color: #fff;
+  /* The distance and the arrow are sized by the panel's width (cqi) */
+  container-type: inline-size;
 }
 
 .turn.off-route {
@@ -138,6 +140,7 @@ p {
 .turn-icon {
   flex: none;
   width: clamp(56px, 12vmin, 92px);
+  width: clamp(56px, 20cqi, 100px);
 }
 
 .turn-svg {
@@ -169,10 +172,16 @@ p {
   min-width: 0;
 }
 
+/*
+ * To be read from across a room: as large as the longest distance ("12.3 km")
+ * fits beside the arrow, which is 16 % of the panel's width.
+ */
 .turn-distance {
-  font-size: clamp(30px, 6.4vmin, 50px);
+  font-size: clamp(40px, 9vmin, 72px);
+  font-size: clamp(40px, 16cqi, 84px);
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.05;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
@@ -299,7 +308,7 @@ p {
 
 @media (orientation: landscape) {
   .card {
-    width: clamp(270px, 32vw, 400px);
+    width: clamp(270px, 40vw, 500px);
   }
 }
 
@@ -310,7 +319,7 @@ p {
   }
 
   .turn-distance {
-    font-size: 28px;
+    font-size: 40px;
   }
 
   .turn-title,
