@@ -6,6 +6,7 @@ Personal mods for BeamNG.drive, and the programs that go with them.
 |---|---|
 | [`mods/describe`](#describe) | Describes the game in plain text over HTTP |
 | [`mods/gaugeweb`](#gaugeweb) | Sends the instrument cluster to gauge-web |
+| [`mods/gpslog`](#gpslog) | Logs the car's latitude and longitude once a minute |
 | [`mods/small_fueltanks`](#small_fueltanks) | Small fuel tanks for the Covet (5 L and 10 L) and Burnside (10 L and 15 L) |
 | [`gauge-web`](gauge-web) | The gauge-web server and dashboard |
 | `tests` | Tests for the mods, run outside the game |
@@ -47,6 +48,35 @@ luajit tests/describe/test.lua mods/describe/lua/ge/extensions/gameDescribe.lua
 ## gaugeweb
 
 Sends the car's instruments and lamps over UDP to [gauge-web](gauge-web), which shows them as a 1990s Toyota Carina E cluster in any browser on the LAN. Setup, the NixOS module and the install script that sets the address are in [its README](gauge-web/README.md).
+
+## gpslog
+
+Logs the car's real-world latitude and longitude once a minute of real time. It needs [BeamNG.Earth](https://github.com/tecnagamer/beamng.earth), whose level is the only one with such coordinates: on other levels, without a vehicle, while the world loads or while its 3D map is open, nothing is logged.
+
+The log is in the `gpslog/` folder of the game's user folder, one CSV file per month, such as `gpslog/2026-01.csv`:
+
+```csv
+time,lat,lon
+2026-01-31T12:34:56Z,12.34567,-1.23456
+```
+
+Times are UTC, and the months follow UTC too. Five decimals are about 1 m. A parked car is logged as well, also while the game is paused.
+
+An entry takes at most 42 bytes, which makes the log at most:
+
+| Time played | Size |
+|---|---|
+| 1 hour | 2.5 kB |
+| A year at 2 hours a day | 1.8 MB |
+| A year without a break | 22 MB, or 1.9 MB a month |
+
+Old files are never deleted by the mod. The game's own user folder clean-up does not keep `gpslog/`, so copy the files elsewhere before running it.
+
+Tests run outside the game with mocks:
+
+```sh
+luajit tests/gpslog/test.lua mods/gpslog/lua/ge/extensions/gpsLog.lua "$(mktemp -d)"
+```
 
 ## small_fueltanks
 

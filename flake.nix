@@ -28,6 +28,7 @@
       // {
         gauge-web = pkgs.callPackage ./gauge-web/nix/tests.nix {};
         describe = pkgs.callPackage ./nix/describe-tests.nix {};
+        gpslog = pkgs.callPackage ./nix/gpslog-tests.nix {};
       });
 
     nixosModules.gauge-web = ./gauge-web/nix/module.nix;
