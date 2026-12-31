@@ -39,7 +39,18 @@ function run(h, ...args) {
 }
 
 const PROTON = ".local/share/Steam/steamapps/compatdata/284160/pfx/drive_c/users/steamuser/AppData/Local/BeamNG/BeamNG.drive";
-const installed = (userDir) => path.join(userDir, "mods/unpacked/gaugeweb/lua/vehicle/protocols/gaugeweb.lua");
+const SENDERS = ["lua/vehicle/protocols/gaugeweb.lua", "lua/ge/extensions/gaugewebNav.lua"];
+const installed = (userDir) => path.join(userDir, "mods/unpacked/gaugeweb", SENDERS[0]);
+
+/** Every file that sends has exactly these two destination lines, and is otherwise the repo's. */
+function assertDestination(userDir, host, port) {
+  for (const file of SENDERS) {
+    const lines = readFileSync(path.join(userDir, "mods/unpacked/gaugeweb", file), "utf8").split("\n");
+    const source = readFileSync(path.join(root, "../mods/gaugeweb", file), "utf8").split("\n");
+    assert.deepEqual(lines.filter((l) => /^local TARGET_/.test(l)), [`local TARGET_HOST = "${host}"`, `local TARGET_PORT = ${port}`], file);
+    assert.deepEqual(lines.filter((l) => !/^local TARGET_/.test(l)), source.filter((l) => !/^local TARGET_/.test(l)), file);
+  }
+}
 
 describe("install-mod.sh", { skip }, () => {
   it("installs into the highest version folder of the native build", () => {
@@ -48,9 +59,7 @@ describe("install-mod.sh", { skip }, () => {
     assert.equal(r.code, 0, r.out);
     const user = path.join(h, ".local/share/BeamNG.drive/0.34");
     assert.match(r.out, new RegExp(`Using BeamNG.drive user folder: ${user}`));
-    const lua = readFileSync(installed(user), "utf8");
-    assert.match(lua, /^local TARGET_HOST = "127\.0\.0\.1"$/m);
-    assert.match(lua, /^local TARGET_PORT = 4445$/m);
+    assertDestination(user, "127.0.0.1", 4445);
     assert.ok(existsSync(path.join(user, "mods/unpacked/gaugeweb/scripts/gaugeweb/modScript.lua")));
   });
 
@@ -58,9 +67,7 @@ describe("install-mod.sh", { skip }, () => {
     const h = home(`${PROTON}/current`, `${PROTON}/0.35`);
     const r = run(h, "--host", "192.0.2.10", "--port", "5005");
     assert.equal(r.code, 0, r.out);
-    const lua = readFileSync(installed(path.join(h, PROTON, "current")), "utf8");
-    assert.match(lua, /^local TARGET_HOST = "192\.0\.2\.10"$/m);
-    assert.match(lua, /^local TARGET_PORT = 5005$/m);
+    assertDestination(path.join(h, PROTON, "current"), "192.0.2.10", 5005);
   });
 
   it("finds extra Steam libraries from libraryfolders.vdf", () => {
@@ -100,6 +107,7 @@ describe("install-mod.sh", { skip }, () => {
     const dry = run(user, "--user-dir", user, "--dry-run");
     assert.equal(dry.code, 0, dry.out);
     assert.match(dry.out, /\[dry-run\]/);
+    for (const file of SENDERS) assert.ok(dry.out.includes(`in ${path.join(user, "mods/unpacked/gaugeweb", file)}\n`), file);
     assert.ok(!existsSync(path.join(user, "mods/unpacked/gaugeweb")));
 
     assert.equal(run(user, "--user-dir", user).code, 0);
@@ -107,7 +115,7 @@ describe("install-mod.sh", { skip }, () => {
     const again = run(user, "--user-dir", user, "--port", "4446");
     assert.equal(again.code, 0, again.out);
     assert.ok(!existsSync(path.join(user, "mods/unpacked/gaugeweb/stale.txt")), "old copy replaced");
-    assert.match(readFileSync(installed(user), "utf8"), /^local TARGET_PORT = 4446$/m);
+    assertDestination(user, "127.0.0.1", 4446);
     assert.match(readFileSync(path.join(shims, "trash.log"), "utf8"), /mods\/unpacked\/gaugeweb$/m);
 
     const dryUn = run(user, "--user-dir", user, "--uninstall", "--dry-run");

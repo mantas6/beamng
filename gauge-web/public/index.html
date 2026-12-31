@@ -19,6 +19,9 @@
   <svg id="stage" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Instrument cluster"></svg>
 
   <div class="controls" id="controls" hidden>
+    <a class="control" id="map-link" href="map.html" aria-label="Map" title="Map (M)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5ZM9 4.5v13M15 6.5v13"/></svg>
+    </a>
     <button type="button" class="control" id="fullscreen-button" aria-label="Enter fullscreen" title="Fullscreen (F)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="icon-exit" d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/></svg>
     </button>
@@ -120,6 +123,7 @@
         <div class="buttons">
           <button type="button" id="reset-trip">Reset trip</button>
           <button type="button" id="toggle-fullscreen">Enter fullscreen</button>
+          <a class="button" href="map.html">Map</a>
           <a class="button" href="debug.html">Debug page</a>
         </div>
         <p class="ok" role="status" id="dashboard-ok"></p>
@@ -129,6 +133,7 @@
           <dt><kbd>S</kbd></dt><dd>settings</dd>
           <dt><kbd>F</kbd></dt><dd>fullscreen (or double-click)</dd>
           <dt><kbd>T</kbd></dt><dd>reset trip (or click it)</dd>
+          <dt><kbd>M</kbd></dt><dd>map page</dd>
           <dt><kbd>D</kbd></dt><dd>debug page</dd>
           <dt><kbd>Esc</kbd></dt><dd>close this dialog</dd>
         </dl>

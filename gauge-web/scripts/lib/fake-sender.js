@@ -282,16 +282,18 @@ export function createGameSmoother() {
  * @param {string} opts.script   for the usage line
  * @param {string} opts.what     e.g. "OutGauge packets"
  * @param {number} opts.defaultPort
+ * @param {number} [opts.defaultHz]  the default of --hz
  * @param {Record<string, string>} [opts.flags]  extra on/off options of this sender, name -> help text
- * @param {(state: DriveState, flags: Record<string, boolean>) => Buffer} opts.packet  gets the extra options' values
+ * @param {(state: DriveState, flags: Record<string, boolean>) => Buffer | Buffer[]} opts.packet  gets the extra options' values; an
+ *   array is sent as one datagram each
  */
-export function runSender({ script, what, defaultPort, flags = {}, packet }) {
+export function runSender({ script, what, defaultPort, defaultHz = 60, flags = {}, packet }) {
   const { values: args } = parseArgs({
     options: {
       ...Object.fromEntries(Object.keys(flags).map((name) => [name, { type: "boolean", default: false }])),
       host: { type: "string", default: "127.0.0.1" },
       port: { type: "string", default: String(defaultPort) },
-      hz: { type: "string", default: "60" },
+      hz: { type: "string", default: String(defaultHz) },
       fps: { type: "string", default: "60" },
       jitter: { type: "string", default: "0" },
       "hitch-every": { type: "string", default: "0" },
@@ -311,7 +313,7 @@ the game does.
 
   --host <addr>        destination (default 127.0.0.1)
   --port <n>           destination port (default ${defaultPort})
-  --hz <n>             the game's update-rate cap (default 60)
+  --hz <n>             the game's update-rate cap (default ${defaultHz})
   --fps <n>            graphics frame rate (default 60)
   --jitter <0..0.9>    random frame-time variation, share of a frame (default 0)
   --hitch-every <s>    a stall every this many seconds (default 0 = none)
@@ -368,10 +370,12 @@ the game does.
     const state = drive(now / 1000);
     const smoothed = smoother.step(state);
     if (gate.due(now)) {
-      socket.send(packet(args.raw ? state : smoothed, flagValues), port, args.host, (err) => {
-        if (err) console.error(`send failed: ${err.message}`);
-      });
-      sent++;
+      for (const datagram of [packet(args.raw ? state : smoothed, flagValues)].flat()) {
+        socket.send(datagram, port, args.host, (err) => {
+          if (err) console.error(`send failed: ${err.message}`);
+        });
+        sent++;
+      }
     }
     frameAt += frames.next();
     timer = setTimeout(frame, Math.max(0, frameAt - (performance.now() - started)));

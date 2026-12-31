@@ -6,7 +6,8 @@ A web dashboard that shows the current car's instrument cluster from
 BeamNG.drive, styled after a 1990s Toyota Carina E cluster. A small Node.js
 server receives telemetry from the game over UDP and streams it to any browser
 on the local network, so the cluster can run full-screen on a second device
-such as a laptop or tablet.
+such as a laptop or tablet. A second page shows a [navigation map](#the-map-page)
+with the route of BeamNG.Earth's GPS.
 
 ![The petrol (8k) cluster at night, with the low beam and a turn signal lit](docs/dashboard.png)
 
@@ -14,7 +15,11 @@ such as a laptop or tablet.
 > and the receiving side of the gauge-web mod work and are tested. **The mod
 > itself and the in-game steps below have not yet been verified inside the
 > game.** The mod was written against the game's Lua code and tested outside
-> it with LuaJIT and stubbed game values.
+> it with LuaJIT and stubbed game values. The map page has run in the game
+> with BeamNG.Earth (API 1.14), the car parked and a route set: the position,
+> the route and the turns arrive, and the car sits on its road on the map.
+> Driving, a route planned again, level changes and long routes have been
+> checked only with the demo drive, the test sender and the tests.
 
 ## Quick start
 
@@ -64,7 +69,7 @@ whether each UDP port is open.
 | Port | Protocol | Purpose |
 | ---- | -------- | ------- |
 | 8500 | TCP | dashboard, API and event stream (`--port`) |
-| 4445 | UDP | packets from the gauge-web mod (`--mod-port`) |
+| 4445 | UDP | packets from the gauge-web mod, the instruments and the map's position and route (`--mod-port`) |
 | 4444 | UDP | BeamNG OutGauge packets (`--outgauge-port`) |
 
 The ports are startup options of the server (see
@@ -180,10 +185,11 @@ as most MacBooks) and is letterboxed on other screens.
 | `F` | toggle fullscreen (also the button next to the gear, or double-click the dashboard) |
 | `T` | reset the trip counter (also click or tap the trip counter) |
 | `D` | open the debug page |
+| `M` | open the [map page](#the-map-page) (also the map button next to the gear) |
 | `Esc` | close the settings dialog |
 
-Keys do nothing while the settings dialog is open. The gear and fullscreen
-buttons appear in the top-right corner when the mouse moves or the screen is
+Keys do nothing while the settings dialog is open. The map, fullscreen and
+gear buttons appear in the top-right corner when the mouse moves or the screen is
 touched, and fade out (with the mouse cursor) after 3 s without activity.
 Browsers without the Fullscreen API (e.g. Safari on iPhone) do not show the
 fullscreen button; adding the page to the home screen opens it full-screen
@@ -463,6 +469,66 @@ the device itself; on a MacBook, run `caffeinate -d` in a terminal while
 driving (Ctrl+C ends it) or turn off display sleep in System Settings (Lock
 Screen / Displays, depending on the macOS version).
 
+## The map page
+
+`/map.html` (key `M` on the dashboard) is a navigation display for a second
+device next to the cluster. While you drive in
+[BeamNG.Earth](https://github.com/tecnagamer/beamng.earth), whose level is
+built from real-world map data, it shows a street map that follows the car,
+the route planned by BeamNG.Earth's GPS, the next turn, and the distance and
+time left. It only displays: the destination is set in the game.
+
+![The map page in the demo: the 2nd exit of a roundabout in 150 m, 3.1 km and 6 minutes to go](docs/map.png)
+
+It needs:
+
+- the gauge-web mod, which sends the position and the route with the
+  instruments (OutGauge has neither);
+- BeamNG.Earth with its level loaded. On other levels the page says "Waiting
+  for data from BeamNG.Earth" while the dashboard works as usual;
+- internet access on the device showing the page, for the map itself (see
+  [Security](#security)). Without it the page says so and still shows the
+  turn, the distance and the time.
+
+What it shows:
+
+- **The car** as an arrow, moving smoothly between the ten positions a second
+  the game sends.
+- **The route** as BeamNG.Earth planned it: the part ahead in blue, the part
+  driven greyed, the destination and the stops on the way as markers. When
+  the GPS plans again after a wrong turn, the line follows.
+- **The next turn** at the top: arrow, distance, road name, and the turn
+  after it. More than about 40 m off the route it says "Off route" instead.
+- **The trip** at the bottom: time and distance left, the destination, the
+  stops still ahead, and the speed.
+
+| Key | Action |
+| --- | ------ |
+| `N` | north up, or heading up (the default: the car points up the screen) |
+| `L` | light or dark map |
+| `+` `-` | zoom (also pinch or the mouse wheel) |
+| `C` | back to the car after looking around |
+| `F` | toggle fullscreen |
+| `G` | back to the dashboard (also the dial button) |
+
+The same actions are buttons at the right edge, which fade out after 3 s
+without input. Going from one page to the other leaves fullscreen, as
+browsers end it when a page is left. Dragging or pinching the map stops it following the car, and
+the Recenter button, or 10 s without touching it, resumes. The zoom,
+orientation and light or dark choice are kept per device; until it is chosen,
+the map is light or dark as the device is.
+
+A pill at the top right says what the page is waiting for: "No connection to
+server", "Waiting for data from BeamNG.Earth", "Waiting for the car's
+position" while the world loads, and "Free camera" while the game's free
+camera or BeamNG.Earth's own 3D map is open (the car then stays where it
+was). The demo drive also drives the map, around a loop in Monaco.
+
+The map is drawn by [MapLibre GL JS](https://maplibre.org/) from
+[OpenFreeMap](https://openfreemap.org/) tiles (© OpenMapTiles, data from
+OpenStreetMap); the page shows that credit. The demo route was planned with
+OSRM, © OpenStreetMap contributors (ODbL).
+
 ## Settings reference
 
 Settings are stored in `data/settings.json` (override the directory with
@@ -513,8 +579,14 @@ API:
   `server/telemetry.js`; fields a source cannot report are `null`, e.g.
   `ambientTemp`, the outside air temperature in deg C, from the mod and the
   demo only)
+- `GET /events/nav` - Server-Sent Events for the map page: `nav` (position,
+  heading, speed, the GPS destination) up to 10 times a second and at least
+  once a second, `route` (the planned route and its turns, or `null`) on
+  connect and when it changes. The formats are documented in `server/nav.js`
+  and `server/sources/nav.js`
+- `GET /api/nav` - the latest `nav` and `route` as one object
 - `GET /api/status` - active source, per-source packet rates, listener
-  states, uptime, URLs
+  states, the map data's state (`nav`), uptime, URLs
 - `GET /api/settings`; `PUT /api/settings` with a partial object, which is
   merged. Answers `{ settings }`, or 400 with `{ error }`
   when the result is invalid (nothing is changed then).
@@ -566,12 +638,24 @@ build it for this server's address:
   `--port`), and change the game's OutGauge port or re-run the mod install
   with `--port` to match.
 - **Wrong dial range with OutGauge**: choose Diesel 6k or Petrol 8k by hand.
+- **The map page waits for data while the dashboard works**: the position
+  comes only from the mod, and only on the BeamNG.Earth level. Re-install the
+  mod if it was installed before the map page existed, and restart the game
+  or press Ctrl+L. `GET /api/status` shows under `nav` whether anything
+  arrives.
+- **The map stays empty**: the device showing it needs internet access.
 
 ## Security
 
 The server has no authentication: anyone who can reach its port can watch the
 telemetry and change its settings through the API. Run it only on a trusted
 home network, and do not expose the port to the internet.
+
+The map page loads MapLibre GL JS from `cdn.jsdelivr.net` (an exact version,
+checked against a hash) and the map from `tiles.openfreemap.org`, straight
+from the device showing it. Those services therefore see that device's
+address and roughly which area it looks at. The server itself contacts
+nothing, and the dashboard page loads nothing from outside.
 
 ## Development
 
@@ -586,6 +670,8 @@ node scripts/send-mod.js --fps 30 --hitch-every 3 --hitch-ms 250-400
 node scripts/send-mod.js --oil-low             # with the oil level reported low
 node scripts/send-mod.js --door-ajar --tyre    # also --brake-fault, --engine-fault, --4wd, --low-range, --esc-off
 node scripts/send-mod.js --drive ignition      # parked key cycle, for the bulb check
+node scripts/send-nav.js                       # fake position and route for the map page
+node scripts/send-nav.js --no-route            # also --camera
 ```
 
 The sender scripts send synthetic packets with slowly varying values (a
@@ -668,13 +754,25 @@ sans-serif they are narrowed slightly instead of running into the ticks.
   persistence), `telemetry.js`
   (frame format and the hub that picks the active source),
   `sources/` (`mod.js`, `outgauge.js`, `demo.js`, and `udp.js`, the shared
-  UDP listener).
-- `../mods/gaugeweb/`: the BeamNG Lua mod; `scripts/install-mod.sh` installs it.
+  UDP listener). For the map page: `nav.js` (position and route per source,
+  and what the page is sent), `sources/nav.js` (the mod's position and route
+  datagrams, and putting a route together from its pieces),
+  `sources/demo-nav.js` and `demo-route.js` (the demo's drive and its route).
+- `../mods/gaugeweb/`: the BeamNG Lua mod, `lua/vehicle/protocols/gaugeweb.lua`
+  for the instruments and `lua/ge/extensions/gaugewebNav.lua` for the map
+  page; `scripts/install-mod.sh` installs it.
 - `nix/`: the packages, tests and NixOS module used by the repo's `flake.nix`.
 - `public/`: `index.html` (dashboard and settings dialog), `debug.html`,
   `js/stream.js` (event stream client with reconnect), `js/debug.js`, `css/`
   (`dash.css` for the page and the shared parts, `styles/<id>.css` per
   dashboard style).
+- `public/map.html` with `css/map.css` and `public/js/map/`, the map page:
+  `main.js` (wiring), `map-view.js` (the map, the car and the route line),
+  `maplibre.js` (loading the map library), `map-styles.js`, `panels.js`,
+  `prefs.js`, and the pure logic: `route-line.js` (how far along the route
+  the car is), `guidance.js` (the next turn and its wording, as the
+  `describe` mod says it), `motion.js` (movement between positions),
+  `places.js`, `format.js`, `geo.js`, `icons.js`, `status.js`.
 - `public/js/dash/`, the core shared by every dashboard style:
   - page: `main.js` (stage, live, static and script modes, feeding the
     mounted style), `style-host.js` (mounting, teardown and fading between

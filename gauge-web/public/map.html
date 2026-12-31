@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" id="theme-color" content="#15191e">
+  <meta name="color-scheme" content="light dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="gauge-web map">
+  <meta name="application-name" content="gauge-web map">
+  <title>gauge-web map</title>
+  <link rel="stylesheet" href="css/map.css">
+  <!-- MapLibre's own stylesheet and script: js/map/maplibre.js -->
+</head>
+<body>
+  <main id="map" aria-label="Map"></main>
+  <p class="no-map" id="no-map" role="status" hidden></p>
+
+  <section class="card turn" id="turn" aria-label="Next turn" hidden>
+    <div class="turn-main">
+      <div class="turn-icon" id="turn-icon"></div>
+      <div class="turn-words">
+        <p class="turn-distance" id="turn-distance"></p>
+        <p class="turn-title" id="turn-title"></p>
+        <p class="turn-road" id="turn-road"></p>
+      </div>
+    </div>
+    <div class="turn-after" id="turn-after" hidden>
+      <div class="turn-after-icon" id="turn-after-icon"></div>
+      <p id="turn-after-text"></p>
+    </div>
+  </section>
+
+  <section class="card trip" id="trip" aria-label="Trip" hidden>
+    <div class="trip-words">
+      <p class="trip-figures"><span class="trip-duration" id="trip-duration"></span><span class="trip-distance" id="trip-distance"></span><span class="trip-planning" id="trip-planning"></span></p>
+      <p class="trip-target" id="trip-target"></p>
+      <p class="trip-note" id="trip-note"></p>
+    </div>
+    <p class="trip-speed"><b id="trip-speed"></b><span>km/h</span></p>
+  </section>
+
+  <p class="status" id="status" role="status" hidden></p>
+
+  <button type="button" class="recenter" id="recenter" title="Recenter (C)" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 19 20l-7-3.5L5 20Z"/></svg>
+    Recenter
+  </button>
+
+  <div class="controls" id="controls">
+    <a class="control" id="dashboard-link" href="./" aria-label="Dashboard" title="Dashboard (G)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 17.5a8.5 8.5 0 1 1 13.6 0M12 13l3.6-4.6"/><circle class="solid" cx="12" cy="13" r="1.4"/></svg>
+    </a>
+    <button type="button" class="control" id="orientation-button">
+      <svg viewBox="0 0 24 24" aria-hidden="true" id="compass"><path class="north" d="M12 2.5 16 12H8Z"/><path class="south" d="M12 21.5 8 12h8Z"/></svg>
+    </button>
+    <button type="button" class="control" id="zoom-in" aria-label="Zoom in" title="Zoom in (+)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button type="button" class="control" id="zoom-out" aria-label="Zoom out" title="Zoom out (-)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+    </button>
+    <button type="button" class="control" id="theme-button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path class="solid" d="M12 4a8 8 0 0 1 0 16Z"/></svg>
+    </button>
+    <button type="button" class="control" id="fullscreen-button" aria-label="Enter fullscreen" title="Fullscreen (F)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="icon-exit" d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/></svg>
+    </button>
+  </div>
+
+  <script type="module" src="js/map/main.js"></script>
+</body>
+</html>

@@ -7,7 +7,7 @@ import { SettingsError } from "./settings.js";
 
 const MAX_BODY_BYTES = 16 * 1024;
 const HEARTBEAT_MS = 15_000;
-// Skip frames for an SSE client while this much output is still unsent.
+// Skip frames and positions for an SSE client while this much output is still unsent.
 const MAX_BUFFERED_BYTES = 64 * 1024;
 
 const CONTENT_TYPES = {
@@ -65,13 +65,16 @@ export function listenUrls(host, port) {
 /**
  * @param {object} opts
  * @param {import("./telemetry.js").Hub} opts.hub
+ * @param {import("./nav.js").Nav} opts.nav
  * @param {import("./settings.js").SettingsStore} opts.settings
  * @param {string} opts.publicDir
  * @param {() => object} opts.status  extra fields for GET /api/status
  */
-export function createHttpServer({ hub, settings, publicDir, status }) {
+export function createHttpServer({ hub, nav, settings, publicDir, status }) {
   /** @type {Set<http.ServerResponse>} */
   const clients = new Set();
+  /** Clients of /events/nav. @type {Set<http.ServerResponse>} */
+  const navClients = new Set();
 
   /** @param {http.ServerResponse} res @param {string} chunk */
   function send(res, chunk) {
@@ -91,13 +94,32 @@ export function createHttpServer({ hub, settings, publicDir, status }) {
     for (const res of clients) res.write(chunk);
   });
 
+  const navEvent = (/** @type {object} */ data) => `event: nav\ndata: ${JSON.stringify(data)}\n\n`;
+  const routeEvent = (/** @type {object|null} */ data) => `event: route\ndata: ${JSON.stringify(data)}\n\n`;
+  const unsubscribeNav = nav.subscribe({
+    onNav(data) {
+      if (navClients.size === 0) return;
+      const chunk = navEvent(data);
+      for (const res of navClients) send(res, chunk);
+    },
+    onRoute(data) {
+      if (navClients.size === 0) return;
+      const chunk = routeEvent(data);
+      // Not repeated, so never skipped for a slow client.
+      for (const res of navClients) res.write(chunk);
+    },
+  });
+
   const heartbeat = setInterval(() => {
-    for (const res of clients) send(res, ": ping\n\n");
+    for (const set of [clients, navClients]) for (const res of set) send(res, ": ping\n\n");
   }, HEARTBEAT_MS);
   heartbeat.unref();
 
-  /** @param {http.IncomingMessage} req @param {http.ServerResponse} res */
-  function handleEvents(req, res) {
+  /**
+   * Start an event stream; its client is in `set` until it ends.
+   * @param {http.IncomingMessage} req @param {http.ServerResponse} res @param {Set<http.ServerResponse>} set
+   */
+  function openStream(req, res, set) {
     req.socket.setNoDelay(true);
     req.socket.setTimeout(0);
     res.writeHead(200, {
@@ -107,13 +129,28 @@ export function createHttpServer({ hub, settings, publicDir, status }) {
       "X-Accel-Buffering": "no",
     });
     res.write("retry: 2000\n\n");
+    set.add(res);
+    const cleanup = () => set.delete(res);
+    req.on("close", cleanup);
+    res.on("error", cleanup);
+  }
+
+  /** @param {http.IncomingMessage} req @param {http.ServerResponse} res */
+  function handleEvents(req, res) {
+    openStream(req, res, clients);
     res.write(settingsEvent());
     const latest = hub.latest();
     if (latest) res.write(`event: frame\ndata: ${JSON.stringify(latest)}\n\n`);
-    clients.add(res);
-    const cleanup = () => clients.delete(res);
-    req.on("close", cleanup);
-    res.on("error", cleanup);
+  }
+
+  /** @param {http.IncomingMessage} req @param {http.ServerResponse} res */
+  function handleNavEvents(req, res) {
+    // Before the client is added: this may itself announce a change of route.
+    const current = nav.current();
+    openStream(req, res, navClients);
+    // The route first, so the position never names one the page has not got.
+    res.write(routeEvent(current.route));
+    res.write(navEvent(current.nav));
   }
 
   /** @param {http.IncomingMessage} req @param {http.ServerResponse} res */
@@ -137,9 +174,12 @@ export function createHttpServer({ hub, settings, publicDir, status }) {
       }
     }
     if (pathname === "/api/status" && req.method === "GET") {
-      return json(res, 200, { ...hub.stats(), ...status() });
+      return json(res, 200, { ...hub.stats(), nav: nav.stats(), ...status() });
     }
-    if (pathname === "/api/settings" || pathname === "/api/status") {
+    if (pathname === "/api/nav" && req.method === "GET") {
+      return json(res, 200, nav.current());
+    }
+    if (pathname === "/api/settings" || pathname === "/api/status" || pathname === "/api/nav") {
       return json(res, 405, { error: "method not allowed" });
     }
     return json(res, 404, { error: "not found" });
@@ -174,6 +214,7 @@ export function createHttpServer({ hub, settings, publicDir, status }) {
     const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
     try {
       if (pathname === "/events" && req.method === "GET") return handleEvents(req, res);
+      if (pathname === "/events/nav" && req.method === "GET") return handleNavEvents(req, res);
       if (pathname.startsWith("/api/")) return await handleApi(req, res, pathname);
       return await handleStatic(req, res, pathname);
     } catch (err) {
@@ -187,15 +228,18 @@ export function createHttpServer({ hub, settings, publicDir, status }) {
     clearInterval(heartbeat);
     unsubscribeHub();
     unsubscribeSettings();
+    unsubscribeNav();
   });
 
   /** End SSE streams so `server.close()` can finish. */
   function closeClients() {
-    for (const res of clients) res.end();
-    clients.clear();
+    for (const set of [clients, navClients]) {
+      for (const res of set) res.end();
+      set.clear();
+    }
   }
 
-  return Object.assign(server, { closeClients, sseClientCount: () => clients.size });
+  return Object.assign(server, { closeClients, sseClientCount: () => clients.size + navClients.size });
 }
 
 class BodyTooLarge extends Error {}

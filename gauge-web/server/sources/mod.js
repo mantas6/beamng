@@ -1,4 +1,5 @@
 // @ts-check
+import { isNavDatagram, parseNavDatagram } from "./nav.js";
 import { createUdpListener } from "./udp.js";
 
 /**
@@ -237,24 +238,34 @@ export function encodeModPacket(f = {}) {
 
 /**
  * Listens for mod packets on `port` while `settings.mod.enabled` and pushes
- * them to the hub as the "mod" source.
+ * them to the hub as the "mod" source. The mod's navigation datagrams
+ * (nav.js) come to the same port and go to the nav state.
  *
  * @param {object} opts
  * @param {import("../telemetry.js").Hub} opts.hub
+ * @param {import("../nav.js").Nav} [opts.nav]
  * @param {number} opts.port  UDP port
  * @param {import("../settings.js").SettingsStore | { get: () => any, onChange: (fn: () => void) => () => void }} opts.settings
  * @param {{ log: (...args: any[]) => void, error: (...args: any[]) => void }} [opts.log]
  */
-export function createModSource({ hub, settings, port, log = console }) {
+export function createModSource({ hub, nav, settings, port, log = console }) {
   return createUdpListener({
     name: "mod",
     port,
     settings,
     log,
     onMessage(msg) {
+      if (isNavDatagram(msg)) {
+        const message = parseNavDatagram(msg);
+        if (message) nav?.push("mod", message);
+        return;
+      }
       const partial = parseModPacket(msg);
       if (partial) hub.push("mod", partial);
     },
-    onStop: () => hub.reset("mod"),
+    onStop() {
+      hub.reset("mod");
+      nav?.reset("mod");
+    },
   });
 }

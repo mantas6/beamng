@@ -71,7 +71,7 @@ const handle = {
 Object.assign(window, { gaugeWeb: handle });
 
 /** Single-letter shortcuts; more are added in live mode. @type {Record<string, () => void>} */
-const shortcuts = { d: () => (location.href = "debug.html") };
+const shortcuts = { d: () => (location.href = "debug.html"), m: () => (location.href = "map.html") };
 addEventListener("keydown", (e) => {
   const action = shortcuts[e.key.toLowerCase()];
   if (!action || !shortcutAllowed(e)) return;

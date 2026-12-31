@@ -1,4 +1,5 @@
 // @ts-check
+import { createDemoNavModel, demoRouteMessages } from "./demo-nav.js";
 
 /**
  * Built-in simulator: a scripted, looping drive that exercises every frame
@@ -285,19 +286,34 @@ function round(x, digits) {
   return Math.round(x * f) / f;
 }
 
+/** How often the mod sends its navigation state, and so the demo. */
+const NAV_INTERVAL_MS = 100;
+
 /**
- * Runs the demo model in real time and pushes frames to the hub (~60 Hz).
+ * Runs the demo model in real time and pushes frames to the hub (~60 Hz),
+ * and the same car's drive along the demo route to the nav state (10 Hz).
  *
  * @param {object} opts
  * @param {import("../telemetry.js").Hub} opts.hub
+ * @param {import("../nav.js").Nav} [opts.nav]
  * @param {() => number} [opts.now]
  * @param {number} [opts.intervalMs]
  */
-export function createDemoSource({ hub, now = () => performance.now(), intervalMs = 1000 / 60 }) {
+export function createDemoSource({ hub, nav, now = () => performance.now(), intervalMs = 1000 / 60 }) {
   /** @type {ReturnType<typeof setInterval> | null} */
   let timer = null;
   let model = createDemoModel();
+  let navModel = createDemoNavModel();
   let last = 0;
+  let navDue = 0;
+
+  /** @param {number} t @param {number} dt seconds @param {number} kmh */
+  function stepNav(t, dt, kmh) {
+    const state = navModel.step(dt, kmh / 3.6);
+    if (!nav || t < navDue) return;
+    navDue = Math.max(navDue + NAV_INTERVAL_MS, t);
+    nav.push("demo", { type: "state", state });
+  }
 
   return {
     get running() {
@@ -306,12 +322,18 @@ export function createDemoSource({ hub, now = () => performance.now(), intervalM
     start() {
       if (timer) return;
       model = createDemoModel();
+      navModel = createDemoNavModel();
       last = now();
+      navDue = last;
+      stepNav(last, 0, 0);
+      if (nav) for (const message of demoRouteMessages()) nav.push("demo", message);
       timer = setInterval(() => {
         const t = now();
         const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
         last = t;
-        hub.push("demo", model.step(dt));
+        const frame = model.step(dt);
+        hub.push("demo", frame);
+        stepNav(t, dt, frame.speed ?? 0);
       }, intervalMs);
     },
     stop() {
@@ -319,6 +341,7 @@ export function createDemoSource({ hub, now = () => performance.now(), intervalM
       clearInterval(timer);
       timer = null;
       hub.reset("demo");
+      nav?.reset("demo");
     },
   };
 }

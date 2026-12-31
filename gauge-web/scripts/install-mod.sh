@@ -7,7 +7,8 @@ MOD_NAME="gaugeweb"
 STEAM_APP_ID="284160"
 DEFAULT_HOST="127.0.0.1"
 DEFAULT_PORT="4445"
-PROTOCOL_FILE="lua/vehicle/protocols/gaugeweb.lua"
+# The files that send, each with its own TARGET_HOST and TARGET_PORT lines
+SENDER_FILES=("lua/vehicle/protocols/gaugeweb.lua" "lua/ge/extensions/gaugewebNav.lua")
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 mod_src="$repo_root/mods/$MOD_NAME"
@@ -206,25 +207,30 @@ if ((uninstall)); then
   exit 0
 fi
 
-[[ -f "$mod_src/$PROTOCOL_FILE" ]] || die "mod source not found: $mod_src"
+for file in "${SENDER_FILES[@]}"; do
+  [[ -f "$mod_src/$file" ]] || die "mod source not found: $mod_src/$file"
+done
 
 remove_old
 run mkdir -p "$dest"
 run cp -R "$mod_src/." "$dest/"
 
-target="$dest/$PROTOCOL_FILE"
-if ((dry_run)); then
-  echo "[dry-run] set TARGET_HOST = \"$host\" and TARGET_PORT = $port in $target"
-  exit 0
-fi
+for file in "${SENDER_FILES[@]}"; do
+  target="$dest/$file"
+  if ((dry_run)); then
+    echo "[dry-run] set TARGET_HOST = \"$host\" and TARGET_PORT = $port in $target"
+    continue
+  fi
 
-tmp="$target.tmp"
-sed -e "s/^local TARGET_HOST = .*/local TARGET_HOST = \"$host\"/" \
-  -e "s/^local TARGET_PORT = .*/local TARGET_PORT = $port/" "$target" >"$tmp"
-mv "$tmp" "$target"
-if ! grep -qx "local TARGET_HOST = \"$host\"" "$target" || ! grep -qx "local TARGET_PORT = $port" "$target"; then
-  die "could not set the destination in $target"
-fi
+  tmp="$target.tmp"
+  sed -e "s/^local TARGET_HOST = .*/local TARGET_HOST = \"$host\"/" \
+    -e "s/^local TARGET_PORT = .*/local TARGET_PORT = $port/" "$target" >"$tmp"
+  mv "$tmp" "$target"
+  if ! grep -qx "local TARGET_HOST = \"$host\"" "$target" || ! grep -qx "local TARGET_PORT = $port" "$target"; then
+    die "could not set the destination in $target"
+  fi
+done
+((dry_run)) && exit 0
 
 cat <<EOF
 Installed the gauge-web mod to $dest
